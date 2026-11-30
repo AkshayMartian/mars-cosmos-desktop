@@ -9,6 +9,7 @@ import { registerIpc } from './ipc'
 import { enableSerialsEverywhere } from './services/catalogue'
 import { purgeTemp, setPhotoDir } from './photoStore'
 import { autoBackupIfDue, setBackupDir } from './services/backup'
+import { isWipeRequest, wipeShopData } from './wipe'
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -36,14 +37,22 @@ function createWindow(): void {
   else void win.loadFile(join(__dirname, '../renderer/index.html'))
 }
 
+// The uninstaller's "Delete all shop data": delete the database and the app's backups, then exit (no window, nothing else starts).
+const wiping = isWipeRequest(process.argv, process.env)
+if (wiping) {
+  try { wipeShopData(app.getPath('userData')) } catch (e) { console.error('[mars-pos] wipe:', e instanceof Error ? e.message : e) }
+  app.exit(0)
+}
+
 // One copy of the app per PC: a second launch brings the open window forward.
-if (!app.requestSingleInstanceLock()) app.quit()
+if (!wiping && !app.requestSingleInstanceLock()) app.quit()
 app.on('second-instance', () => {
   const w = BrowserWindow.getAllWindows()[0]
   if (w) { if (w.isMinimized()) w.restore(); w.focus() }
 })
 
 app.whenReady().then(() => {
+  if (wiping) return
   const dbPath = resolveDbPath(app.getPath('userData'))
   console.log(`[mars-pos] database: ${dbPath}`)
   openDb(dbPath)
