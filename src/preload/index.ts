@@ -9,7 +9,7 @@ import type { AllSettings, BackupInfo, CloudBackupInfo, CoinSettings, PrinterSet
 import type { GstScheme } from '@shared/types'
 import type { StickerContext, StickerItem, StickerPrintResult } from '@shared/stickers'
 import type { PieceHistoryDto } from '@shared/serials'
-import type { BillDetail, BillListRow, BillPeriod, CancelInput } from '@shared/bills'
+import type { BillDetail, BillListRow, BillPeriod, BillStatusFilter, CancelInput } from '@shared/bills'
 import type { BillForReturn, CreditNoteDto, ReturnBillRow, ReturnInput, ReturnResult } from '@shared/returns'
 import type { AdjustInput, ApprovalInput, ApproverDto, CountDto, MoveFullRow, StockOutInput } from '@shared/stockops'
 import type {
@@ -141,7 +141,7 @@ const api = {
     print: (lines: { variantId: string; qty: number; serials?: string[]; bunch?: string }[]) => call<StickerPrintResult>('stickers:print', lines)
   },
   bills: {
-    list: (period: BillPeriod, q = '') => call<BillListRow[]>('bills:list', period, q),
+    list: (period: BillPeriod, q = '', status: BillStatusFilter = 'all') => call<BillListRow[]>('bills:list', period, q, status),
     detail: (id: string) => call<BillDetail>('bills:detail', id),
     cancel: (input: CancelInput) => call<BillDetail>('bills:cancel', input)
   },

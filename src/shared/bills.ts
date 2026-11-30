@@ -5,6 +5,8 @@ import type { ApprovalInput } from './stockops'
 /** Data shapes for the Bills screen. Money is paise. */
 
 export type BillPeriod = 'today' | '7' | 'all'
+/** Bills screen status filter: paid = completed sales, cancelled = cancelled sales, return = return bills */
+export type BillStatusFilter = 'all' | 'paid' | 'cancelled' | 'return'
 
 export interface BillListRow {
   id: string

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatRupees } from '@shared/money'
 import { receiptText, whatsappText } from '@shared/receipt'
-import type { BillDetail, BillListRow, BillPeriod } from '@shared/bills'
+import type { BillDetail, BillListRow, BillPeriod, BillStatusFilter } from '@shared/bills'
 import type { BillingContext } from '@shared/billing'
 import type { StaffPublic } from '@shared/types'
 import { fmtDate, Modal, useMsg } from '../ui'
@@ -17,6 +17,7 @@ type Dlg = { t: 'receipt' } | { t: 'cancel'; error?: string } | { t: 'approval';
 export function Bills(_props: { user: StaffPublic }) {
   const [period, setPeriod] = useState<BillPeriod>('today')
   const [q, setQ] = useState('')
+  const [status, setStatus] = useState<BillStatusFilter>('all')
   const [rows, setRows] = useState<BillListRow[] | null>(null)
   const [selId, setSelId] = useState<string | null>(null)
   const [detail, setDetail] = useState<BillDetail | null>(null)
@@ -30,8 +31,8 @@ export function Bills(_props: { user: StaffPublic }) {
   const loadSeq = useRef(0)
   const load = useCallback(() => {
     const mine = ++loadSeq.current // an older, slower search must not replace a newer one
-    void run(() => window.api.bills.list(period, q)).then((r) => { if (r && mine === loadSeq.current) setRows(r) })
-  }, [run, period, q])
+    void run(() => window.api.bills.list(period, q, status)).then((r) => { if (r && mine === loadSeq.current) setRows(r) })
+  }, [run, period, q, status])
   useEffect(() => { load() }, [load])
   useEffect(() => { void window.api.billing.context().then(setCtx, () => undefined) }, [])
 
@@ -76,6 +77,10 @@ export function Bills(_props: { user: StaffPublic }) {
               <select id="bp" value={period} onChange={(e) => setPeriod(e.target.value as BillPeriod)}>
                 <option value="today">Today</option><option value="7">Last 7 days</option><option value="all">All</option>
               </select></div>
+            <div className="f" style={{ maxWidth: 170 }}><label htmlFor="bs">Status</label>
+              <select id="bs" value={status} onChange={(e) => setStatus(e.target.value as BillStatusFilter)}>
+                <option value="all">All</option><option value="paid">Paid</option><option value="cancelled">Cancelled</option><option value="return">Return</option>
+              </select></div>
           </div>
           {rows?.length ? (
             <div className="tw"><table>
@@ -88,7 +93,7 @@ export function Bills(_props: { user: StaffPublic }) {
                 </tr>
               ))}</tbody>
             </table></div>
-          ) : <div className="empty">{rows ? 'No bills for this filter. Make a bill on Billing, or choose "All".' : 'Loading…'}</div>}
+          ) : <div className="empty">{rows ? 'No bills for this filter. Make a bill on Billing, or choose "All" in Period and Status.' : 'Loading…'}</div>}
         </div>
 
         <div className="panel">

@@ -44,6 +44,21 @@ describe('the bill list', () => {
     expect(listBills('7', '').map((r) => r.id)).toEqual([b.id])
     expect(listBills('all', '')).toHaveLength(2)
   })
+  it('filters by status: paid, cancelled and return bills', () => {
+    const { bill } = setup()
+    const paid = bill()
+    const gone = bill()
+    const ret = bill()
+    as('manager')
+    cancelBill({ billId: gone.id, reason: 'mistake' })
+    getDb().prepare("UPDATE bills SET type='return' WHERE id=?").run(ret.id) // stands in for a return bill
+    expect(listBills('all', '', 'paid').map((r) => r.id)).toEqual([paid.id])
+    expect(listBills('all', '', 'cancelled').map((r) => r.id)).toEqual([gone.id])
+    expect(listBills('all', '', 'return').map((r) => r.id)).toEqual([ret.id])
+    expect(listBills('all', '', 'all')).toHaveLength(3)
+    expect(listBills('all', '')).toHaveLength(3)
+    expect(() => listBills('all', '', 'nope' as never)).toThrow('Unknown status')
+  })
   it('shows payment modes and the customer', () => {
     const { shirt, cust } = setup()
     createBill({ lines: [{ variantId: shirt.id, qty: 1, disc: 0 }], customerId: cust.id, billDisc: 0, salesBy: null, payments: [{ mode: 'cash', amount: 49_900 }, { mode: 'upi', amount: 100_000 }] })

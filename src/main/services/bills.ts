@@ -1,6 +1,6 @@
 import { likeAll } from './search'
 import { getDb } from '../db'
-import type { BillDetail, BillListRow, BillPeriod, CancelInput } from '@shared/bills'
+import type { BillDetail, BillListRow, BillPeriod, BillStatusFilter, CancelInput } from '@shared/bills'
 import { audit } from './auth'
 import { checkApprover, isManager } from './approval'
 import { getBill, openSessionRow } from './billing'
@@ -12,7 +12,7 @@ import { reverseForCancel } from './coins'
 const WHO = ['owner', 'manager', 'cashier'] as const
 
 /** Bills for the list, newest first. `q` matches bill number, customer mobile or name. */
-export function listBills(period: BillPeriod, q: string): BillListRow[] {
+export function listBills(period: BillPeriod, q: string, status: BillStatusFilter = 'all'): BillListRow[] {
   requireRole(...WHO)
   const where: string[] = []
   const args: string[] = []
@@ -25,6 +25,10 @@ export function listBills(period: BillPeriod, q: string): BillListRow[] {
     where.push('b.at>=?')
     args.push(new Date(Date.now() - 7 * 864e5).toISOString())
   } else if (period !== 'all') throw new Error('Unknown period.')
+  if (status === 'paid') where.push("b.type='sale' AND b.status='completed'")
+  else if (status === 'cancelled') where.push("b.type='sale' AND b.status='cancelled'")
+  else if (status === 'return') where.push("b.type='return'")
+  else if (status !== 'all') throw new Error('Unknown status.')
   const m = likeAll(q ?? '', ['b.no', 'c.mobile', 'c.name'])
   if (m.args.length) { where.push(m.sql); args.push(...m.args) }
   const rows = getDb()
