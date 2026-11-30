@@ -38,18 +38,26 @@ type Dlg =
 /** Tell the top bar ("My sales today") that a bill was saved. */
 const announceSale = () => window.dispatchEvent(new Event('mars:sale-saved'))
 
+/**
+ * The bill being made survives a trip to another menu: kept here (in memory, for this user only) when the Billing screen closes
+ * and put back when it opens again. Saving or clearing the bill empties it; a restart of the app forgets it (use Hold for that).
+ */
+interface Draft { userId: string; cart: CartLine[]; mobile: string; customer: CustomerDto | null; billDisc: string; coinsUse: string; salesBy: string; alts: Record<string, AltDraft> }
+let draft: Draft | null = null
+
 export function Billing({ user }: { user: StaffPublic }) {
+  const saved = draft && draft.userId === user.id ? draft : null
   const [ctx, setCtx] = useState<BillingContext | null>(null)
-  const [cart, setCart] = useState<CartLine[]>([])
+  const [cart, setCart] = useState<CartLine[]>(saved?.cart ?? [])
   const [q, setQ] = useState('')
   const [results, setResults] = useState<SellableVariant[]>([])
-  const [mobile, setMobile] = useState('')
-  const [customer, setCustomer] = useState<CustomerDto | null>(null)
+  const [mobile, setMobile] = useState(saved?.mobile ?? '')
+  const [customer, setCustomer] = useState<CustomerDto | null>(saved?.customer ?? null)
   const [miss, setMiss] = useState(false)
-  const [billDisc, setBillDisc] = useState('')
-  const [coinsUse, setCoinsUse] = useState('')
+  const [billDisc, setBillDisc] = useState(saved?.billDisc ?? '')
+  const [coinsUse, setCoinsUse] = useState(saved?.coinsUse ?? '')
   const [skipOpen, setSkipOpen] = useState(false) // "Not now" on the Start the day prompt
-  const [salesBy, setSalesBy] = useState('')
+  const [salesBy, setSalesBy] = useState(saved?.salesBy ?? '')
   const [dlg, setDlg] = useState<Dlg>(null)
   /** Scan to remove: while on, a scanned sticker takes that one piece off the bill instead of adding it. */
   const [scanMode, setScanMode] = useState<'normal' | 'add' | 'remove'>('normal')
@@ -58,7 +66,19 @@ export function Billing({ user }: { user: StaffPublic }) {
   const [heldCount, setHeldCount] = useState(0)
   const [notes, setNotes] = useState<CreditNoteDto[]>([])
   const [altCtx, setAltCtx] = useState<AltContext | null>(null)
-  const [alts, setAlts] = useState<Record<string, AltDraft>>({})
+  const [alts, setAlts] = useState<Record<string, AltDraft>>(saved?.alts ?? {})
+  // a bill brought back from another menu: today's price and stock for each item (removed if no longer sold)
+  useEffect(() => {
+    if (!saved?.cart.length) return
+    void window.api.billing.variants(saved.cart.map((l) => l.v.id)).then((items) => {
+      const byId = new Map(items.map((v) => [v.id, v]))
+      setCart((c) => c.filter((l) => byId.has(l.v.id)).map((l) => ({ ...l, v: byId.get(l.v.id)! })))
+    }, () => undefined)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // keep the bill in progress for when this screen opens again (another menu, then back to Billing)
+  useEffect(() => {
+    draft = cart.length || customer || mobile || billDisc ? { userId: user.id, cart, mobile, customer, billDisc, coinsUse, salesBy, alts } : null
+  }, [user.id, cart, mobile, customer, billDisc, coinsUse, salesBy, alts])
   const approval = useRef<{ staffId: string; pin: string } | undefined>(undefined)
   const scanRef = useRef<HTMLInputElement>(null)
   useScanFocus(scanRef)
