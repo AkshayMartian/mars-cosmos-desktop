@@ -106,7 +106,7 @@ export function Billing({ user }: { user: StaffPublic }) {
   const charges = useMemo(() => cart.filter((l, i) => cart.findIndex((x) => x.v.id === l.v.id) === i && alts[l.v.id] && alts[l.v.id]!.mode === 'bill' && toPaise(alts[l.v.id]!.form.charge) > 0).map((l) => ({ v: l.v, price: toPaise(alts[l.v.id]!.form.charge) })), [cart, alts])
   const calcLines = useMemo(() => [
     ...cart.map((l) => ({ variantId: l.v.id, qty: l.qty, price: l.v.price, disc: toPaise(l.disc), gst: l.v.gst })),
-    ...charges.map((c) => ({ variantId: '__alt' + c.v.id, qty: 1, price: c.price, gst: { mode: 'fixed' as const, rate: altCtx?.cfg.rate ?? 18 } }))
+    ...charges.map((c) => ({ variantId: '__alt' + c.v.id, qty: 1, price: c.price, gst: { mode: 'fixed' as const, rate: altCtx?.cfg.rate ?? 18 }, inclusive: true }))
   ], [cart, charges, altCtx])
   const base = useMemo(() => calc(scheme, calcLines, toPaise(billDisc)), [scheme, calcLines, billDisc])
   // Coins: no more than the balance and the shop's max % of the bill; the box follows the cart if the bill shrinks.
@@ -379,7 +379,7 @@ export function Billing({ user }: { user: StaffPublic }) {
                         <td className="r num">{formatRupees(line.v.price)}</td>
                         <td className="r"><input type="text" inputMode="decimal" autoComplete="off" placeholder="0" aria-label="Line discount" value={line.disc} onChange={(e) => setLineDisc(i, e.target.value)} /></td>
                         <td className="r num">{l.rate}%</td>
-                        <td className="r num"><b>{formatRupees(l.net)}</b></td>
+                        <td className="r num"><b>{formatRupees(l.total)}</b></td>
                         <td><button className="btn sm" aria-label="Remove" title="Remove the whole row" onClick={() => remove(i)}>✕</button></td>
                       </tr>
                     )
@@ -389,7 +389,7 @@ export function Billing({ user }: { user: StaffPublic }) {
                     return (
                       <tr key={'alt' + c.v.id}>
                         <td><b>Alteration charge</b><div className="sub">for {c.v.label}</div></td><td className="num">1</td>
-                        <td className="r num">{formatRupees(c.price)}</td><td /><td className="r num">{l.rate}%</td><td className="r num"><b>{formatRupees(l.net)}</b></td><td />
+                        <td className="r num">{formatRupees(c.price)}</td><td /><td className="r num">{l.rate}%</td><td className="r num"><b>{formatRupees(l.total)}</b></td><td />
                       </tr>
                     )
                   })}
@@ -680,7 +680,7 @@ function BillPreview({ compact, amountsOnly, label = 'To pay', cart, charges, to
         {totals.lineDisc > 0 && <><span>Item discounts</span><span className="num">−{formatRupees(totals.lineDisc)}</span></>}
         {totals.billDisc > 0 && <><span>Bill discount</span><span className="num">−{formatRupees(totals.billDisc)}</span></>}
         {totals.coinValue > 0 && <><span>Coins ({coinsN})</span><span className="num">−{formatRupees(totals.coinValue)}</span></>}
-        <span className="sub">{scheme === 'regular' ? 'GST included' : 'Bill of supply (no GST)'}</span><span className="sub num">{formatRupees(gstTotal)}</span>
+        <span className="sub">{scheme === 'regular' ? 'GST' : 'Bill of supply (no GST)'}</span><span className="sub num">{formatRupees(gstTotal)}</span>
         {totals.roundOff !== 0 && <><span className="sub">Round off</span><span className="sub num">{formatRupees(totals.roundOff)}</span></>}
         <span className="g">{label}</span><span className="g">{formatRupees(totals.grand)}</span>
       </div>

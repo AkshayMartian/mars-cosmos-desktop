@@ -19,6 +19,8 @@ import { setBackupDir, runBackup } from './backup'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+// money flows here do not depend on GST (calc.test, billing.test and productGst.test cover GST): run as a shop without GST so amounts = prices
+const noGst = () => getDb().prepare("UPDATE settings SET value='\"unregistered\"' WHERE key='gst_scheme'").run()
 
 /**
  * The whole onboarding journey of a new shop, against a real HTTP licence server (a stand-in that signs like the real one):
@@ -66,7 +68,7 @@ afterAll(() => { server.close() })
 
 let dir = ''
 beforeEach(() => {
-  openDb(':memory:', { sampleTeam: true }); setCurrent(null)
+  openDb(':memory:', { sampleTeam: true }); noGst(); setCurrent(null)
   setMachineIdForTests(MACHINE); setPublicKeyForTests(PUB); setLicenceServer(url); hits.length = 0; nextRefresh = ymd(365)
   delete process.env['MARS_SKIP_LICENCE']
   dir = mkdtempSync(join(tmpdir(), 'mars-flow-')); setBackupDir(dir)
@@ -157,7 +159,7 @@ describe('3. online activation, then the whole first-run', () => {
     const p = createProduct({ name: 'Cotton Kurta', brand: 'Own', categoryId: cat.id, mrp: 99_900, salePrice: 99_900, cost: 50_000, sizes: ['M'], colours: ['Red'], opening: { 'Red|M': 3 } })
     const v = getProduct(p.id).variants[0]!
     setCurrent(null); as('cashier'); openDay(0)
-    const b = createBill({ lines: [{ variantId: v.id, qty: 1, disc: 0 }], customerId: null, billDisc: 0, salesBy: null, payments: [{ mode: 'cash', amount: 99_900 }] })
+    const b = createBill({ lines: [{ variantId: v.id, qty: 1, disc: 0 }], customerId: null, billDisc: 0, salesBy: null, payments: [{ mode: 'cash', amount: 104_900 }] }) // 999 + 5% GST (the wizard made the shop GST-registered)
     expect(b.status).toBe('completed')
   })
   it('the tour and wizard flags are owner/login safe', () => {

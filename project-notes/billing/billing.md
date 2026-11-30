@@ -29,7 +29,7 @@
 | **Change customer** | button | Clears the customer |
 | *Salesperson (for commission)* | dropdown | Who gets the sale (default: you) |
 | *Bill discount ₹* | number | Discount on the whole bill (rupees) |
-| Totals box | display | Items, Subtotal, **Item discounts**, **Bill discount** (each only when above 0), Coins, GST included, Round off, **Total** |
+| Totals box | display | Items, Subtotal, **Item discounts**, **Bill discount** (each only when above 0), Coins, GST (added on top), Round off, **Total** |
 | *Approved by …* | chip | Shown after a manager approved this bill |
 | **Pay (F9)** | button | Starts payment (disabled when the cart is empty or the day is not started) |
 | **F2** | shortcut | Focus the scan box |
@@ -182,7 +182,7 @@ All calls: IPC result `{ ok:true, data }` / `{ ok:false, error:"message" }`; the
 
 - **Tables read:** `variants, products, categories, v_stock, customers, staff, settings, day_sessions`. **Written:** `bill_counters`, `bills`, `bill_lines`, `stock_moves` (type `sale`, ref = bill no, qty negative), `payments`, `audit_log` (`approve`, only when approved).
 - **Steps:** see Flows → Pay.
-- **Example (real values):** Cashier sells 1 × Slim Shirt (₹1,499, 5% GST) with ₹300 off, paid cash ₹1,199. Cashier's limit is 10%; discount is 20% → manager Owner approves with `1111`. Result `grand = 119900`, GST backed out of the discounted price; stock 9 → 8; bill `C1/2026-27/0003`.
+- **Example (real values):** Cashier sells 1 × Slim Shirt (₹1,499, 5% GST) with ₹300 off, paid cash ₹1,259. Cashier's limit is 10%; discount is 20% → manager Owner approves with `1111`. Result `grand = 125900` (₹1,199 + 5% GST ₹59.95 = ₹1,258.95 → ₹1,259); stock 9 → 8; bill `C1/2026-27/0003`.
 
 ### `window.api.billing.bill(id)` · channel `billing:bill`
 - **Called from:** (reserved for the Bills module; used internally after create). **Request:** `{ "id":"e8a0…" }` · **Response:** the bill shape above · **Error:** `Bill not found.` · **Tables read:** `bills, staff, customers, bill_lines, payments`.
@@ -231,10 +231,10 @@ INSERT INTO payments (bill_id,mode,amount) VALUES (?,?,?);
 
 ## 6. Business rules
 
-- **Prices come from the database** (`variants.sale_price`, GST inclusive). The screen cannot send a price.
+- **Prices come from the database** (`variants.sale_price`, before GST). The screen cannot send a price.
 - **GST** (`shared/calc.ts`): scheme `regular` uses each category's rule: `auto` (clothing) = **5% if the discounted price per piece ≤ ₹2,500, else 18%**; `fixed` = category rate (18% for belts/watches/goggles/wallets); `exempt` = 0. Schemes `composition` and `unregistered` charge **0%** (and the receipt says BILL OF SUPPLY / BILL).
 - **Discount spreading:** bill discount is shared over lines in proportion to their value (rounded), the **last line takes the remainder**, so the parts always add up exactly.
-- **GST backed out of the inclusive price:** `taxable = round(net × 100 / (100 + rate))`; `tax = net − taxable`; `cgst = floor(tax / 2)`, `sgst = tax − cgst`. Example: ₹1,499 at 5% → taxable ₹1,427.62, CGST ₹35.69, SGST ₹35.69.
+- **GST added on top of the price (since 30 Nov 2026):** `taxable = net` (price × qty − discounts); `tax = round(net × rate / 100)`; `cgst = floor(tax / 2)`, `sgst = tax − cgst`; line total = net + tax; the bill is rounded to the rupee. Example: ₹2,499 at 18% → GST ₹449.82 → total ₹2,948.82 → ₹2,949. Alteration charges are the exception: the charge already includes GST (it is backed out). Bills saved before this change keep their saved figures.
 - **Rounding:** total rounded to the nearest rupee (`round(total/100)*100`); the difference is `round_off` (e.g. ₹99.50 → ₹100, round-off 50 paise). A bill never goes below ₹0.
 - **Discount limit:** discount % = `round(discount / subtotal × 100)`. Owner and manager unlimited. Cashier up to `staff.max_discount_pct` (10); above → manager approval. Exactly at the limit is allowed.
 - **No sale without stock** (D-13): stock ≤ 0 → refused; qty above stock → refused; same item on two lines is summed first. Approval cannot override.
@@ -298,4 +298,4 @@ INSERT INTO payments (bill_id,mode,amount) VALUES (?,?,?);
 
 ## 2026-11-23: bill preview before payment
 
-The Payment dialog opens with the amounts only above the payment boxes: Items, Subtotal, Item discounts, Bill discount, Coins, GST included, Round off and **To pay**. The item list (names, serials, discounts) is not repeated there; it is in the side panel of the Billing screen. Display only; nothing is saved by it (`BillPreview` in `Billing.tsx`).
+The Payment dialog opens with the amounts only above the payment boxes: Items, Subtotal, Item discounts, Bill discount, Coins, GST, Round off and **To pay**. The item list (names, serials, discounts) is not repeated there; it is in the side panel of the Billing screen. Display only; nothing is saved by it (`BillPreview` in `Billing.tsx`).

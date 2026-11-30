@@ -6,6 +6,8 @@ import { billingContext, createBill, openDay } from './billing'
 import { createProduct, getProduct, listCategories } from './catalogue'
 import { setCurrent } from './session'
 import { adjustStock, approveCount, startCount, stockOut } from './stock'
+// money flows here do not depend on GST (calc.test, billing.test and productGst.test cover GST): run as a shop without GST so amounts = prices
+const noGst = () => getDb().prepare("UPDATE settings SET value='\"unregistered\"' WHERE key='gst_scheme'").run()
 
 const id = (role: string) => (getDb().prepare('SELECT id FROM staff WHERE role=?').get(role) as { id: string }).id
 const as = (role: string) => setCurrent(id(role))
@@ -15,7 +17,7 @@ const count = (action: string) => (getDb().prepare('SELECT COUNT(*) AS n FROM au
 const tryApprove = (a: { staffId: string; pin: string }): string => { try { return checkApprover(a) } catch (e) { return (e as Error).message } }
 
 beforeEach(() => {
-  openDb(':memory:', { sampleTeam: true }); setCurrent(null)
+  openDb(':memory:', { sampleTeam: true }); noGst(); setCurrent(null)
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-11-12T10:00:00.000Z'))
 })

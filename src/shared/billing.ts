@@ -14,7 +14,7 @@ export interface SellableVariant {
   label: string
   barcode: string
   mrp: Paise
-  /** selling price, GST inclusive */
+  /** selling price, before GST (GST is added on the bill) */
   price: Paise
   stock: number
   gst: GstRule

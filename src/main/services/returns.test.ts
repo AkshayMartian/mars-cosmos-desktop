@@ -10,6 +10,8 @@ import { doReturn, findBillsForReturn, getBillForReturn, usableCreditNotes } fro
 import { setCurrent } from './session'
 import { mySalesToday } from './settings'
 import { stockOf } from './stock'
+// money flows here do not depend on GST (calc.test, billing.test and productGst.test cover GST): run as a shop without GST so amounts = prices
+const noGst = () => getDb().prepare("UPDATE settings SET value='\"unregistered\"' WHERE key='gst_scheme'").run()
 
 const id = (role: string) => (getDb().prepare('SELECT id FROM staff WHERE role=?').get(role) as { id: string }).id
 const as = (role: string) => setCurrent(id(role))
@@ -36,7 +38,7 @@ const lineOf = (billId: string) => getBillForReturn(billId).lines[0]!
 const back = (billId: string, qty: number, over: Record<string, unknown> = {}) =>
   doReturn({ billId, lines: [{ lineId: lineOf(billId).id, qty }], newLines: [], settle: 'credit_note', payMode: 'cash', ...over } as Parameters<typeof doReturn>[0])
 
-beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null) })
+beforeEach(() => { openDb(':memory:', { sampleTeam: true }); noGst(); setCurrent(null) })
 
 describe('finding the bill', () => {
   it('finds by whole number, last digits, or the customer mobile', () => {

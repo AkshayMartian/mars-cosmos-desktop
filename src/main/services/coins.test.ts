@@ -11,6 +11,8 @@ import { coinBalance, expireCoins, liveBalance } from './coins'
 import { createCustomer, findCustomerByMobile, getCustomer } from './customers'
 import { doReturn, getBillForReturn } from './returns'
 import { setCurrent } from './session'
+// money flows here do not depend on GST (calc.test, billing.test and productGst.test cover GST): run as a shop without GST so amounts = prices
+const noGst = () => getDb().prepare("UPDATE settings SET value='\"unregistered\"' WHERE key='gst_scheme'").run()
 
 const id = (role: string) => (getDb().prepare('SELECT id FROM staff WHERE role=?').get(role) as { id: string }).id
 const as = (role: string) => setCurrent(id(role))
@@ -34,7 +36,7 @@ const make = (variantId: string, customerId: string | null, qty = 1, coinsUsed =
   return createBill({ ...sell(variantId, customerId, qty, coinsUsed), payments: pay(grand) })
 }
 
-beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null) })
+beforeEach(() => { openDb(':memory:', { sampleTeam: true }); noGst(); setCurrent(null) })
 
 describe('coin rules', () => {
   it('earns 1 coin per Rs 100 and limits use to a share of the bill', () => {

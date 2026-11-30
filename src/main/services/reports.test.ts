@@ -25,7 +25,9 @@ function setup() {
   return { s: s!, m: m!, kurta, sell }
 }
 
-beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null) })
+// sales figures here do not depend on GST: run as a shop without GST so amounts = prices (the GST summary switches GST on)
+const gstScheme = (v: string) => getDb().prepare("UPDATE settings SET value=? WHERE key='gst_scheme'").run(JSON.stringify(v))
+beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null); gstScheme('unregistered') })
 
 describe('who can see reports', () => {
   it('owner and manager only', () => {
@@ -189,20 +191,21 @@ describe('Alterations', () => {
 
 describe('GST summary', () => {
   it('groups by rate and HSN, net of returns, with a total', () => {
+    gstScheme('regular')
     const { s, sell } = setup()
-    const b = sell(s.id, 2)
+    const b = sell(s.id, 2, 'cash', { payments: [{ mode: 'cash', amount: 314_800 }] }) // 2,998 + 5% GST = 3,147.90 → 3,148
     as('owner')
     const first = getReport('gst', '30').tables[0]!
     const t0 = Number(first.total!.taxable)
     expect(first.rows[0]).toMatchObject({ rate: 5, hsn: '6205' })
     expect(Number(first.rows[0]!.cgst)).toBe(Number(first.rows[0]!.sgst))
-    expect(t0 + Number(first.total!.cgst) + Number(first.total!.sgst)).toBe(299_800) // taxable + tax = what was billed
+    expect(t0 + Number(first.total!.cgst) + Number(first.total!.sgst)).toBe(314_790) // taxable + tax = what was billed (before the 10 paise round off)
     const line = getDb().prepare('SELECT id FROM bill_lines WHERE bill_id=?').get(b.id) as { id: number }
     as('cashier')
     doReturn({ billId: b.id, lines: [{ lineId: line.id, qty: 1 }], newLines: [], settle: 'cash', payMode: 'cash' })
     as('owner')
     const t = getReport('gst', '30').tables[0]!
-    expect(Number(t.total!.taxable) + Number(t.total!.cgst) + Number(t.total!.sgst)).toBe(149_900)
+    expect(Number(t.total!.taxable) + Number(t.total!.cgst) + Number(t.total!.sgst)).toBe(157_395)
   })
 })
 

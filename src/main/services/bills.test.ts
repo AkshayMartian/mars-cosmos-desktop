@@ -9,6 +9,8 @@ import { doReturn, usableCreditNotes } from './returns'
 import { setCurrent } from './session'
 import { mySalesToday } from './settings'
 import { stockOf } from './stock'
+// money flows here do not depend on GST (calc.test, billing.test and productGst.test cover GST): run as a shop without GST so amounts = prices
+const noGst = () => getDb().prepare("UPDATE settings SET value='\"unregistered\"' WHERE key='gst_scheme'").run()
 
 const id = (role: string) => (getDb().prepare('SELECT id FROM staff WHERE role=?').get(role) as { id: string }).id
 const as = (role: string) => setCurrent(id(role))
@@ -25,7 +27,7 @@ function setup() {
   return { shirt, cust, bill }
 }
 
-beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null) })
+beforeEach(() => { openDb(':memory:', { sampleTeam: true }); noGst(); setCurrent(null) })
 
 describe('the bill list', () => {
   it('lists newest first and filters by number, mobile, name and period', () => {

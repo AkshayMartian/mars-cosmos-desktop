@@ -194,7 +194,7 @@ export interface BillInternals {
    * with no note behind it) and how the rest is paid. Replaces `input.payments`.
    */
   settle?: (grand: Paise) => { credit: Paise; payments: { mode: PayMode; amount: Paise }[] }
-  /** extra service lines (an alteration charge collected at pickup): GST-inclusive price and the GST % kept on the job */
+  /** extra service lines (an alteration charge collected at pickup): GST-inclusive charge and the GST % kept on the job */
   services?: { price: Paise; rate: number }[]
 }
 
@@ -267,7 +267,7 @@ export function createBill(input: NewBillInput, internals: BillInternals = {}): 
     if (have < w.qty) throw new Error(`Only ${have} of ${v.label} in stock.`)
     calcLines.push({ variantId: id, qty: w.qty, price: v.price, disc: w.disc, gst: v.gst })
   }
-  for (const sv of services) calcLines.push({ variantId: SERVICE, qty: 1, price: sv.price, gst: { mode: 'fixed', rate: sv.rate } })
+  for (const sv of services) calcLines.push({ variantId: SERVICE, qty: 1, price: sv.price, gst: { mode: 'fixed', rate: sv.rate }, inclusive: true })
   let c = calc(scheme, calcLines, input.billDisc)
 
   if (input.customerId && !db.prepare('SELECT 1 FROM customers WHERE id=? AND deleted_at IS NULL').get(input.customerId)) throw new Error('Customer not found.')
@@ -338,12 +338,12 @@ export function createBill(input: NewBillInput, internals: BillInternals = {}): 
     for (const l of c.lines) {
       if (l.variantId === SERVICE) {
         const sv = ensureServiceVariant()
-        insLine.run(id, sv.variantId, 'Alteration charge', '—', 'Service', sv.hsn, 1, l.price, l.price, (l.disc ?? 0) + l.share, l.taxable, l.rate, l.cgst, l.sgst, l.net, l.disc ?? 0)
+        insLine.run(id, sv.variantId, 'Alteration charge', '—', 'Service', sv.hsn, 1, l.price, l.price, (l.disc ?? 0) + l.share, l.taxable, l.rate, l.cgst, l.sgst, l.total, l.disc ?? 0)
         continue // a service: no stock
       }
       const v = items.get(l.variantId)!
       const hsn = (db.prepare('SELECT c.hsn FROM variants v JOIN products p ON p.id=v.product_id JOIN categories c ON c.id=p.category_id WHERE v.id=?').get(l.variantId) as { hsn: string }).hsn
-      insLine.run(id, l.variantId, v.name, v.size, v.colour, hsn, l.qty, v.mrp, v.price, (l.disc ?? 0) + l.share, l.taxable, l.rate, l.cgst, l.sgst, l.net, l.disc ?? 0)
+      insLine.run(id, l.variantId, v.name, v.size, v.colour, hsn, l.qty, v.mrp, v.price, (l.disc ?? 0) + l.share, l.taxable, l.rate, l.cgst, l.sgst, l.total, l.disc ?? 0)
       addMove({ variantId: l.variantId, qty: -l.qty, type: 'sale', ref: no, staffId: actor.id, at })
       // serial numbers: each piece sold is marked sold and linked to this bill (a bunch links its pieces to the bunch too)
       const mine = pieces.get(l.variantId)
@@ -391,7 +391,7 @@ export function getBill(id: string): BillDto {
   return {
     ...rest,
     // what the coins were worth on this bill: total = subtotal − discount − coins, and the grand total is that total rounded
-    ...(b.coinsUsed ? { coinValue: b.subtotal - b.discount - b.grand + b.roundOff } : {}),
+    ...(b.coinsUsed ? { coinValue: b.subtotal - b.discount + b.cgst + b.sgst - b.grand + b.roundOff } : {}),
     ...(custId && b.type === 'sale' ? { coinBalance: coinBalance(custId) } : {}),
     customer: cName ? { name: cName, mobile: cMobile, gstin: cGstin, waConsent: !!cWa } : null,
     lines: db.prepare('SELECT name,colour,size,qty,price,gst_rate AS rate,total,hsn,item_disc AS itemDisc FROM bill_lines WHERE bill_id=? ORDER BY id').all(id) as BillDto['lines'],

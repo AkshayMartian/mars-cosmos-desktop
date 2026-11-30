@@ -9,11 +9,21 @@ const line = (price: number, qty = 1, disc = 0) => ({
 })
 
 describe('calc', () => {
-  it('backs 5% GST out of a shirt under Rs 2,500', () => {
+  it('adds 5% GST on top of a shirt under Rs 2,500', () => {
     const r = calc('regular', [line(1499)])
-    expect(r.grand).toBe(149_900)
     expect(r.lines[0]!.rate).toBe(5)
-    expect(r.taxable + r.cgst + r.sgst).toBe(149_900)
+    expect(r.taxable).toBe(149_900)
+    expect(r.cgst + r.sgst).toBe(7_495) // 5% of 1,499 = 74.95
+    expect(r.lines[0]!.total).toBe(157_395)
+    expect(r.grand).toBe(157_400) // rounded to the rupee
+    expect(r.roundOff).toBe(5)
+  })
+
+  it('adds 18% GST on top of Rs 2,499 at a fixed 18% (the watch on the bill: 2,499 + 449.82 = 2,948.82 -> 2,949)', () => {
+    const r = calc('regular', [{ ...line(2499), gst: { mode: 'fixed', rate: 18 } }])
+    expect(r.subtotal).toBe(249_900)
+    expect(r.cgst + r.sgst).toBe(44_982)
+    expect(r.grand).toBe(294_900)
   })
 
   it('uses 18% above Rs 2,500 per piece', () => {
@@ -28,7 +38,8 @@ describe('calc', () => {
   it('spreads bill discount so the parts add up exactly', () => {
     const r = calc('regular', [line(1499), line(899, 2), line(799)], toPaise(333))
     expect(r.lines.reduce((a, l) => a + l.share, 0)).toBe(toPaise(333))
-    expect(r.lines.reduce((a, l) => a + l.net, 0) + r.roundOff).toBe(r.grand)
+    expect(r.lines.reduce((a, l) => a + l.total, 0) + r.roundOff).toBe(r.grand)
+    expect(r.taxable + r.cgst + r.sgst + r.roundOff).toBe(r.grand)
   })
 
   it('rounds the bill to the nearest rupee', () => {

@@ -34,24 +34,25 @@ describe('GST typed on a product', () => {
 })
 
 describe('GST on the bill', () => {
-  const sell = (name: string) => {
+  const sell = (name: string, pay: number) => {
     openDay(0)
     const v = sellableSearch(name)[0]!
-    return createBill({ lines: [{ variantId: v.id, qty: 1, disc: 0 }], customerId: null, billDisc: 0, salesBy: null, payments: [{ mode: 'cash', amount: 100_000 }] })
+    return createBill({ lines: [{ variantId: v.id, qty: 1, disc: 0 }], customerId: null, billDisc: 0, salesBy: null, payments: [{ mode: 'cash', amount: pay }] })
   }
   it('the bill line carries the typed GST %, the tax totals follow it, and the receipt prints both', () => {
     make('Twelve', 12)
-    const b = sell('Twelve')
+    const b = sell('Twelve', 112_000) // 1,000 + 12% GST on top
     expect(b.lines[0]!.rate).toBe(12)
-    expect(b.cgst + b.sgst).toBe(10_714) // 1,000 inclusive at 12%
-    expect(b.taxable + b.cgst + b.sgst).toBe(100_000)
+    expect(b.cgst + b.sgst).toBe(12_000) // 12% of 1,000
+    expect(b.taxable).toBe(100_000)
+    expect(b.grand).toBe(112_000)
     const text = receiptText(b, billingContext().shop, 'regular')
     expect(text).toContain('12%')
     expect(text).toContain('CGST')
   })
   it('a product with GST switched off (0%) bills with no tax', () => {
     make('NoTax', 0)
-    const b = sell('NoTax')
+    const b = sell('NoTax', 100_000)
     expect(b.lines[0]!.rate).toBe(0)
     expect(b.cgst + b.sgst).toBe(0)
   })
@@ -62,8 +63,8 @@ describe('item discount and bill discount are shown apart', () => {
     make('Disc Shirt')
     openDay(0)
     const v = sellableSearch('Disc Shirt')[0]!
-    // 2 x 1,000 = 2,000; item discount 100; bill discount 50; total 1,850
-    const b = createBill({ lines: [{ variantId: v.id, qty: 2, disc: 10_000 }], customerId: null, billDisc: 5_000, salesBy: null, payments: [{ mode: 'cash', amount: 185_000 }] })
+    // 2 x 1,000 = 2,000; item discount 100; bill discount 50; 1,850 + 5% GST = 1,942.50 → 1,943
+    const b = createBill({ lines: [{ variantId: v.id, qty: 2, disc: 10_000 }], customerId: null, billDisc: 5_000, salesBy: null, payments: [{ mode: 'cash', amount: 194_300 }] })
     expect(b.lines[0]!.itemDisc).toBe(10_000)
     expect(b.discount).toBe(15_000)
     const text = receiptText(b, billingContext().shop, 'regular')
@@ -77,7 +78,7 @@ describe('item discount and bill discount are shown apart', () => {
     make('Disc Two')
     openDay(0)
     const v = sellableSearch('Disc Two')[0]!
-    const b = createBill({ lines: [{ variantId: v.id, qty: 1, disc: 0 }], customerId: null, billDisc: 5_000, salesBy: null, payments: [{ mode: 'cash', amount: 95_000 }] })
+    const b = createBill({ lines: [{ variantId: v.id, qty: 1, disc: 0 }], customerId: null, billDisc: 5_000, salesBy: null, payments: [{ mode: 'cash', amount: 99_800 }] }) // 950 + 5% = 997.50 → 998
     const text = receiptText(b, billingContext().shop, 'regular')
     expect(text).toMatch(/Bill discount\s+-50\.00/)
     expect(text).not.toContain('Item discount')
@@ -91,7 +92,7 @@ describe('first print vs duplicate', () => {
     make('Print Shirt')
     openDay(0)
     const v = sellableSearch('Print Shirt')[0]!
-    const b = createBill({ lines: [{ variantId: v.id, qty: 2, disc: 10_000 }], customerId: null, billDisc: 0, salesBy: null, payments: [{ mode: 'cash', amount: 190_000 }] })
+    const b = createBill({ lines: [{ variantId: v.id, qty: 2, disc: 10_000 }], customerId: null, billDisc: 0, salesBy: null, payments: [{ mode: 'cash', amount: 199_500 }] }) // 1,900 + 5% GST
     const shop = billingContext().shop
     const first = receiptText(b, shop, 'regular')
     expect(first.split('\n')[0]).toMatch(/^=+$/)

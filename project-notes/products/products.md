@@ -234,7 +234,7 @@ INSERT INTO stock_moves (variant_id,qty,type,ref,reason,staff_id,at) VALUES (?,?
 - **One barcode per size × colour.** EAN-13, prefix `2000`, sequence in `settings.barcode_seq`, check digit computed (`shared/barcode.ts`). Example sequence: `2000000000015`, `2000000000022`, `2000000000039`.
 - **Product names are unique among active products** (case-insensitive). An archived name can be reused; restoring then fails if it clashes.
 - **GST by category**: `auto` = clothing (5% to ₹2,500 per piece, 18% above, decided at billing from the discounted price); `fixed` = 5/12/18%; the Add form shows the rate for the typed price.
-- **Prices are GST-inclusive** and stored in paise. Cost is overwritten by each stock in.
+- **Prices are before GST** (GST is added on the bill, since 30 Nov 2026) and stored in paise. Cost is overwritten by each stock in.
 - **Opening stock** is a normal stock move (type `opening`); stock is never typed as a number.
 - **Archive, never delete.** Archived items vanish from billing, search, stock lists and counts but history and bills remain.
 - **Import** only creates *new* products (an existing name is skipped). Rows of one product must share a category. Sale price blank = MRP. Cost and Qty blank = 0. CSV works too (UTF-8).

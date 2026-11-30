@@ -10,6 +10,8 @@ import { inStockSerials, pieceHistory } from './serials'
 import { setCurrent } from './session'
 import { adjustStock, approveCount, countScan, countSet, getOpenCount, startCount, stockIn, stockLevels, stockOut } from './stock'
 import { pieceSticker, prepareJob, stockItems } from './stickers'
+// money flows here do not depend on GST (calc.test, billing.test and productGst.test cover GST): run as a shop without GST so amounts = prices
+const noGst = () => getDb().prepare("UPDATE settings SET value='\"unregistered\"' WHERE key='gst_scheme'").run()
 
 const id = (role: string) => (getDb().prepare('SELECT id FROM staff WHERE role=?').get(role) as { id: string }).id
 const as = (role: string) => setCurrent(id(role))
@@ -28,7 +30,7 @@ function shop(track = true) {
 const bill = (lines: NewBillInput['lines'], grand: number): NewBillInput => ({ lines, customerId: null, billDisc: 0, salesBy: null, payments: [{ mode: 'cash', amount: grand }] })
 const cashier = () => { as('cashier'); openDay(0) }
 
-beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null) })
+beforeEach(() => { openDb(':memory:', { sampleTeam: true }); noGst(); setCurrent(null) })
 
 describe('serials: stock in and tracking switch', () => {
   it('opening stock of a tracked product gets 0001.. and stock still equals the pieces', () => {

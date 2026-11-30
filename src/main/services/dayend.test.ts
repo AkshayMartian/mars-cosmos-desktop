@@ -9,6 +9,8 @@ import { billingContext, createBill, openDay } from './billing'
 import { createProduct, getProduct, listCategories } from './catalogue'
 import { addExpense, closeDay, daySummary } from './dayend'
 import { setCurrent } from './session'
+// money flows here do not depend on GST (calc.test, billing.test and productGst.test cover GST): run as a shop without GST so amounts = prices
+const noGst = () => getDb().prepare("UPDATE settings SET value='\"unregistered\"' WHERE key='gst_scheme'").run()
 
 const id = (role: string) => (getDb().prepare('SELECT id FROM staff WHERE role=?').get(role) as { id: string }).id
 const as = (role: string) => setCurrent(id(role))
@@ -24,7 +26,7 @@ const sell = (variantId: string, payments: { mode: 'cash' | 'upi' | 'card'; amou
   createBill({ lines: [{ variantId, qty: 1, disc: 0 }], customerId: null, billDisc: 0, salesBy: null, payments })
 
 beforeEach(() => {
-  openDb(':memory:', { sampleTeam: true }); setCurrent(null)
+  openDb(':memory:', { sampleTeam: true }); noGst(); setCurrent(null)
   backups = mkdtempSync(join(tmpdir(), 'mars-bk-'))
   setBackupDir(backups)
 })
