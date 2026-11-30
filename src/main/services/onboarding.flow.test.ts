@@ -66,7 +66,7 @@ afterAll(() => { server.close() })
 
 let dir = ''
 beforeEach(() => {
-  openDb(':memory:'); setCurrent(null)
+  openDb(':memory:', { sampleTeam: true }); setCurrent(null)
   setMachineIdForTests(MACHINE); setPublicKeyForTests(PUB); setLicenceServer(url); hits.length = 0; nextRefresh = ymd(365)
   delete process.env['MARS_SKIP_LICENCE']
   dir = mkdtempSync(join(tmpdir(), 'mars-flow-')); setBackupDir(dir)

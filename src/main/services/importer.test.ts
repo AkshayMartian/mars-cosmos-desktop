@@ -25,7 +25,7 @@ async function xlsx(name: string, header: string[], rows: (string | number)[][])
 }
 const H = ['Product', 'Brand', 'Category', 'Size', 'Colour', 'MRP', 'Sale price', 'Cost', 'Qty']
 
-beforeEach(() => { openDb(':memory:'); setCurrent(null) })
+beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null) })
 
 describe('categories', () => {
   it('adds categories with a fixed or automatic GST rule', () => {

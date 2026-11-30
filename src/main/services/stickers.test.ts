@@ -17,7 +17,7 @@ function setup() {
   return getProduct(p.id).variants
 }
 
-beforeEach(() => { openDb(':memory:'); setCurrent(null) })
+beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null) })
 
 describe('EAN-13 bars', () => {
   it('draws 95 modules with the standard guards', () => {

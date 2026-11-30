@@ -7,7 +7,7 @@ import { machineId, setMachineIdForTests, setPublicKeyForTests } from './licence
 import { signLicence } from './licenceSign'
 import { setCurrent } from './session'
 
-beforeEach(() => { openDb(':memory:'); setCurrent(null) })
+beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null) })
 
 describe('cloud backup data', () => {
   it('has every table except the local backup list, and never PINs, the recovery code or the licence', () => {

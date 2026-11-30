@@ -21,7 +21,7 @@ function shop() {
   return { m: a[0]!, l: a[1]!, linen: b[0]! }
 }
 
-beforeEach(() => { openDb(':memory:'); setCurrent(null) })
+beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null) })
 
 describe('stock out', () => {
   it('takes stock down for each reason and records who, why and what', () => {

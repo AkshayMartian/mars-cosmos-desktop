@@ -17,7 +17,7 @@ import { mkdtempSync } from 'node:fs'
 
 const id = (role: string) => (getDb().prepare('SELECT id FROM staff WHERE role=?').get(role) as { id: string }).id
 const as = (role: string) => setCurrent(id(role))
-beforeEach(() => { openDb(':memory:'); setCurrent(null); as('owner') })
+beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null); as('owner') })
 
 const shop = { name: 'Raj Fashion', phone: '98250 00010', address: 'Shop 4, CG Road', gstin: '24AAAAA1111A1Z5', state: '24 Gujarat' }
 

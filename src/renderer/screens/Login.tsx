@@ -15,7 +15,8 @@ export function Login({ info, onDone }: { info: AppInfo | null; onDone: (s: Staf
   const [note, setNote] = useState('')
   const busy = useRef(false)
 
-  useEffect(() => { void window.api.auth.staff().then(setStaff) }, [])
+  // until the owner adds the team there is one profile (the owner): choose it straight away
+  useEffect(() => { void window.api.auth.staff().then((list) => { setStaff(list); if (list.length === 1) setSel(list[0]!) }) }, [])
 
   const len = 4 // every PIN is exactly 4 digits
 

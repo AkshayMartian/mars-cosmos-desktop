@@ -24,7 +24,7 @@ const sell = (variantId: string, payments: { mode: 'cash' | 'upi' | 'card'; amou
   createBill({ lines: [{ variantId, qty: 1, disc: 0 }], customerId: null, billDisc: 0, salesBy: null, payments })
 
 beforeEach(() => {
-  openDb(':memory:'); setCurrent(null)
+  openDb(':memory:', { sampleTeam: true }); setCurrent(null)
   backups = mkdtempSync(join(tmpdir(), 'mars-bk-'))
   setBackupDir(backups)
 })

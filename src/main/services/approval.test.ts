@@ -15,7 +15,7 @@ const count = (action: string) => (getDb().prepare('SELECT COUNT(*) AS n FROM au
 const tryApprove = (a: { staffId: string; pin: string }): string => { try { return checkApprover(a) } catch (e) { return (e as Error).message } }
 
 beforeEach(() => {
-  openDb(':memory:'); setCurrent(null)
+  openDb(':memory:', { sampleTeam: true }); setCurrent(null)
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-11-12T10:00:00.000Z'))
 })

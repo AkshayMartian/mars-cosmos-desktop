@@ -25,7 +25,7 @@ function product() {
   return getProduct(p.id).variants
 }
 
-beforeEach(() => { openDb(':memory:'); setCurrent(null); dir = mkdtempSync(join(tmpdir(), 'mars-bk-')); setBackupDir(dir) })
+beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null); dir = mkdtempSync(join(tmpdir(), 'mars-bk-')); setBackupDir(dir) })
 afterEach(() => { rmSync(dir, { recursive: true, force: true }) })
 
 describe('first-run setup', () => {

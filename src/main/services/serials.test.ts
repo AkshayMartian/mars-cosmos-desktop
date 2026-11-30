@@ -28,7 +28,7 @@ function shop(track = true) {
 const bill = (lines: NewBillInput['lines'], grand: number): NewBillInput => ({ lines, customerId: null, billDisc: 0, salesBy: null, payments: [{ mode: 'cash', amount: grand }] })
 const cashier = () => { as('cashier'); openDay(0) }
 
-beforeEach(() => { openDb(':memory:'); setCurrent(null) })
+beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null) })
 
 describe('serials: stock in and tracking switch', () => {
   it('opening stock of a tracked product gets 0001.. and stock still equals the pieces', () => {

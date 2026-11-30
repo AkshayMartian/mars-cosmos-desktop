@@ -12,7 +12,7 @@ const make = (name: string, gstRate?: number | null) => {
 const rule = (name: string) => { return sellableSearch(name)[0]!.gst }
 
 beforeEach(() => {
-  openDb(':memory:')
+  openDb(':memory:', { sampleTeam: true })
   setCurrent((getDb().prepare("SELECT id FROM staff WHERE role='owner'").get() as { id: string }).id)
 })
 

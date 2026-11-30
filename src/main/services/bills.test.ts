@@ -25,7 +25,7 @@ function setup() {
   return { shirt, cust, bill }
 }
 
-beforeEach(() => { openDb(':memory:'); setCurrent(null) })
+beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null) })
 
 describe('the bill list', () => {
   it('lists newest first and filters by number, mobile, name and period', () => {

@@ -5,7 +5,7 @@ import { logoDataUri, logoRaster, syncLogo } from './branding'
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
 const reply = (body: Buffer, type = 'image/png', status = 200) => (() => Promise.resolve(new Response(new Uint8Array(body), { status, headers: { 'content-type': type } }))) as unknown as typeof fetch
 
-beforeEach(() => openDb(':memory:'))
+beforeEach(() => openDb(':memory:', { sampleTeam: true }))
 
 describe('logo', () => {
   it('does nothing without an address', async () => {

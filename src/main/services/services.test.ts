@@ -14,7 +14,7 @@ const shirt = () => ({
   opening: { 'Blue|S': 5, 'White|M': 3 }
 })
 
-beforeEach(() => { openDb(':memory:'); setCurrent(null) })
+beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null) })
 
 describe('login', () => {
   it('gives no session until a default PIN is changed', () => {

@@ -7,7 +7,7 @@ import { setCurrent } from './session'
 const id = (role: string) => (getDb().prepare('SELECT id FROM staff WHERE role=?').get(role) as { id: string }).id
 const reset = (staff: string, approver: string, approverPin: string, newPin = '5821') => resetPinByApprover({ staffId: id(staff), approverId: id(approver), approverPin, newPin })
 
-beforeEach(() => { openDb(':memory:'); setCurrent(null) })
+beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null) })
 
 describe('forgot PIN: approved by a manager or the owner', () => {
   it('a manager resets a cashier, who must then choose their own PIN', () => {

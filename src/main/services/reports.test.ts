@@ -25,7 +25,7 @@ function setup() {
   return { s: s!, m: m!, kurta, sell }
 }
 
-beforeEach(() => { openDb(':memory:'); setCurrent(null) })
+beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null) })
 
 describe('who can see reports', () => {
   it('owner and manager only', () => {

@@ -166,7 +166,7 @@ All calls return `{ ok:true, data }` or `{ ok:false, error:"message" }` at the I
 Tables: `staff`, `audit_log`, `settings` (see README section 7).
 Key queries: `SELECT * FROM staff WHERE id=? AND active=1` · `UPDATE staff SET failed_attempts=?, locked_until=? WHERE id=?` · `UPDATE staff SET pin_hash=?, must_change_pin=0 WHERE id=?`.
 PIN storage: `scrypt$<16-byte salt hex>$<32-byte hash hex>`; compared with `timingSafeEqual`.
-Seed (first run only): Owner 1111 (max discount 100, cancel ✔, price ✔) · Manager 2222 (30, ✔, ✔) · Cashier 3333 (10, ✖, ✖) · Store staff 4444 (0, ✖, ✖).
+Seed (first run only): the Owner only, PIN 1111 (max discount 100, cancel ✔, price ✔). The login shows just the owner (already selected) until the owner adds the team in Settings → Staff. Databases from earlier versions lose the sample Manager 2222 / Cashier 3333 / Store staff 4444 once, if they were never used or changed (`removeUnusedSampleTeam`). Tests add that sample team with `openDb(':memory:', { sampleTeam: true })`.
 
 ## 6. Business rules
 

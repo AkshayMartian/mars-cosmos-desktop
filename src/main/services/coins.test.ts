@@ -34,7 +34,7 @@ const make = (variantId: string, customerId: string | null, qty = 1, coinsUsed =
   return createBill({ ...sell(variantId, customerId, qty, coinsUsed), payments: pay(grand) })
 }
 
-beforeEach(() => { openDb(':memory:'); setCurrent(null) })
+beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null) })
 
 describe('coin rules', () => {
   it('earns 1 coin per Rs 100 and limits use to a share of the bill', () => {

@@ -10,7 +10,7 @@ npm run typecheck
 npm run build
 ```
 
-Default PINs (development): Owner `1111`, Manager `2222`, Cashier `3333`, Store staff `4444`.
+Default owner PIN (development): `1111`. A new shop has only the owner's profile; the owner adds the team in Settings → Staff.
 Forced PIN change at first login is switched off for now: set `FORCE_PIN_CHANGE = true` in `src/main/db/seed.ts` before go-live.
 
 **Project notes (start here to review any module): [project-notes/README.md](project-notes/README.md).** Update them with every task.

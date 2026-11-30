@@ -34,7 +34,7 @@ function setup() {
   return { shirt, tailor, cust, alt, sale }
 }
 
-beforeEach(() => { openDb(':memory:'); setCurrent(null) })
+beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null) })
 
 describe('jobs made with a bill', () => {
   it('a free job is numbered, linked to the bill and printed on the receipt', () => {

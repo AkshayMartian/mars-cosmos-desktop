@@ -8,7 +8,7 @@ import { likeAll } from './search'
 import { searchVariants, stockLevels } from './stock'
 
 beforeEach(() => {
-  openDb(':memory:')
+  openDb(':memory:', { sampleTeam: true })
   setCurrent((getDb().prepare("SELECT id FROM staff WHERE role='owner'").get() as { id: string }).id)
 })
 

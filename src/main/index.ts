@@ -61,12 +61,11 @@ app.whenReady().then(() => {
   purgeTemp(24 * 60 * 60 * 1000) // photos chosen but never saved
   setBackupDir(join(app.getPath('userData'), 'backups')) // until a USB / second-disk folder is chosen in Settings
   registerIpc()
-  // licence server: MARS_LICENCE_URL / config.json; a dev run (npm run dev) falls back to the local admin portal on :4100 (set MARS_LICENCE_URL=http://localhost:4000 for the fake test server, npm run licence-server)
+  // licence server: MARS_LICENCE_URL / config.json, else MARS_SERVER_URL from .env (built in; set MARS_LICENCE_URL=http://localhost:4000 for the fake test server, npm run licence-server)
   const configuredServer = resolveLicenceServer(app.getPath('userData'))
-  // installed app: config.json / MARS_LICENCE_URL, else the address built into the installer (MARS_SERVER_URL at build time)
-  setLicenceServer(configuredServer || (app.isPackaged ? __MARS_SERVER_URL__ : 'http://localhost:4100'))
+  setLicenceServer(configuredServer || __MARS_SERVER_URL__)
   if (!configuredServer && !app.isPackaged) {
-    // development only: stand in for the admin portal, with its secrets read from .local-server/ (git-ignored, never packaged). Without that folder the app uses the portal on :4100.
+    // development only: stand in for the admin portal, with its secrets read from .local-server/ (git-ignored, never packaged). Without that folder the app uses MARS_SERVER_URL (.env).
     void import('./devserver')
       .then((m) => m.startDevServer(app.getAppPath()))
       .then((srv) => { if (srv) { setLicenceServer(srv.url); app.on('will-quit', () => void srv.close()) } })

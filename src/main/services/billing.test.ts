@@ -27,7 +27,7 @@ const bill = (shirtId: string, over: Partial<NewBillInput> = {}): NewBillInput =
   payments: [{ mode: 'cash', amount: 149_900 }], ...over
 })
 
-beforeEach(() => { openDb(':memory:'); setCurrent(null) })
+beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null) })
 
 /** Start the day as the cashier, then leave the current user as the cashier. */
 const openDay0 = () => { as('cashier'); openDay(0) }

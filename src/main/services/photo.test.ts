@@ -20,7 +20,7 @@ const input = (over: Record<string, unknown> = {}) => ({
 const rows = () => getDb().prepare('SELECT colour,file_path,sort_order,created_at,updated_at FROM product_photos ORDER BY sort_order,colour').all() as { colour: string; file_path: string; sort_order: number; created_at: string; updated_at: string }[]
 let dir = ''
 
-beforeEach(() => { openDb(':memory:'); setCurrent(null); dir = mkdtempSync(join(tmpdir(), 'mars-photo-')); setPhotoDir(dir) })
+beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null); dir = mkdtempSync(join(tmpdir(), 'mars-photo-')); setPhotoDir(dir) })
 afterEach(() => vi.useRealTimers())
 
 describe('one photo per colour', () => {

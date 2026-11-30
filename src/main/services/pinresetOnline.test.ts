@@ -47,7 +47,7 @@ const owner = () => getDb().prepare("SELECT id,pin_hash FROM staff WHERE role='o
 const activate = () => activateWithCode(signLicence({ v: 1, key: KEY, machine: MACHINE, shop: 'Test', plan: 'Starter', mode: 'cloud', counters: 1, kind: 'full', expires: '2099-01-01', issued: new Date().toISOString() }, PEM))
 
 beforeEach(() => {
-  openDb(':memory:'); setCurrent(null); forgetOwnerReset()
+  openDb(':memory:', { sampleTeam: true }); setCurrent(null); forgetOwnerReset()
   setMachineIdForTests(MACHINE); setPublicKeyForTests(PUB); setLicenceServer(url)
   seen.length = 0; status = { status: 'waiting' }; requestFails = ''
   delete process.env['MARS_SKIP_LICENCE']
@@ -118,7 +118,7 @@ describe('owner forgot PIN, online', () => {
   })
 
   it('a PC that is not activated cannot ask', async () => {
-    openDb(':memory:')
+    openDb(':memory:', { sampleTeam: true })
     await expect(startOwnerReset()).rejects.toThrow('not activated')
     expect(seen).toEqual([])
   })

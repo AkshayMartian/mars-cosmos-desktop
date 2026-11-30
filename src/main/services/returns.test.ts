@@ -36,7 +36,7 @@ const lineOf = (billId: string) => getBillForReturn(billId).lines[0]!
 const back = (billId: string, qty: number, over: Record<string, unknown> = {}) =>
   doReturn({ billId, lines: [{ lineId: lineOf(billId).id, qty }], newLines: [], settle: 'credit_note', payMode: 'cash', ...over } as Parameters<typeof doReturn>[0])
 
-beforeEach(() => { openDb(':memory:'); setCurrent(null) })
+beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null) })
 
 describe('finding the bill', () => {
   it('finds by whole number, last digits, or the customer mobile', () => {

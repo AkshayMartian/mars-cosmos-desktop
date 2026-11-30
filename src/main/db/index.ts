@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3'
 import { MIGRATIONS } from './schema'
-import { seedIfEmpty } from './seed'
+import { addSampleTeam, removeUnusedSampleTeam, seedIfEmpty } from './seed'
 
 let db: Database.Database | null = null
 let dbFile = ''
@@ -18,14 +18,17 @@ export function getDb(): Database.Database {
   return db
 }
 
-/** file = path to the .db file, or ':memory:' for tests. */
-export function openDb(file: string): Database.Database {
+/** file = path to the .db file, or ':memory:' for tests. sampleTeam (tests only): a new database also gets a Manager, Cashier and Store staff. */
+export function openDb(file: string, opts: { sampleTeam?: boolean } = {}): Database.Database {
   db = new Database(file)
   dbFile = file
   db.pragma('journal_mode = WAL')
   db.pragma('foreign_keys = ON')
   migrate(db)
+  const fresh = (db.prepare('SELECT COUNT(*) AS n FROM staff').get() as { n: number }).n === 0
   seedIfEmpty(db)
+  if (fresh && opts.sampleTeam) addSampleTeam(db)
+  removeUnusedSampleTeam(db)
   return db
 }
 

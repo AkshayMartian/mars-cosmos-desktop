@@ -21,7 +21,7 @@ const licence = (over: Partial<LicencePayload> = {}): string => signLicence({
   v: 1, key: KEY, machine: machineId(), shop: 'Test Store', plan: 'Starter', mode: 'cloud', counters: 1, kind: 'full', expires: ymd(365), issued: new Date().toISOString(), ...over
 }, PEM)
 
-beforeEach(() => { openDb(':memory:'); setCurrent(null); setMachineIdForTests('AAAABBBBCCCCDDDDEEEEFFFF00001111'); setPublicKeyForTests(PUB); delete process.env['MARS_SKIP_LICENCE'] })
+beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null); setMachineIdForTests('AAAABBBBCCCCDDDDEEEEFFFF00001111'); setPublicKeyForTests(PUB); delete process.env['MARS_SKIP_LICENCE'] })
 afterEach(() => { setMachineIdForTests(null); setPublicKeyForTests(null) })
 
 describe('activation', () => {

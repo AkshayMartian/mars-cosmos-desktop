@@ -21,7 +21,7 @@ const input = (over: Partial<CustomerSaveInput> = {}): CustomerSaveInput => ({
   notes: 'Likes slim fit', gstin: '', waConsent: true, offersConsent: false, ...over
 })
 
-beforeEach(() => { openDb(':memory:'); setCurrent(null) })
+beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null) })
 
 describe('day-month dates', () => {
   it('turns typed DD-MM into stored MM-DD and back', () => {
