@@ -421,7 +421,18 @@ export function listHeld(): HeldBillDto[] {
   const rows = getDb()
     .prepare('SELECT h.id,h.at,h.payload,COALESCE(s.name,\'\') AS staffName FROM held_bills h LEFT JOIN staff s ON s.id=h.staff_id ORDER BY h.at DESC, h.rowid DESC')
     .all() as { id: string; at: string; payload: string; staffName: string }[]
-  return rows.map((r) => ({ id: r.id, at: r.at, staffName: r.staffName, items: (JSON.parse(r.payload) as HeldPayload).lines.length }))
+  const db = getDb()
+  const cust = db.prepare('SELECT name,mobile FROM customers WHERE id=?')
+  const item = db.prepare("SELECT p.name || ' · ' || v.colour || ' · ' || v.size AS label FROM variants v JOIN products p ON p.id=v.product_id WHERE v.id=?")
+  return rows.map((r) => {
+    const p = JSON.parse(r.payload) as HeldPayload
+    const c = p.customerId ? (cust.get(p.customerId) as { name: string; mobile: string } | undefined) : undefined
+    const itemNames = p.lines.map((l) => {
+      const label = (item.get(l.variantId) as { label: string } | undefined)?.label ?? 'Item no longer sold'
+      return l.qty > 1 ? `${label} × ${l.qty}` : label
+    })
+    return { id: r.id, at: r.at, staffName: r.staffName, items: p.lines.length, customerName: c?.name ?? null, customerMobile: c?.mobile ?? p.customerMobile ?? null, itemNames }
+  })
 }
 
 /**

@@ -138,6 +138,11 @@ export interface HeldBillDto {
   at: string
   staffName: string
   items: number
+  /** the customer on the held bill (null for a walk-in) */
+  customerName: string | null
+  customerMobile: string | null
+  /** each line as "Slim Shirt · Blue · M × 2" */
+  itemNames: string[]
 }
 
 export interface HeldPayload {

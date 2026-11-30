@@ -185,11 +185,18 @@ describe('held bills', () => {
     as('cashier')
     expect(() => holdBill({ lines: [], customerId: null })).toThrow('Nothing')
     holdBill({ lines: [{ variantId: shirt.id, qty: 2, disc: 0 }], customerId: null })
-    expect(listHeld()).toMatchObject([{ items: 1, staffName: 'Cashier' }])
+    expect(listHeld()).toMatchObject([{ items: 1, staffName: 'Cashier', customerName: null, customerMobile: null, itemNames: ['Slim Shirt · Blue · M × 2'] }])
     const held = listHeld()[0]!
     expect(resumeHeld(held.id).lines[0]).toMatchObject({ variantId: shirt.id, qty: 2 })
     expect(listHeld()).toHaveLength(0)
     expect(() => resumeHeld(held.id)).toThrow('no longer')
+  })
+  it('shows the customer name, mobile and item names in the held list', () => {
+    const { shirt, linen } = stockedShop()
+    as('cashier')
+    const c = createCustomer({ mobile: '9876500045', name: 'Rahul Shah', waConsent: false, offersConsent: false })
+    holdBill({ lines: [{ variantId: shirt.id, qty: 1, disc: 0 }, { variantId: linen.id, qty: 1, disc: 0 }], customerId: c.id, customerMobile: c.mobile })
+    expect(listHeld()[0]).toMatchObject({ items: 2, customerName: 'Rahul Shah', customerMobile: '9876500045', itemNames: ['Slim Shirt · Blue · M', 'Linen Shirt · Beige · L'] })
   })
 })
 

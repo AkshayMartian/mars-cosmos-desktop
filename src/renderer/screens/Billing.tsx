@@ -577,11 +577,22 @@ function HeldModal({ onClose, onResume }: { onClose: () => void; onResume: (h: H
   const [rows, setRows] = useState<HeldBillDto[] | null>(null)
   useEffect(() => { void window.api.billing.held().then(setRows, () => setRows([])) }, [])
   return (
-    <Modal title="Held bills" onClose={onClose}>
+    <Modal title="Held bills" wide onClose={onClose}>
       {rows?.length ? (
-        <div className="tw"><table><tbody>
-          {rows.map((h) => <tr key={h.id}><td>{fmtDate(h.at)}</td><td>{h.items} item{h.items === 1 ? '' : 's'}</td><td>{h.staffName}</td><td><button className="btn sm p" onClick={() => onResume(h)}>Resume</button></td></tr>)}
-        </tbody></table></div>
+        <div className="tw"><table>
+          <thead><tr><th>Held at</th><th>Customer</th><th>Items</th><th>By</th><th /></tr></thead>
+          <tbody>
+            {rows.map((h) => (
+              <tr key={h.id}>
+                <td>{fmtDate(h.at)}</td>
+                <td>{h.customerName || h.customerMobile ? <><b>{h.customerName ?? '—'}</b><div className="sub num">{h.customerMobile ?? ''}</div></> : <span className="sub">Walk-in</span>}</td>
+                <td>{h.itemNames.map((n, i) => <div key={i}>{n}</div>)}</td>
+                <td>{h.staffName}</td>
+                <td><button className="btn sm p" onClick={() => onResume(h)}>Resume</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table></div>
       ) : <div className="empty">No held bills.</div>}
       <div className="mfoot"><button className="btn" onClick={onClose}>Close</button></div>
     </Modal>

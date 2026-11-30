@@ -192,7 +192,7 @@ All calls: IPC result `{ ok:true, data }` / `{ ok:false, error:"message" }`; the
 - **Errors:** `Nothing to hold.` · **Tables written:** `held_bills` (`payload` JSON, `staff_id`, `at`).
 
 ### `window.api.billing.held()` · channel `billing:held`
-- **Response:** `[{ "id":"…","at":"2026-11-12T11:02:00.000Z","staffName":"Cashier","items":2 }]` newest first (`ORDER BY at DESC, rowid DESC`). **Tables read:** `held_bills, staff`.
+- **Response:** `[{ "id":"…","at":"2026-11-12T11:02:00.000Z","staffName":"Cashier","items":2,"customerName":"Rahul Shah","customerMobile":"9876500045","itemNames":["Slim Shirt · Blue · M × 2","Linen Shirt · Beige · L"] }]` newest first (`ORDER BY at DESC, rowid DESC`); a walk-in has `customerName` and `customerMobile` null. The Held bills dialog shows held at, customer (name and mobile), items and who held it. **Tables read:** `held_bills, staff, customers, variants, products`.
 
 ### `window.api.billing.resume(id)` · channel `billing:resume`
 - **Request:** `{ "id":"…" }` · **Response:** the held payload · **Error:** `That held bill is no longer there.` · **Tables:** reads then **deletes** the `held_bills` row.
