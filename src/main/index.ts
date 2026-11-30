@@ -63,7 +63,8 @@ app.whenReady().then(() => {
   registerIpc()
   // licence server: MARS_LICENCE_URL / config.json; a dev run (npm run dev) falls back to the local admin portal on :4100 (set MARS_LICENCE_URL=http://localhost:4000 for the fake test server, npm run licence-server)
   const configuredServer = resolveLicenceServer(app.getPath('userData'))
-  setLicenceServer(configuredServer || (app.isPackaged ? '' : 'http://localhost:4100'))
+  // installed app: config.json / MARS_LICENCE_URL, else the address built into the installer (MARS_SERVER_URL at build time)
+  setLicenceServer(configuredServer || (app.isPackaged ? __MARS_SERVER_URL__ : 'http://localhost:4100'))
   if (!configuredServer && !app.isPackaged) {
     // development only: stand in for the admin portal, with its secrets read from .local-server/ (git-ignored, never packaged). Without that folder the app uses the portal on :4100.
     void import('./devserver')
