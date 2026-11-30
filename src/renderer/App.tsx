@@ -98,8 +98,12 @@ export function App() {
   const [wizard, setWizard] = useState(false)
   // A PC activated in this session always starts with the setup wizard (Shop step first), even when the database already has data.
   const [onboarding, setOnboarding] = useState(false)
-  useEffect(() => { if (user?.role === 'owner' && info && (!info.setupDone || onboarding)) setWizard(true); if (!user) setWizard(false) }, [user, info, onboarding])
+  // left = the owner clicked the menu during the wizard: no wizard again until the next login
+  const [wizardLeft, setWizardLeft] = useState(false)
+  useEffect(() => { if (user?.role === 'owner' && info && !wizardLeft && (!info.setupDone || onboarding)) setWizard(true); if (!user) { setWizard(false); setWizardLeft(false) } }, [user, info, onboarding, wizardLeft])
   // Guided tour: opens once, right after the setup wizard is finished or skipped (the shop is marked in the database); replay it any time from "Take a tour" in the menu.
+  // A menu click during the wizard leaves it for now (like Skip setup, but the shop is not marked as set up: the wizard comes back at the next owner login).
+  const leaveWizard = () => { setWizardLeft(true); setWizard(false); setOnboarding(false) }
   const [tour, setTour] = useState(false)
   const closeTour = () => { setTour(false); void window.api.app.tourDone().then(() => window.api.app.info().then(setInfo), () => undefined) }
   // "My sales today" chip: refreshed on login, on every screen change, with the clock and right after a bill is saved.
@@ -178,7 +182,7 @@ export function App() {
             {items.map((m, i) => (
               <div key={m.id} style={{ display: 'contents' }}>
                 {i > 0 && items[i - 1]!.group !== m.group && <div className="sep" />}
-                <button data-tour={'menu-' + m.id} aria-current={(wizard ? m.id === 'settings' : view === m.id) ? 'page' : undefined} onClick={() => go(m.id)}>
+                <button data-tour={'menu-' + m.id} aria-current={(wizard ? m.id === 'settings' : view === m.id) ? 'page' : undefined} onClick={() => { if (wizard) leaveWizard(); go(m.id) }}>
                   <span>{m.label}</span>
                   {m.key && <kbd>{m.key}</kbd>}
                 </button>

@@ -18,6 +18,11 @@ export function Setup({ onDone }: { onDone: () => void }) {
 
   const finish = async () => { if (await run(() => window.api.settings.finishSetup())) onDone() }
   const named = !!all?.shop.name.trim()
+  // every step can be clicked; until the shop name is saved, any later step brings the owner back to Shop details with a message
+  const goStep = (i: number) => {
+    if (i > 0 && !named) { setStep(0); void run(async () => { throw new Error('Type the shop name and press Save first. Then you can open the other steps.') }); return }
+    setStep(i)
+  }
 
   return (
     <>
@@ -28,7 +33,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
       {node}
       <div className="panel">
         <div className="tabs" role="list" aria-label="Setup steps">
-          {STEPS.map((s, i) => <button key={s} role="listitem" aria-current={step === i ? 'step' : undefined} aria-selected={step === i} disabled={i > 0 && !named} title={i > 0 && !named ? 'Type the shop name and press Save first' : undefined} onClick={() => setStep(i)}>{i + 1}. {s}</button>)}
+          {STEPS.map((s, i) => <button key={s} role="listitem" aria-current={step === i ? 'step' : undefined} aria-selected={step === i} title={i > 0 && !named ? 'Type the shop name and press Save first' : undefined} onClick={() => goStep(i)}>{i + 1}. {s}</button>)}
         </div>
         {!all ? <div className="empty">Loading…</div>
           : step === 0 ? <ShopTab all={all} onSaved={(shop) => { setAll({ ...all, shop }); window.dispatchEvent(new Event('mars:settings-saved')) }} />
@@ -39,7 +44,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
           : <StaffTab />}
         <div className="mfoot" style={{ justifyContent: 'space-between' }}>
           <button className="btn" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</button>
-          {step < STEPS.length - 1 && <button className="btn" style={{ marginLeft: 'auto' }} onClick={() => setStep(step + 1)}>Skip this step</button>}
+          {step < STEPS.length - 1 && <button className="btn" style={{ marginLeft: 'auto' }} onClick={() => goStep(step + 1)}>Skip this step</button>}
           {step < STEPS.length - 1
             ? <button className="btn p" disabled={step === 0 && !named} title={step === 0 && !named ? 'Type the shop name and press Save first' : undefined} onClick={() => setStep(step + 1)}>Next</button>
             : <button className="btn p" onClick={() => void finish()}>Finish</button>}
