@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { getDb } from '../db'
 import { roundToRupee } from '@shared/money'
-import { returnPart, type BillForReturn, type CreditNoteDto, type ReturnBillRow, type ReturnInput, type ReturnLine, type ReturnResult } from '@shared/returns'
+import { returnPart, type BillForReturn, type CreditNoteDto, type RecentReturnRow, type ReturnBillRow, type ReturnInput, type ReturnLine, type ReturnResult } from '@shared/returns'
 import { audit } from './auth'
 import { checkApprover, isManager } from './approval'
 import { createBill, getBill, nextBillNo, openSessionRow } from './billing'
@@ -53,6 +53,26 @@ export function findBillsForReturn(q: string): ReturnBillRow[] {
        ORDER BY b.at DESC, b.rowid DESC LIMIT 20`
     )
     .all(...args) as ReturnBillRow[]
+}
+
+/** The latest returns and cancelled bills (stock that came back), newest first. */
+export function recentReturns(limit = 30): RecentReturnRow[] {
+  requireRole(...WHO)
+  return getDb()
+    .prepare(
+      `SELECT * FROM (
+         SELECT b.id,b.no,b.at,'return' AS kind,c.name AS customerName,-b.grand AS amount,o.no AS origNo,NULL AS reason
+         FROM bills b LEFT JOIN customers c ON c.id=b.customer_id LEFT JOIN bills o ON o.id=b.orig_bill_id
+         WHERE b.type='return'
+         UNION ALL
+         SELECT b.id,b.no,
+                COALESCE((SELECT a.at FROM audit_log a WHERE a.action='bill_cancel' AND json_extract(a.details,'$.bill')=b.no ORDER BY a.id DESC LIMIT 1), b.at) AS at,
+                'cancelled' AS kind,c.name AS customerName,b.grand AS amount,NULL AS origNo,b.cancel_reason AS reason
+         FROM bills b LEFT JOIN customers c ON c.id=b.customer_id
+         WHERE b.type='sale' AND b.status='cancelled'
+       ) ORDER BY at DESC LIMIT ?`
+    )
+    .all(limit) as RecentReturnRow[]
 }
 
 interface BillHead { id: string; no: string; at: string; type: string; status: string; customer_id: string | null; sales_by: string | null; grand: number }

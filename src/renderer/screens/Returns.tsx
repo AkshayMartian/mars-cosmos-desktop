@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { calc } from '@shared/calc'
 import { formatRupees, roundToRupee } from '@shared/money'
 import { receiptText } from '@shared/receipt'
-import { returnPart, type BillForReturn, type ReturnBillRow, type ReturnResult } from '@shared/returns'
+import { returnPart, type BillForReturn, type RecentReturnRow, type ReturnBillRow, type ReturnResult } from '@shared/returns'
 import type { BillingContext, PayMode, SellableVariant } from '@shared/billing'
 import { SERIAL_MSG } from '@shared/serials'
 import { fmtDate, fmtDay, Modal, useMsg } from '../ui'
@@ -14,7 +14,8 @@ interface NewLine { v: SellableVariant; qty: number; serials?: string[] }
 /** Tell the top bar ("My sales today") that money moved. */
 const announce = () => window.dispatchEvent(new Event('mars:sale-saved'))
 
-export function Returns() {
+/** onOpenBill: show a bill on the Bills screen (from the list of recent returns and cancellations). */
+export function Returns({ onOpenBill }: { onOpenBill?: (billId: string) => void }) {
   const [ctx, setCtx] = useState<BillingContext | null>(null)
   const [q, setQ] = useState('')
   const [found, setFound] = useState<ReturnBillRow[] | null>(null)
@@ -28,6 +29,9 @@ export function Returns() {
   const [payMode, setPayMode] = useState<PayMode>('cash')
   const [dlg, setDlg] = useState<{ t: 'approval'; error?: string } | { t: 'done'; r: ReturnResult } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [recent, setRecent] = useState<RecentReturnRow[] | null>(null)
+  const loadRecent = () => void window.api.returns.recent().then(setRecent, () => undefined)
+  useEffect(loadRecent, [])
   const approval = useRef<{ staffId: string; pin: string } | undefined>(undefined)
   const { run, setMsg, node } = useMsg()
 
@@ -120,7 +124,7 @@ export function Returns() {
       else setMsg({ ok: false, text })
     } finally { setBusy(false) }
   }
-  function finished() { setDlg(null); back(); setQ(''); void loadCtx() }
+  function finished() { setDlg(null); back(); setQ(''); void loadCtx(); loadRecent() }
 
   return (
     <>
@@ -144,6 +148,27 @@ export function Returns() {
                 ))}</tbody>
               </table></div>
             ) : <div className="empty">{q.trim() ? 'No bills found for that number. Walk-in bills have no mobile: use the bill number.' : 'No bills yet.'}</div>}
+        </div>
+      ) : null}
+      {!bill ? (
+        <div className="panel">
+          <h2 style={{ margin: 0 }}>Recent returns and cancellations</h2>
+          <div className="sub">Stock that came back: returns and exchanges made here, and bills cancelled on the Bills screen.</div>
+          {recent === null ? <div className="empty">Loading…</div> : recent.length ? (
+            <div className="tw"><table>
+              <thead><tr><th>Bill no</th><th>Date</th><th>Type</th><th>Customer</th><th>Details</th><th className="r">Amount</th>{onOpenBill && <th />}</tr></thead>
+              <tbody>{recent.map((r) => (
+                <tr key={r.kind + r.id}>
+                  <td className="mono">{r.no}</td><td>{fmtDate(r.at)}</td>
+                  <td>{r.kind === 'return' ? <span className="chip warn">Return</span> : <span className="chip bad">Cancelled</span>}</td>
+                  <td>{r.customerName ?? 'Walk-in'}</td>
+                  <td className="sub">{r.kind === 'return' ? <>From bill <span className="mono">{r.origNo ?? '—'}</span></> : (r.reason ?? '')}</td>
+                  <td className="r num">{formatRupees(r.amount)}</td>
+                  {onOpenBill && <td><button className="btn sm" onClick={() => onOpenBill(r.id)}>Open</button></td>}
+                </tr>
+              ))}</tbody>
+            </table></div>
+          ) : <div className="empty">No returns or cancelled bills yet.</div>}
         </div>
       ) : (
         <div className="cols">

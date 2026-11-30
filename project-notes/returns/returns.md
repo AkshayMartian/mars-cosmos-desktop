@@ -31,6 +31,8 @@
 
 **Find a bill** → `window.api.returns.find(q)` → `returns:find` → `findBillsForReturn` → reads `bills`, `customers`.
 
+**Recent returns and cancellations** (list under *Find bills*) → `window.api.returns.recent()` → `returns:recent` → `recentReturns` → reads `bills`, `customers`, `audit_log` (when a bill was cancelled). *Open* shows that bill on the Bills screen.
+
 **Open a bill** → `window.api.returns.bill(id)` → `returns:bill` → `getBillForReturn` → reads `bills`, `bill_lines`, `customers`, `settings.receipt`.
 
 **Complete** → validates the screen's choice against the database → manager approval if the bill is outside the window → one transaction: return bill, lines, stock back, `returned_qty` raised, optional exchange sale bill, payments, credit note → `window.api.returns.do(input)` → `returns:do` → `doReturn` → writes `bills`, `bill_lines`, `stock_moves`, `payments`, `credit_notes`, `bill_counters`, `audit_log`.
@@ -46,6 +48,13 @@
 - **Response:** `[{ id, no, at, customerName|null, grand }]` (max 10; only completed **sale** bills).
 - **Errors:** not logged in / role not allowed.
 - **Tables read:** `bills`, `customers`.
+
+### `window.api.returns.recent()` · channel `returns:recent`
+
+- **Called from:** Return / exchange, *Recent returns and cancellations* · **Allowed roles:** owner, manager, cashier
+- **Response:** `[{ id, no, at, kind: 'return'|'cancelled', customerName|null, amount, origNo|null, reason|null }]`, newest first, max 30. A return: its return bill, the refund value and the bill the goods came from. A cancelled sale: its own number, its total, the reason and the time it was cancelled (from `audit_log`, `bill_cancel`).
+- **Errors:** not logged in / role not allowed.
+- **Tables read:** `bills`, `customers`, `audit_log`.
 
 ### `window.api.returns.bill(id)` · channel `returns:bill`
 

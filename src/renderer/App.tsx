@@ -36,9 +36,9 @@ interface ScreenProps {
 
 const SCREENS: Partial<Record<MenuId, (p: ScreenProps) => ReactElement>> = {
   billing: (p) => <Billing user={p.user} />,
-  bills: (p) => <Bills user={p.user} />,
+  bills: (p) => <Bills user={p.user} intent={p.intent} />,
   alterations: (p) => <Alterations user={p.user} />,
-  returns: () => <Returns />,
+  returns: (p) => <Returns onOpenBill={(id) => p.go('bills', 'bill:' + id)} />,
   products: (p) => <Products user={p.user} intent={p.intent} back={p.back} onStickers={(ids) => p.go('stickers', 'variants:' + ids.join(','))} />,
   reports: () => <Reports />,
   settings: () => <Settings />,

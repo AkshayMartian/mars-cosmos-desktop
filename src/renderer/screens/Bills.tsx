@@ -14,8 +14,10 @@ const announce = () => window.dispatchEvent(new Event('mars:sale-saved'))
 
 type Dlg = { t: 'receipt' } | { t: 'cancel'; error?: string } | { t: 'approval'; reason: string; error?: string } | null
 
-export function Bills(_props: { user: StaffPublic }) {
-  const [period, setPeriod] = useState<BillPeriod>('today')
+/** intent 'bill:<id>' (from Return / exchange): open that bill straight away, with the list on All. */
+export function Bills({ intent }: { user: StaffPublic; intent?: string }) {
+  const openId = intent?.startsWith('bill:') ? intent.slice(5) : null
+  const [period, setPeriod] = useState<BillPeriod>(openId ? 'all' : 'today')
   const [q, setQ] = useState('')
   const [status, setStatus] = useState<BillStatusFilter>('all')
   const [rows, setRows] = useState<BillListRow[] | null>(null)
@@ -35,6 +37,7 @@ export function Bills(_props: { user: StaffPublic }) {
   }, [run, period, q, status])
   useEffect(() => { load() }, [load])
   useEffect(() => { void window.api.billing.context().then(setCtx, () => undefined) }, [])
+  useEffect(() => { if (openId) void open(openId) }, [openId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const open = useCallback(async (id: string) => {
     setSelId(id)

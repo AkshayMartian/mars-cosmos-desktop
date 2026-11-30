@@ -5,6 +5,23 @@ import type { PayMode } from './billing'
 
 /** Data shapes for Return / exchange and credit notes that cross the IPC boundary. Money is paise. */
 
+/** Return / exchange screen history: a return bill, or a sale bill that was cancelled (its stock came back). */
+export interface RecentReturnRow {
+  id: string
+  /** the return bill's number, or the cancelled bill's own number */
+  no: string
+  /** when it happened (for a cancelled bill: when it was cancelled) */
+  at: string
+  kind: 'return' | 'cancelled'
+  customerName: string | null
+  /** refund value of the return, or the cancelled bill's total */
+  amount: Paise
+  /** return: the bill the goods came from */
+  origNo: string | null
+  /** cancelled: the reason typed */
+  reason: string | null
+}
+
 export interface ReturnBillRow {
   id: string
   no: string

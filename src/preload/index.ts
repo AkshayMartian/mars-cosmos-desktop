@@ -10,7 +10,7 @@ import type { GstScheme } from '@shared/types'
 import type { StickerContext, StickerItem, StickerPrintResult } from '@shared/stickers'
 import type { PieceHistoryDto } from '@shared/serials'
 import type { BillDetail, BillListRow, BillPeriod, BillStatusFilter, CancelInput } from '@shared/bills'
-import type { BillForReturn, CreditNoteDto, ReturnBillRow, ReturnInput, ReturnResult } from '@shared/returns'
+import type { BillForReturn, CreditNoteDto, RecentReturnRow, ReturnBillRow, ReturnInput, ReturnResult } from '@shared/returns'
 import type { AdjustInput, ApprovalInput, ApproverDto, CountDto, MoveFullRow, StockOutInput } from '@shared/stockops'
 import type {
   BillDto, BillingContext, BunchScan, CustomerDto, HeldBillDto, HeldPayload, NewBillInput, NewCustomerInput, ScannedPiece, SellableVariant
@@ -147,6 +147,7 @@ const api = {
   },
   returns: {
     find: (q: string) => call<ReturnBillRow[]>('returns:find', q),
+    recent: () => call<RecentReturnRow[]>('returns:recent'),
     bill: (id: string) => call<BillForReturn>('returns:bill', id),
     do: (input: ReturnInput) => call<ReturnResult>('returns:do', input),
     creditNotes: (customerId: string) => call<CreditNoteDto[]>('returns:creditNotes', customerId)

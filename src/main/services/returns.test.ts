@@ -6,7 +6,8 @@ import { createBill, openDay } from './billing'
 import { createProduct, getProduct, listCategories } from './catalogue'
 import { createCustomer } from './customers'
 import { daySummary } from './dayend'
-import { doReturn, findBillsForReturn, getBillForReturn, usableCreditNotes } from './returns'
+import { doReturn, findBillsForReturn, getBillForReturn, recentReturns, usableCreditNotes } from './returns'
+import { cancelBill } from './bills'
 import { setCurrent } from './session'
 import { mySalesToday } from './settings'
 import { stockOf } from './stock'
@@ -53,6 +54,23 @@ describe('finding the bill', () => {
     expect(findBillsForReturn('00045').map((b) => b.id)).toEqual([bill.id])
     expect(findBillsForReturn(bill.no.slice(0, -1)).map((b) => b.id)).toEqual([bill.id]) // part of the bill number
     expect(findBillsForReturn('').map((b) => b.id)).toEqual([bill.id]) // empty = latest bills
+  })
+})
+
+describe('recent returns and cancellations', () => {
+  it('lists return bills and cancelled bills, newest first, with the original bill or the reason', () => {
+    const { shirt, bill } = sold()
+    back(bill.id, 1)
+    const second = sale({ lines: [{ variantId: shirt.id, qty: 1, disc: 0 }], payments: [{ mode: 'cash', amount: 149_900 }] })
+    as('manager')
+    cancelBill({ billId: second.id, reason: 'Wrong size billed' })
+    as('cashier')
+    const rows = recentReturns()
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toMatchObject({ id: second.id, no: second.no, kind: 'cancelled', amount: 149_900, reason: 'Wrong size billed', origNo: null, customerName: null })
+    expect(rows[1]).toMatchObject({ kind: 'return', amount: 149_900, origNo: bill.no, customerName: 'Rahul' })
+    as('store')
+    expect(() => recentReturns()).toThrow()
   })
 })
 

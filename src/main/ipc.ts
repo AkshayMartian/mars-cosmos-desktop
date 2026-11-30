@@ -151,6 +151,7 @@ export function registerIpc(): void {
   h('bills:detail', bills.billDetail)
   h('bills:cancel', bills.cancelBill)
   h('returns:find', returns.findBillsForReturn)
+  h('returns:recent', returns.recentReturns)
   h('returns:bill', returns.getBillForReturn)
   h('returns:do', returns.doReturn)
   h('returns:creditNotes', returns.usableCreditNotes)
