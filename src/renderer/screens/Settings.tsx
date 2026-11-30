@@ -5,7 +5,7 @@ import { GST_SCHEMES, ROLE_NAMES, type AllSettings, type BackupInfo, type StaffA
 import { LABEL_SIZES } from '@shared/stickers'
 import type { GstScheme, Role } from '@shared/types'
 import { cleanMobile } from '@shared/mobile'
-import { MobileHint, Modal, fmtDate, num, useMsg } from '../ui'
+import { MobileHint, Modal, PinInput, fmtDate, num, useMsg } from '../ui'
 import { LicenceTab } from './Licence'
 import { shopErrors } from '@shared/shopValidation'
 import { STATE_OPTIONS, stateForCode } from '@shared/states'
@@ -253,12 +253,12 @@ function StaffModal({ form, onClose, onSaved }: { form: StaffForm; onClose: () =
       </div>
       <label className="check"><input type="checkbox" checked={f.canChangePrice} onChange={(e) => setF({ ...f, canChangePrice: e.target.checked })} /> Can change price</label>
       <label className="check"><input type="checkbox" disabled={isOwner} checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Active</label>
-      {!f.id && <div className="f"><label htmlFor="st-pin">PIN (4 digits) *</label><input id="st-pin" type="password" inputMode="numeric" maxLength={4} value={f.pin} onChange={(e) => setF({ ...f, pin: e.target.value.replace(/\D/g, '') })} />
+      {!f.id && <div className="f"><label htmlFor="st-pin">PIN (4 digits) *</label><PinInput id="st-pin" value={f.pin} onChange={(pin) => setF({ ...f, pin })} />
         <div className="hint">They must choose their own PIN at the first login.</div></div>}
       {f.id && newPin !== null && (
         <div className="f"><label htmlFor="st-np">New PIN (4 digits)</label>
           <div style={{ display: 'flex', gap: 8 }}>
-            <input id="st-np" type="password" inputMode="numeric" maxLength={4} autoFocus value={newPin} onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ''))} />
+            <PinInput id="st-np" autoFocus value={newPin} onChange={setNewPin} />
             <button className="btn" onClick={() => void run(() => window.api.settings.setPin(f.id!, newPin), 'PIN changed.').then(() => setNewPin(null))}>Set PIN</button>
           </div></div>
       )}

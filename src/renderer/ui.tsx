@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useState, type InputHTMLAttributes, type ReactNode, type RefObject } from 'react'
 import { isIndianMobile, MOBILE_MSG } from '@shared/mobile'
 
 /** Dialog over the screen (prototype .scrim/.modal). Esc closes. */
@@ -108,4 +108,20 @@ export const fmtDate = (iso: string): string =>
 /** Red hint under a mobile field once 10 digits are typed and they are not a valid Indian mobile (6, 7, 8 or 9 first). */
 export function MobileHint({ value }: { value: string }) {
   return value.length === 10 && !isIndianMobile(value) ? <div className="sub" role="alert" style={{ color: 'var(--bad)', fontWeight: 600 }}>{MOBILE_MSG}</div> : null
+}
+
+/** A 4-digit PIN box with an eye button that shows or hides the digits. Only digits are kept. */
+export function PinInput({ value, onChange, ...rest }: { value: string; onChange: (pin: string) => void } & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'>) {
+  const [show, setShow] = useState(false)
+  return (
+    <span className="pin-box">
+      <input {...rest} type={show ? 'text' : 'password'} inputMode="numeric" autoComplete="off" maxLength={rest.maxLength ?? 4} value={value} onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))} />
+      <button type="button" className="eye" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide PIN' : 'Show PIN'} aria-pressed={show} title={show ? 'Hide PIN' : 'Show PIN'}>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />
+          {show && <line x1="3" y1="3" x2="21" y2="21" />}
+        </svg>
+      </button>
+    </span>
+  )
 }

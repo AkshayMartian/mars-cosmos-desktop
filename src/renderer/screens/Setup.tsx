@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { AllSettings } from '@shared/settings'
-import { useMsg } from '../ui'
+import { PinInput, useMsg } from '../ui'
 import { CategoriesPanel } from './CategoriesModal'
 import { GstTab, PrintersTab, ShopTab, StaffTab } from './Settings'
 
@@ -68,8 +68,8 @@ function OwnerPinStep() {
       {node}
       <p>The shop starts with a PIN that MARS gave you. Choose your own 4-digit PIN, one that only you know. It opens Settings, reports and the cash drawer check.</p>
       <div className="row">
-        <div className="f"><label htmlFor="op-1">New PIN (4 digits)</label><input id="op-1" type="password" inputMode="numeric" maxLength={4} value={p1} onChange={(e) => { setP1(digits(e.target.value)); setSaved(false) }} /></div>
-        <div className="f"><label htmlFor="op-2">Confirm PIN</label><input id="op-2" type="password" inputMode="numeric" maxLength={4} value={p2} onChange={(e) => { setP2(digits(e.target.value)); setSaved(false) }} onKeyDown={(e) => e.key === 'Enter' && void save()} /></div>
+        <div className="f"><label htmlFor="op-1">New PIN (4 digits)</label><PinInput id="op-1" value={p1} onChange={(v) => { setP1(digits(v)); setSaved(false) }} /></div>
+        <div className="f"><label htmlFor="op-2">Confirm PIN</label><PinInput id="op-2" value={p2} onChange={(v) => { setP2(digits(v)); setSaved(false) }} onKeyDown={(e) => e.key === 'Enter' && void save()} /></div>
       </div>
       <div><button className="btn p" disabled={!id || p1.length !== 4} onClick={() => void save()}>{saved ? 'Saved' : 'Save my PIN'}</button></div>
       <div className="hint">You can skip this and change it later in Settings → Staff. Avoid 1234, 1111 and similar.</div>

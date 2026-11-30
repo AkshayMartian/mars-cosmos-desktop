@@ -173,11 +173,12 @@ export function App() {
         <Login info={info} onDone={(s) => { lastActive.current = Date.now(); setUser(s); go(homeFor(s.role)) }} />
       ) : (
         <div className="body">
+          {/* while the setup wizard is open, Settings is highlighted: the wizard fills in the Settings tabs */}
           <nav className="menu" aria-label="Main menu">
             {items.map((m, i) => (
               <div key={m.id} style={{ display: 'contents' }}>
                 {i > 0 && items[i - 1]!.group !== m.group && <div className="sep" />}
-                <button data-tour={'menu-' + m.id} aria-current={view === m.id ? 'page' : undefined} onClick={() => go(m.id)}>
+                <button data-tour={'menu-' + m.id} aria-current={(wizard ? m.id === 'settings' : view === m.id) ? 'page' : undefined} onClick={() => go(m.id)}>
                   <span>{m.label}</span>
                   {m.key && <kbd>{m.key}</kbd>}
                 </button>
