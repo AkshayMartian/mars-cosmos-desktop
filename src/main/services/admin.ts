@@ -10,6 +10,7 @@ import { shopErrors } from '@shared/shopValidation'
 import { audit } from './auth'
 import { backupFolder, runBackup } from './backup'
 import { cloudEnabled, lastCloudBackup } from './cloudBackup'
+import { markShopForSync, syncShopProfile } from './shopSync'
 import { hashPin, isWeakPin } from './pin'
 import { requireRole } from './session'
 import { getSetting } from './settings'
@@ -51,6 +52,9 @@ export function saveShop(s: ShopSettings): ShopSettings {
   const next = { ...getSetting<Record<string, unknown>>('shop', {}), name, phone, address: clean.address, gstin, state: clean.state }
   put('shop', next)
   audit(a.id, 'settings_change', { key: 'shop' })
+  // the name and phone also go to MARS (MongoDB); offline: sent later, at the next licence check
+  markShopForSync()
+  void syncShopProfile()
   return getAllSettings().shop
 }
 

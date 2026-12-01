@@ -4,6 +4,7 @@ import icon from '../../build/icon.ico?asset'
 import { join } from 'node:path'
 import { resolveDbPath, resolveLicenceServer } from './config'
 import { refreshLicence, setLicenceServer } from './services/licence'
+import { syncShopProfile } from './services/shopSync'
 import { openDb } from './db'
 import { registerIpc } from './ipc'
 import { enableSerialsEverywhere } from './services/catalogue'
@@ -70,9 +71,10 @@ app.whenReady().then(() => {
       .then((m) => m.startDevServer(app.getAppPath()))
       .then((srv) => { if (srv) { setLicenceServer(srv.url); app.on('will-quit', () => void srv.close()) } })
       .catch((e: unknown) => console.error('[mars-pos] embedded dev server not started:', e instanceof Error ? e.message : e))
-      .finally(() => void refreshLicence())
-  } else void refreshLicence() // about weekly while online; never blocks the shop
-  setInterval(() => void refreshLicence(), 6 * 60 * 60 * 1000)
+      .finally(() => void refreshLicence().finally(() => void syncShopProfile()))
+  } else void refreshLicence().finally(() => void syncShopProfile()) // about weekly while online; never blocks the shop
+  // shop name / phone saved while offline reach MARS at the next check
+  setInterval(() => void refreshLicence().finally(() => void syncShopProfile()), 6 * 60 * 60 * 1000)
   startLogoSync() // first start with internet downloads the logo into the database; later starts only act if its address changed
   autoBackupIfDue()
   // A shop that leaves the app open all night still gets its daily backup: look again every hour.

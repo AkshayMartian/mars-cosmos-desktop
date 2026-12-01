@@ -30,7 +30,8 @@ Open → `window.api.settings.get()` → `settings:get` → `getAllSettings`. Ea
 - `settings:finishSetup` · `window.api.settings.finishSetup()`: marks the first-run wizard done (`settings.setup_done`). The wizard (`Setup.tsx`) shows right after the owner's first login while `app:info` says `setupDone:false`; a shop that already has a name, a bill or a product counts as set up. It reuses the Shop, GST and Printers tabs and can be skipped.
 
 - `settings:get` · `window.api.settings.get()`: `{ shop, gst, receipt, printers, coins }`.
-- `settings:saveShop` · `saveShop({ name, phone, address, gstin, state })`. Errors: "Type the shop name." · "The GSTIN is not valid…" · "The phone number is not valid." 
+- `settings:saveShop` · `saveShop({ name, phone, address, gstin, state })`. Errors: "Type the shop name." · "The GSTIN is not valid…" · "The phone number is not valid."
+  - The **shop name and phone also go to MARS** (MongoDB `shops.name` / `shops.contactNumber`, shown on the admin website): `POST /v1/shop/profile { key, machine, name, phone }` (`services/shopSync.ts`). Saving sets `shop_sync_pending`; it is sent at once and, if the PC is offline or not activated yet, again at the next start and every 6-hour licence check until the server has it. An empty phone leaves the MongoDB number as it is. The server writes `audit_log` `shop_profile_updated` with the old and new values. Saving never waits for the internet. 
 - `settings:saveGst` · `saveGst('regular'|'composition'|'unregistered')`. Error: "Choose a GST type."
 - `settings:saveReceipt` · `saveReceipt({ footer, policy, review, returnDays, creditNoteDays, width })`. Errors: return window 0-365, credit note 1-730, paper width, review link must start with http.
 - `settings:savePrinters` · `savePrinters({ receipt, drawer })`.

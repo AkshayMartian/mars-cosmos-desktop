@@ -12,7 +12,7 @@ import { RESET_PAGE } from './page'
 
 /**
  * DEVELOPMENT ONLY. Stands in for the MARS admin portal so the desktop app can be tried without starting it:
- * the same addresses (/v1/activate, /v1/refresh, /v1/pin-reset/*), the same MongoDB, the same emails. It reads its secrets (MongoDB link, SMTP login,
+ * the same addresses (/v1/activate, /v1/refresh, /v1/shop/profile, /v1/pin-reset/*), the same MongoDB, the same emails. It reads its secrets (MongoDB link, SMTP login,
  * licence signing key) from `.local-server/` in this project, which is git-ignored and not part of the installer. An installed app never
  * loads this file (index.ts only imports it when the app is not packaged), so shop PCs never hold these secrets.
  * The reset link in the email opens a small page served from here (http://127.0.0.1:4150/reset-pin), so it works on this PC only.
@@ -143,6 +143,28 @@ export async function startDevServer(root: string, log: (m: string) => void = co
       v: 1, key, machine, shop: shop['name'], plan: shop['plan'], mode: shop['mode'], counters: shop['counters'] ?? 1, kind: 'full', expires: doc['licenceExpires'], issued: doc['licenceIssued']
     }
     return { licence: signLicence(payload, cfg!.privatePem), expires: doc['licenceExpires'] }
+  }
+
+  /* ---------- shop name and phone from Settings -> Shop (same as the backend's /v1/shop/profile) ---------- */
+  async function shopProfile(b: Doc): Promise<Doc> {
+    const d = await db()
+    const { key, machine } = identity(b)
+    const name = String(b['name'] ?? '').trim()
+    const phone = String(b['phone'] ?? '').trim()
+    if (name.length < 2 || name.length > 80 || (phone && !/^[6-9][0-9]{9}$/.test(phone))) throw new HttpError(400, 'Check the shop name (2 to 80 characters) and the phone (10-digit mobile).')
+    const doc = await d.collection('activation_keys').findOne({ key })
+    if (!doc || doc['status'] !== 'activated' || doc['machineId'] !== machine) throw new HttpError(403, NOT_ACTIVATED)
+    const shopId = doc['shopId'] as string
+    const shop = await d.collection('shops').findOne({ shopId })
+    if (!shop) throw new HttpError(403, NOT_ACTIVATED)
+    if (shop['status'] === 'suspended') throw new HttpError(403, 'This shop is suspended. Contact MARS support.')
+    const set: Doc = { name, ...(phone ? { contactNumber: phone } : {}) }
+    const changed = Object.keys(set).filter((k) => shop[k] !== set[k])
+    if (!changed.length) return { ok: true, changed: [] }
+    const details = Object.fromEntries(changed.map((k) => [k, { from: shop[k] ?? null, to: set[k] }]))
+    await d.collection('shops').updateOne({ shopId }, { $set: { ...set, updatedAt: new Date() } })
+    await d.collection('audit_log').insertOne({ shopId, action: 'shop_profile_updated', at: new Date(), by: 'Shop app', details })
+    return { ok: true, changed }
   }
 
   /* ---------- cloud backup: the whole SQLite data into pos_<table>, every record stamped with shopId (same as the portal) ---------- */
@@ -336,6 +358,7 @@ export async function startDevServer(root: string, log: (m: string) => void = co
         if (req.method === 'GET' && u.pathname === '/reset-pin') return send(res, 200, RESET_PAGE, 'text/html; charset=utf-8')
         if (req.method === 'POST' && u.pathname === '/v1/activate') return send(res, 200, await activate(await readJson(req)))
         if (req.method === 'POST' && u.pathname === '/v1/refresh') return send(res, 200, await refresh(await readJson(req)))
+        if (req.method === 'POST' && u.pathname === '/v1/shop/profile') return send(res, 200, await shopProfile(await readJson(req)))
         if (req.method === 'POST' && u.pathname === '/v1/backup/cloud/start') return send(res, 200, await cloudStart(await readJson(req)))
         if (req.method === 'POST' && u.pathname === '/v1/backup/cloud/rows') return send(res, 200, await cloudRows(await readJson(req)))
         if (req.method === 'POST' && u.pathname === '/v1/backup/cloud/finish') return send(res, 200, await cloudFinish(await readJson(req)))
