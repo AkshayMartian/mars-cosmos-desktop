@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { Thumb } from '../components/Parts'
+import { Pills, Thumb } from '../components/Parts'
+import { Icon } from '../components/Icon'
 import { formatRupees, toPaise } from '@shared/money'
 import {
   ALT_NEXT, ALT_STATUS, altDue, readyMessage, type AltContext, type AltJobDto, type AltKpis, type GarmentChoice, type TailorDto
@@ -13,8 +14,8 @@ import { AltFields, altFormCommon, altFormError, emptyAltForm, TagModal, type Al
 import { CustomerModal, OpeningModal, ReceiptModal } from './Billing'
 import type { BillDto, BillingContext } from '@shared/billing'
 
-type Tab = 'open' | 'received' | 'with_tailor' | 'ready' | 'late' | 'delivered'
-const TABS: [Tab, string][] = [['open', 'Open'], ['received', 'Received'], ['with_tailor', 'With tailor'], ['ready', 'Ready'], ['late', 'Late'], ['delivered', 'Delivered']]
+type Tab = 'open' | 'late' | 'delivered'
+const TABS = [['open', 'Open'], ['late', 'Late'], ['delivered', 'Delivered']] as const
 
 type Dlg =
   | { t: 'new' }
@@ -31,6 +32,19 @@ export function Alterations(_props: { user: StaffPublic }) {
   const [ctx, setCtx] = useState<AltContext | null>(null)
   const [jobs, setJobs] = useState<AltJobDto[] | null>(null)
   const [kpis, setKpis] = useState<AltKpis>({ open: 0, dueToday: 0, late: 0, waiting: 0 })
+  // garment photos: the item's product photo when the item name is a product of the shop
+  const [photos, setPhotos] = useState<Record<string, string | null>>({})
+  useEffect(() => {
+    void window.api.catalogue.products().then(async (list) => {
+      const out: Record<string, string | null> = {}
+      for (const pr of list) {
+        const ph = await window.api.catalogue.photos(pr.id).catch(() => [])
+        out[pr.name] = ph.find((x) => x.dataUrl)?.dataUrl ?? null
+      }
+      setPhotos(out)
+    }, () => undefined)
+  }, [])
+  const photoOf = (item: string): string | null => photos[item.split(' · ')[0] ?? item] ?? null
   const [tab, setTab] = useState<Tab>('open')
   const [q, setQ] = useState('')
   const [dlg, setDlg] = useState<Dlg>(null)
@@ -64,24 +78,15 @@ export function Alterations(_props: { user: StaffPublic }) {
 
   return (
     <>
-      <div className="head">
-        <div><h1>Alterations</h1><div className="sub">Every job gets a tailor tag. Scan or type the job number to find it.</div></div>
-        <div className="row">
-          {ctx?.canManage && <button className="btn" onClick={() => setDlg({ t: 'tailors' })}>Tailors</button>}
-          <button className="btn p" onClick={() => setDlg({ t: 'new' })}>+ New alteration</button>
-        </div>
+      <div className="row abar">
+        <span className="muted grow">Track garments sent to the tailor. Each gets a tag number printed on a sticker.</span>
+        <label className="search" style={{ minWidth: 230 }}><Icon name="srch" /><input id="aq" autoComplete="off" aria-label="Job number, customer name or mobile" placeholder="ALT-0002, name or mobile" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+        <Pills label="Show" value={tab} options={TABS.map(([k, l]) => [k, k === 'late' && kpis.late ? `${l} (${kpis.late})` : l] as const)} onChange={setTab} />
+        {ctx?.canManage && <button className="btn" onClick={() => setDlg({ t: 'tailors' })}>Tailors</button>}
+        <button className="btn p" onClick={() => setDlg({ t: 'new' })}><Icon name="plus" />New alteration</button>
       </div>
       {node}
-      <div className="kpis">
-        <div className="kpi"><b>{kpis.open}</b><span>Open jobs</span></div>
-        <div className="kpi"><b>{kpis.dueToday}</b><span>Ready by today</span></div>
-        <div className="kpi"><b style={{ color: 'var(--bad)' }}>{kpis.late}</b><span>Late</span></div>
-        <div className="kpi"><b>{kpis.waiting}</b><span>Waiting for pickup</span></div>
-      </div>
-      <div className="panel">
-        <div className="row"><div className="f"><label htmlFor="aq">Job number, customer name or mobile</label>
-          <input id="aq" autoComplete="off" placeholder="ALT-0002 or 9824012345" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
-        <div className="tabs" role="tablist">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
+      <div className={tab === 'open' ? undefined : 'panel'}>
         {tab === 'open' && jobs ? (
           // the open jobs as a board: at the shop, with the tailor, ready for pickup
           <div className="kan">
@@ -89,24 +94,24 @@ export function Alterations(_props: { user: StaffPublic }) {
               const col = shown.filter((a) => a.status === st)
               return (
                 <div className="kcol" key={st}>
-                  <h3>{title}<span className="chip">{col.length}</span></h3>
+                  <h3>{title}<span className="kn">{col.length}</span></h3>
                   {col.length ? col.map((a, i) => {
                     const due = a.status === 'ready' && a.charge > 0 && !a.paid
                     return (
                       <div className="kc" key={a.id} style={{ '--i': i } as CSSProperties}>
-                        <div className="row" style={{ alignItems: 'center', flexWrap: 'nowrap' }}>
-                          <Thumb size={40} />
-                          <div className="grow"><b>{a.item}</b><div className="sub"><span className="mono">{a.no}</span> · {a.customerName}</div></div>
+                        <div className="row" style={{ alignItems: 'center', flexWrap: 'nowrap', gap: 12 }}>
+                          <Thumb src={photoOf(a.item)} size={52} />
+                          <div className="grow"><b className="kt">{a.item}</b><div className="sub">{a.no} · {a.customerName}</div></div>
                           {a.charge > 0 && <span className={`chip ${a.paid ? 'good' : 'acc'}`}>{formatRupees(a.charge)}{a.paid ? ' paid' : ''}</span>}
                         </div>
-                        <div style={{ margin: '9px 0 7px', fontWeight: 600 }}>{a.work.join(', ')}{a.notes ? <span className="sub"> · {a.notes}</span> : null}</div>
-                        <div className="sub">{a.tailorName} · ready by {altDue(a.dueAt)}{a.late && <> <span className="chip bad">Late</span></>}</div>
-                        <div className="row" style={{ marginTop: 9, alignItems: 'center' }}>
+                        <div className="kw">{a.work.join(', ')}{a.notes ? <span className="sub"> · {a.notes}</span> : null}</div>
+                        <div className="sub">{a.tailorName} · due {altDue(a.dueAt)}{a.late && <> <span className="chip bad">Late</span></>}</div>
+                        <div className="row" style={{ marginTop: 12, alignItems: 'center' }}>
                           <button className="btn sm" onClick={() => setDlg({ t: 'tag', jobs: [a] })}>Tag</button>
                           {a.status === 'ready' && <button className="btn sm" onClick={() => setDlg({ t: 'wa', job: a })}>WhatsApp</button>}
                           <span className="grow" />
                           {ALT_NEXT[a.status] && (
-                            <button className={`btn sm ${a.status === 'ready' ? 'acc' : 'pri'}`} disabled={due && !ctx?.canCollect} title={due && !ctx?.canCollect ? 'The cashier collects the charge' : undefined} onClick={() => void next(a)}>
+                            <button className="btn p" disabled={due && !ctx?.canCollect} title={due && !ctx?.canCollect ? 'The cashier collects the charge' : undefined} onClick={() => void next(a)}>
                               {due ? 'Collect and hand over' : ALT_NEXT[a.status]} {a.status === 'ready' ? '✓' : '→'}
                             </button>
                           )}
@@ -239,9 +244,9 @@ function NewAlteration({ ctx, onClose, onSaved }: { ctx: AltContext; onClose: ()
   }
 
   return (
-    <Modal title="New alteration" wide onClose={onClose}>
+    <Modal title="New alteration" onClose={onClose}>
       {node}
-      <CustomerBox autoFocus label="Customer mobile or name" search={(q) => window.api.alterations.customerSearch(q)} value={mobile}
+      <CustomerBox autoFocus label="Customer" search={(q) => window.api.alterations.customerSearch(q)} value={mobile}
         onChange={(t) => { setMobile(t); setMiss(false); setCust(null) }} onFind={(n) => void find(n)}
         onPick={(c) => { setMobile(c.mobile); setMiss(false); void find(c.mobile) }} />
       {cust ? (
@@ -260,7 +265,7 @@ function NewAlteration({ ctx, onClose, onSaved }: { ctx: AltContext; onClose: ()
         <div className="cust"><span>No customer with this number.</span>
           <div>{ctx.canCollect ? <button className="btn sm p" onClick={() => setAdding(true)}>Add customer</button> : <span className="sub">Ask the counter to add the customer first.</span>}</div></div>
       ) : <div className="hint">Find the customer first. The tag and the ready message need their mobile.</div>}
-      <div className="mfoot"><button className="btn" onClick={onClose}>Cancel</button>{cust && <button className="btn p" onClick={() => void save()}>Save and print tag</button>}</div>
+      {cust && <button className="btn p lg block" onClick={() => void save()}>Create & print tag</button>}
       {adding && <CustomerModal mobile={isIndianMobile(mobile) ? mobile : ''} onClose={() => setAdding(false)} onSaved={(c: CustomerDto) => { setAdding(false); setMobile(c.mobile); void find(c.mobile) }} />}
     </Modal>
   )
