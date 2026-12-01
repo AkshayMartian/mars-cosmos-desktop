@@ -10,6 +10,7 @@ export interface TourStep {
 }
 
 const MENU_TEXT: Partial<Record<MenuId, { title: string; text: string }>> = {
+  dashboard: { title: 'Dashboard', text: 'Your shop at a glance: sales, bills, best sellers, payment mix, low stock and the bills of today. Pick Today, 7 days or 30 days.' },
   billing: { title: 'Billing', text: 'Scan a sticker or search an item, pick the customer, take payment, print or WhatsApp the bill. Press F1 from any screen to jump here.' },
   bills: { title: 'Bills', text: 'Find any past bill, reprint it, send it on WhatsApp, or cancel it (cancelling needs permission).' },
   returns: { title: 'Return / exchange', text: 'Search the old bill by number, name or mobile, pick what is coming back, and swap it or issue a credit note. Stock is corrected by itself.' },

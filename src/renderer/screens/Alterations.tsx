@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { Thumb } from '../components/Parts'
 import { formatRupees, toPaise } from '@shared/money'
 import {
   ALT_NEXT, ALT_STATUS, altDue, readyMessage, type AltContext, type AltJobDto, type AltKpis, type GarmentChoice, type TailorDto
@@ -81,7 +82,43 @@ export function Alterations(_props: { user: StaffPublic }) {
         <div className="row"><div className="f"><label htmlFor="aq">Job number, customer name or mobile</label>
           <input id="aq" autoComplete="off" placeholder="ALT-0002 or 9824012345" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
         <div className="tabs" role="tablist">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
-        {shown.length ? (
+        {tab === 'open' && jobs ? (
+          // the open jobs as a board: at the shop, with the tailor, ready for pickup
+          <div className="kan">
+            {([['received', 'At shop'], ['with_tailor', 'With tailor'], ['ready', 'Ready for pickup']] as const).map(([st, title]) => {
+              const col = shown.filter((a) => a.status === st)
+              return (
+                <div className="kcol" key={st}>
+                  <h3>{title}<span className="chip">{col.length}</span></h3>
+                  {col.length ? col.map((a, i) => {
+                    const due = a.status === 'ready' && a.charge > 0 && !a.paid
+                    return (
+                      <div className="kc" key={a.id} style={{ '--i': i } as CSSProperties}>
+                        <div className="row" style={{ alignItems: 'center', flexWrap: 'nowrap' }}>
+                          <Thumb size={40} />
+                          <div className="grow"><b>{a.item}</b><div className="sub"><span className="mono">{a.no}</span> · {a.customerName}</div></div>
+                          {a.charge > 0 && <span className={`chip ${a.paid ? 'good' : 'acc'}`}>{formatRupees(a.charge)}{a.paid ? ' paid' : ''}</span>}
+                        </div>
+                        <div style={{ margin: '9px 0 7px', fontWeight: 600 }}>{a.work.join(', ')}{a.notes ? <span className="sub"> · {a.notes}</span> : null}</div>
+                        <div className="sub">{a.tailorName} · ready by {altDue(a.dueAt)}{a.late && <> <span className="chip bad">Late</span></>}</div>
+                        <div className="row" style={{ marginTop: 9, alignItems: 'center' }}>
+                          <button className="btn sm" onClick={() => setDlg({ t: 'tag', jobs: [a] })}>Tag</button>
+                          {a.status === 'ready' && <button className="btn sm" onClick={() => setDlg({ t: 'wa', job: a })}>WhatsApp</button>}
+                          <span className="grow" />
+                          {ALT_NEXT[a.status] && (
+                            <button className={`btn sm ${a.status === 'ready' ? 'acc' : 'pri'}`} disabled={due && !ctx?.canCollect} title={due && !ctx?.canCollect ? 'The cashier collects the charge' : undefined} onClick={() => void next(a)}>
+                              {due ? 'Collect and hand over' : ALT_NEXT[a.status]} {a.status === 'ready' ? '✓' : '→'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  }) : <div className="empty" style={{ padding: '18px 0' }}>Nothing here</div>}
+                </div>
+              )
+            })}
+          </div>
+        ) : shown.length ? (
           <div className="tw"><table>
             <thead><tr><th>Job</th><th>Customer</th><th>Item and work</th><th>Tailor</th><th>Ready by</th><th>Status</th><th /></tr></thead>
             <tbody>{shown.map((a) => {

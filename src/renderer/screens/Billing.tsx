@@ -14,6 +14,7 @@ import { CustomerBox } from '../CustomerBox'
 import { removeScannedPiece } from '@shared/serials'
 import { cleanMobile, isIndianMobile } from '@shared/mobile'
 import { fmtDate, Modal, useMsg, useScanFocus } from '../ui'
+import { BrowseItems } from './BrowseItems'
 
 /**
  * One row of the bill. An item with serial numbers keeps the serial of every piece (qty = how many, never typed):
@@ -416,10 +417,11 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
                 </tbody>
               </table>
             </div>
-          ) : <div className="empty">Scan the first item to start a bill.</div>}
+          ) : <div className="empty">Scan the first item, or pick one below, to start a bill.</div>}
+          {scanMode === 'normal' && !q.trim() && <BrowseItems onPick={(v) => void add(v)} />}
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }} data-cart>
           <div className="panel">
             <CustomerBox search={(q) => window.api.customers.list(q)} value={mobile} inputRef={mobileRef} onChange={(t) => { setMobile(t); setMiss(false) }} onFind={(n) => void findCustomer(n)} onPick={(cu) => { setMobile(cu.mobile); setMiss(false); void findCustomer(cu.mobile) }} />
             {customer ? (

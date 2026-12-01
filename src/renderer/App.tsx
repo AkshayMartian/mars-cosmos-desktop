@@ -22,6 +22,7 @@ import { Stock } from './screens/Stock'
 import defaultLogo from './assets/logo.svg' // shown until the downloaded logo is in the database
 import { StockIn } from './screens/StockIn'
 import { StockOut } from './screens/StockOut'
+import { Dashboard } from './screens/Dashboard'
 import { Shell, type Alert } from './shell/Shell'
 import { ToastHost } from './components/Toast'
 
@@ -36,6 +37,7 @@ interface ScreenProps {
 }
 
 const SCREENS: Partial<Record<MenuId, (p: ScreenProps) => ReactElement>> = {
+  dashboard: (p) => <Dashboard user={p.user} go={p.go} />,
   billing: (p) => <Billing user={p.user} intent={p.intent} />,
   bills: (p) => <Bills user={p.user} intent={p.intent} />,
   alterations: (p) => <Alterations user={p.user} />,

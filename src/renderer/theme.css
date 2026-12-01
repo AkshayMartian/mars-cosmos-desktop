@@ -19,12 +19,20 @@
   --glass-blur:none; --glass-border:transparent; --glass-inset:none; --glass-strong:var(--card);
 }
 
+/* accent family defaults, on <html> only (appearance.ts replaces them; previews inside the page inherit the live accent) */
+html,html[data-theme=pill]{
+  --accent:#EE5A2B; --accent-soft:#FDE6DC; --accent-tint:#F8B79C;
+  --hero:linear-gradient(150deg,#F06B40,#EE5A2B 55%,#D14F26); --hero-sh:0 10px 24px rgba(238,90,43,.28); --hero-sh-c:rgba(238,90,43,.32);
+}
+html[data-theme=blue]{
+  --accent:#4968E6; --accent-soft:#E6EBFD; --accent-tint:#C9D3FA;
+  --hero:linear-gradient(150deg,#5B77E8,#4968E6 55%,#405CCA); --hero-sh:0 10px 24px rgba(73,104,230,.28); --hero-sh-c:rgba(73,104,230,.32);
+}
+
 /* ---------- Minimal Pills (default) ---------- */
 :root,[data-theme=pill]{
   --font:Inter,system-ui,sans-serif;
   --bg:#ECECEE; --card:#fff; --soft:#F4F4F5; --text:#121212; --muted:#8B8B92; --line:#EFEFF1;
-  --accent:#EE5A2B; --accent-soft:#FDE6DC; --accent-tint:#F8B79C;
-  --hero:linear-gradient(150deg,#F06B40,#EE5A2B 55%,#D14F26); --hero-sh:0 10px 24px rgba(238,90,43,.28); --hero-sh-c:rgba(238,90,43,.32);
   --pri:#121212; --on-pri:#fff;                       /* the design's --ink: primary buttons and selected items */
   --r:22px; --rs:999px; --field-r:14px; --tile-r:12px;
   --bar1:#121212; --b2fill:url(#hx); --shadow:none; --card-border:transparent; --tile-bg:#F1F1F3;
@@ -41,8 +49,6 @@
 [data-theme=blue]{
   --font:"Plus Jakarta Sans",Inter,system-ui,sans-serif;
   --bg:#E8EBF3; --card:#fff; --soft:#F4F6FA; --text:#1B2433; --muted:#6B7686; --line:#E5E9EE;
-  --accent:#4968E6; --accent-soft:#E6EBFD; --accent-tint:#C9D3FA;
-  --hero:linear-gradient(150deg,#5B77E8,#4968E6 55%,#405CCA); --hero-sh:0 10px 24px rgba(73,104,230,.28); --hero-sh-c:rgba(73,104,230,.32);
   --pri:var(--accent); --on-pri:#fff;
   --r:16px; --rs:10px; --field-r:10px; --tile-r:12px;
   --bar1:var(--accent); --b2fill:var(--accent-tint); --shadow:0 4px 14px rgba(20,30,50,.06); --card-border:var(--line); --tile-bg:#EBEFF4;

@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { Icon } from '../components/Icon'
+import { Kpi, Pills } from '../components/Parts'
 import { formatRupees } from '@shared/money'
 import type { MoveRow, StockRow } from '@shared/catalogue'
 import { ADJUST_REASONS, type AdjustReason, type ApprovalInput, type ApproverDto, type CountDto, type MoveFullRow } from '@shared/stockops'
@@ -53,33 +55,73 @@ function Levels({ user }: { user: StaffPublic }) {
   return (
     <>
       {node}
-      <div className="row">
-        <div className="f"><label htmlFor="stq">Search</label><input id="stq" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-        <label className="check"><input type="checkbox" checked={low} onChange={(e) => setLow(e.target.checked)} /> Low stock only</label>
-        <div className="f"><label htmlFor="stp">Look up a piece (scan its sticker)</label>
-          <input id="stp" autoComplete="off" placeholder="barcode + serial" value={pcode} onChange={(e) => setPcode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && pcode.trim()) { e.preventDefault(); void lookup() } }} /></div>
+      <div className="kpis">
+        <Kpi label="Stock value (at cost)" value={rows.reduce((a, r) => a + r.costValue, 0)} format={formatRupees} note={`${rows.length} variants`} />
+        <Kpi label="Pieces in stock" value={rows.reduce((a, r) => a + Math.max(0, r.qty), 0)} format={(n) => n.toLocaleString('en-IN')} note={`${groupStock(rows).length} items`} />
+        <Kpi label="Low-stock variants" value={rows.filter((r) => r.qty > 0 && r.qty <= r.minStock).length} format={String} note="Reorder soon" tone="bad" />
+        <Kpi label="Out of stock" value={rows.filter((r) => r.qty <= 0).length} format={String} note="Variants at zero" tone="bad" />
+      </div>
+      <div className="row" style={{ alignItems: 'center' }}>
+        <label className="search" style={{ minWidth: 260 }}><Icon name="srch" /><input id="stq" aria-label="Search" placeholder="Search item or barcode…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+        <Pills label="Show" value={low ? 'low' : 'all'} options={[['all', 'All'], ['low', 'Low stock']] as const} onChange={(v) => setLow(v === 'low')} />
+        <span className="grow" />
+        <label className="search" style={{ minWidth: 260 }} title="Look up a piece: scan its sticker"><Icon name="scan" />
+          <input id="stp" autoComplete="off" aria-label="Look up a piece (scan its sticker)" placeholder="Look up a piece: scan its sticker" value={pcode} onChange={(e) => setPcode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && pcode.trim()) { e.preventDefault(); void lookup() } }} /></label>
       </div>
       {rows.length ? (
-        <div className="tw">
-          <table>
-            <thead><tr><th>Item</th><th>Barcode</th><th className="r">In stock</th><th className="r">Value at cost</th><th /></tr></thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.variantId}>
-                  <td>{r.label}{r.tracked && <span className="chip muted" style={{ marginLeft: 6 }} title="Every piece has its own serial number">serials</span>}</td><td className="mono">{r.barcode}</td>
-                  <td className="r num">{r.qty <= r.minStock ? <span className={`chip ${r.qty <= 0 ? 'bad' : 'warn'}`}>{r.qty}</span> : r.qty}</td>
-                  <td className="r num">{formatRupees(r.costValue)}</td>
-                  <td><div className="row"><button className="btn sm" onClick={() => setHist(r)}>History</button><button className="btn sm" onClick={() => setAdj(r)}>Adjust</button></div></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="sgrid">
+          {groupStock(rows).map((g, k) => <StockCard key={g.key} g={g} i={Math.min(k, 10)} onHistory={setHist} onAdjust={setAdj} />)}
         </div>
       ) : <div className="empty">{low ? 'Nothing is low. Good.' : 'No items yet.'}</div>}
       {hist && <HistoryModal row={hist} onClose={() => setHist(null)} />}
       {piece && <PieceModal p={piece} onClose={() => setPiece(null)} />}
       {adj && <AdjustModal row={adj} user={user} onClose={() => setAdj(null)} onDone={(text) => { setAdj(null); setTick((t) => t + 1); setMsg({ ok: true, text }) }} />}
     </>
+  )
+}
+
+/** Stock rows grouped per product and colour (labels are "Name · Colour · Size"), sizes in their stored order. */
+interface StockGroup { key: string; name: string; colour: string; rows: (StockRow & { size: string })[] }
+function groupStock(rows: StockRow[]): StockGroup[] {
+  const map = new Map<string, StockGroup>()
+  for (const r of rows) {
+    const parts = r.label.split(' · ')
+    const size = parts.length >= 3 ? parts.pop()! : ''
+    const colour = parts.length >= 2 ? parts.pop()! : ''
+    const name = parts.join(' · ')
+    const key = name + '|' + colour
+    const g = map.get(key) ?? { key, name, colour, rows: [] }
+    g.rows.push({ ...r, size: size || '—' })
+    map.set(key, g)
+  }
+  return [...map.values()]
+}
+
+/** One product and colour: total pieces, value, and a tile per size; History and Adjust act on the size picked. */
+function StockCard({ g, i, onHistory, onAdjust }: { g: StockGroup; i: number; onHistory: (r: StockRow) => void; onAdjust: (r: StockRow) => void }) {
+  const [pick, setPick] = useState(0)
+  const sel = g.rows[Math.min(pick, g.rows.length - 1)]!
+  const pcs = g.rows.reduce((a, r) => a + Math.max(0, r.qty), 0)
+  return (
+    <div className="card sc lift" style={{ '--i': i } as CSSProperties}>
+      <div className="ph"><Icon name="shirt" size={56} /></div>
+      <div className="row" style={{ alignItems: 'center', flexWrap: 'nowrap' }}>
+        <div className="grow"><b>{g.name}</b><div className="muted" style={{ fontSize: 11 }}>{g.colour ? g.colour + ' · ' : ''}{pcs} pcs{g.rows.some((r) => r.tracked) ? ' · serials' : ''}</div></div>
+        <b className="num">{formatRupees(g.rows.reduce((a, r) => a + r.costValue, 0))}</b>
+      </div>
+      <div className="mx">
+        {g.rows.map((r, j) => (
+          <button key={r.variantId} type="button" aria-pressed={j === pick} className={r.qty <= r.minStock ? 'lo' : undefined} title={`${r.label} · ${r.barcode}`} onClick={() => setPick(j)}>
+            <small>{r.size}</small>{r.qty}
+          </button>
+        ))}
+      </div>
+      <div className="row" style={{ alignItems: 'center' }}>
+        <span className="sub grow">Size {sel.size}</span>
+        <button className="btn sm" onClick={() => onHistory(sel)}>History</button>
+        <button className="btn sm" onClick={() => onAdjust(sel)}>Adjust</button>
+      </div>
+    </div>
   )
 }
 

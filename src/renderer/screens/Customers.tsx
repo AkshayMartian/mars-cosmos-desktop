@@ -7,6 +7,9 @@ import { NO_SIZES, sizesText } from '@shared/customers'
 import type { StaffPublic } from '@shared/types'
 import { cleanMobile } from '@shared/mobile'
 import { fmtDay, MobileHint, Modal, useMsg } from '../ui'
+import type { CSSProperties } from 'react'
+import { Icon } from '../components/Icon'
+import { Avatar } from '../components/Parts'
 
 type Dlg = { t: 'form'; editing: CustomerProfile | null } | { t: 'delete' } | null
 
@@ -60,25 +63,22 @@ export function Customers({ user }: { user: StaffPublic }) {
           ))}
         </div>
       )}
-      <div className="cols">
-        <div className="panel">
-          <div className="f"><label htmlFor="cq2">Search name or mobile</label><input id="cq2" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+      <div className="cgrid">
+        <div className="cside">
+          <label className="search"><Icon name="srch" /><input id="cq2" aria-label="Search name or mobile" placeholder="Name or mobile…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
           {rows.length ? (
-            <div className="tw">
-              <table>
-                <thead><tr><th>Name</th><th>Mobile</th><th className="r">Visits</th><th className="r">Spent</th></tr></thead>
-                <tbody>
-                  {rows.map((c) => (
-                    <tr key={c.id} className={`click ${selId === c.id ? 'sel' : ''}`} onClick={() => setSelId(c.id)}>
-                      <td>{c.name}</td><td className="mono">{c.mobile}</td><td className="r num">{c.visits}</td><td className="r num">{formatRupees(c.spent)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="clist">
+              {rows.map((c, i) => (
+                <button key={c.id} type="button" className="crow" aria-current={selId === c.id} style={{ '--i': Math.min(i, 12) } as CSSProperties} onClick={() => setSelId(c.id)}>
+                  <Avatar name={c.name} size={36} />
+                  <div className="grow"><b>{c.name}</b><div className="muted mono" style={{ fontSize: 11.5 }}>{c.mobile}</div></div>
+                  <span className="chip acc">{c.visits} visit{c.visits === 1 ? '' : 's'}</span>
+                </button>
+              ))}
             </div>
           ) : <div className="empty">{q ? 'No customers match.' : 'No customers yet. Click "Add customer", or add one while billing.'}</div>}
         </div>
-        <div className="panel">
+        <div className="panel" key={profile?.id ?? 'none'}>
           {profile ? <Detail p={profile} canDelete={canDelete} onEdit={() => setDlg({ t: 'form', editing: profile })} onDelete={() => setDlg({ t: 'delete' })} />
             : <div className="empty">Click a customer to see the profile.</div>}
         </div>
@@ -102,8 +102,15 @@ function Detail({ p, canDelete, onEdit, onDelete }: { p: CustomerProfile; canDel
   const sizes = sizesText(p.sizes)
   return (
     <>
-      <h2>{p.name}</h2>
-      <div className="sub mono">{p.mobile}</div>
+      <div className="row" style={{ alignItems: 'center', gap: 14, flexWrap: 'nowrap' }}>
+        <Avatar name={p.name} size={56} />
+        <div className="grow"><h2 style={{ fontSize: 19 }}>{p.name}</h2><div className="sub mono">{p.mobile}</div></div>
+      </div>
+      <div className="stat3">
+        <div><span className="muted">Total spent</span><b className="num">{formatRupees(p.spent)}</b></div>
+        <div><span className="muted">Visits</span><b className="num">{p.visits}</b></div>
+        <div><span className="muted">Coins balance</span><b className="num">{p.coins}</b></div>
+      </div>
       <div className="tot">
         <span className="sub">Birthday</span><span>{showBirthDate(p.birthday || null)}</span>
         <span className="sub">Anniversary</span><span>{showBirthDate(p.anniversary || null)}</span>

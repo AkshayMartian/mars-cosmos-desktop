@@ -43,6 +43,7 @@ export type MenuId =
   | 'customers' | 'reports' | 'dayend' | 'settings'
 
 export const MENU: { id: MenuId; label: string; key?: string; roles: Role[]; group: number }[] = [
+  { id: 'dashboard', label: 'Dashboard', roles: ['owner', 'manager'], group: 1 },
   { id: 'billing', label: 'Billing', key: 'F1', roles: ['owner', 'manager', 'cashier'], group: 1 },
   { id: 'bills', label: 'Bills', roles: ['owner', 'manager', 'cashier'], group: 1 },
   { id: 'returns', label: 'Return / exchange', roles: ['owner', 'manager', 'cashier'], group: 1 },
@@ -62,7 +63,7 @@ export const MENU: { id: MenuId; label: string; key?: string; roles: Role[]; gro
  * Menu items switched on right now. The others stay defined in MENU above but are hidden until their
  * milestone is ready: add an id here to show it (and register its screen in renderer/App.tsx).
  */
-export const ENABLED: MenuId[] = ['billing', 'bills', 'returns', 'alterations', 'products', 'stickers', 'stockin', 'stockout', 'stock', 'customers', 'dayend', 'reports', 'settings']
+export const ENABLED: MenuId[] = ['dashboard', 'billing', 'bills', 'returns', 'alterations', 'products', 'stickers', 'stockin', 'stockout', 'stock', 'customers', 'dayend', 'reports', 'settings']
 
 export const menuFor = (role: Role) => MENU.filter((m) => ENABLED.includes(m.id) && m.roles.includes(role))
 
