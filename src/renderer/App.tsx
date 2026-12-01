@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
-import { formatRupees } from '@shared/money'
 import type { LicenceInfo } from '@shared/licence'
 import { homeFor, menuFor, type AppInfo, type MenuId, type StaffPublic } from '@shared/types'
 import { Alterations } from './screens/Alterations'
@@ -86,7 +85,6 @@ export function App() {
   const go = useCallback((v: MenuId, i?: string) => { setFrom(null); setIntent(i); setView(v) }, [])
   const jump = useCallback((v: MenuId, i?: string) => { setFrom(v === view ? null : view); setIntent(i); setView(v) }, [view])
   const [clock, setClock] = useState(clockText())
-  const [sales, setSales] = useState(0)
   const lastActive = useRef(Date.now())
 
   useEffect(() => {
@@ -109,14 +107,6 @@ export function App() {
   const leaveWizard = () => { setWizardLeft(true); setWizard(false); setOnboarding(false) }
   const [tour, setTour] = useState(false)
   const closeTour = () => { setTour(false); void window.api.app.tourDone().then(() => window.api.app.info().then(setInfo), () => undefined) }
-  // "My sales today" chip: refreshed on login, on every screen change, with the clock and right after a bill is saved.
-  const [salesTick, setSalesTick] = useState(0)
-  useEffect(() => { if (user) void window.api.app.mySales().then(setSales, () => undefined) }, [user, view, clock, salesTick])
-  useEffect(() => {
-    const f = () => setSalesTick((t) => t + 1)
-    window.addEventListener('mars:sale-saved', f)
-    return () => window.removeEventListener('mars:sale-saved', f)
-  }, [])
 
   // F1 jumps to Billing from anywhere
   useEffect(() => {
@@ -180,7 +170,6 @@ export function App() {
           shop={info?.shopName ?? ''}
           counter={info?.counter ?? ''}
           clock={clock}
-          sales={formatRupees(sales)}
           alerts={alerts}
           logo={logo ?? defaultLogo}
           onLock={lock}

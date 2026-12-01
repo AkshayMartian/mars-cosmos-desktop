@@ -93,7 +93,6 @@ button,input,select,textarea{font:inherit;color:inherit}
 .pmenu{position:absolute;right:0;top:calc(100% + 8px);background:var(--card);border-radius:16px;box-shadow:var(--pop-sh);padding:6px;min-width:230px;z-index:40;animation:pop .2s backwards;display:flex;flex-direction:column}
 .pmenu button{border:0;background:none;text-align:left;padding:9px 12px;border-radius:10px;font-weight:700;cursor:pointer;font-size:12.5px}
 .pmenu button:hover{background:var(--soft)}
-.chip-sales{background:var(--good-soft);color:var(--good-ink);align-self:center;padding:7px 12px;font-size:12px}
 .view{flex:1;overflow:auto;padding:6px 22px 22px;min-height:0;position:relative}
 [data-theme=pill] .view{padding:6px 18px 18px 12px}
 .work{min-width:0;display:flex;flex-direction:column;gap:12px;animation:viewIn .3s var(--ease) backwards;min-height:100%}

@@ -33,7 +33,6 @@ export function tourSteps(role: Role, visible: MenuId[]): TourStep[] {
     const t = MENU_TEXT[id]
     if (t) steps.push({ id, target: 'menu-' + id, ...t })
   }
-  steps.push({ id: 'sales', target: 'my-sales', title: 'My sales today', text: 'Your own sales total for today, as the salesperson on the bill.' })
   steps.push({ id: 'lock', target: 'lock', title: 'Lock', text: 'Lock the screen when you step away. The app also locks by itself after a few idle minutes. Log back in with your 4-digit PIN.' })
   steps.push({ id: 'tour', target: 'menu-tour', title: 'Take a tour', text: 'This button replays the tour whenever you or your staff want a reminder.' })
   steps.push({ id: 'done', title: role === 'owner' ? 'You are ready' : 'You are all set', text: 'Start with Billing for a sale, or Stock in to add stock.' })

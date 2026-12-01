@@ -40,7 +40,6 @@ export function Shell(props: {
   shop: string
   counter: string
   clock: string
-  sales: string
   alerts: Alert[]
   logo: string
   onLock: () => void
@@ -100,7 +99,6 @@ export function Shell(props: {
             </div>
           )}
           <span className="sp" />
-          <span className="chip chip-sales num" data-tour="my-sales" title="Your sales today as salesperson">My sales today {props.sales}</span>
           {props.canSearch && (
             <label className="search">
               <Icon name="srch" />
