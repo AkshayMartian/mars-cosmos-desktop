@@ -341,6 +341,11 @@ td input[type=number]{width:80px;padding:5px 8px}
 .g3{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr) minmax(0,1fr);gap:12px}
 .g2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px}
 .rg{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+/* Reports */
+.rtabs{margin-bottom:12px;flex-wrap:wrap}
+.rbar{align-items:center;margin-bottom:12px}
+.view .kpis+.g2,.g2+.rg{margin-top:12px}
+.rli{gap:14px;padding:9px 0}.rli b{font-size:14.5px}.rli .bar2{margin-top:8px}.rli b.n{min-width:28px;text-align:right}
 
 /* ---------- dashboard ---------- */
 .greet{display:flex;align-items:flex-end;gap:14px;margin:4px 0 2px}
