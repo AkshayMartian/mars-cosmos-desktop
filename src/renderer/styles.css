@@ -293,7 +293,7 @@ td input[type=number]{width:80px;padding:5px 8px}
 [data-glass=on] .shell::before,[data-glass=on] .shell::after,[data-glass=on] .login::before,[data-glass=on] .login::after{content:"";position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;pointer-events:none;z-index:0}
 [data-glass=on] .shell::before,[data-glass=on] .login::before{width:520px;height:520px;background:var(--blob-1);left:28%;top:-190px;animation:drift 22s ease-in-out infinite alternate}
 [data-glass=on] .shell::after,[data-glass=on] .login::after{width:460px;height:460px;background:var(--blob-2);right:-90px;bottom:-150px;animation:drift 28s ease-in-out infinite alternate-reverse}
-[data-glass=on] :is(.panel,.card,.kpi,.kcol,.search,.tcard,.pills,.tabs,.cust,.kc,.ibtns,.ptabs,.prof,.whocard,.results button,.radio-card,.tile,.crow,.cat,.prod,.line):not(.hi):not(.kpis>.kpi:first-child),
+[data-glass=on] :is(.panel,.card,.kpi,.kcol,.search,.tcard,.pills,.tabs,.cust,.kc,.ibtns,.ptabs,.prof,.whocard,.results button,.radio-card,.tile,.crow,.cat,.prod,.line):not(.hi):not(.kpis>.kpi:first-child):not([aria-pressed="true"]):not([aria-current="true"]),
 [data-glass=on] :is(.btn,.ib):not(.p):not(.pri):not(.on):not(.acc){background:var(--card);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:1px solid var(--glass-border);box-shadow:var(--shadow),var(--glass-inset)}
 [data-glass=on] .btn:not(.p):not(.pri):not(.on):not(.acc){background:var(--glass-btn)}
 [data-glass=on] :is(.btn.p,.btn.pri,.btn.acc,.btn.on,.cat[aria-pressed="true"],.crow[aria-current="true"],.stabs button[aria-selected="true"]){border-color:var(--glass-on-border);box-shadow:var(--glass-on-sh)}
