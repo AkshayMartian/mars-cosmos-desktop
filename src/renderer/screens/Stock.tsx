@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Icon } from '../components/Icon'
 import { Kpi, Pills } from '../components/Parts'
 import { formatRupees } from '@shared/money'
@@ -10,23 +10,14 @@ import { fmtDate, Modal, pickPhoto, useMsg, useScanFocus } from '../ui'
 import { ApprovalModal } from './Billing'
 import { colourOf } from '../colourDot'
 
-type Tab = 'levels' | 'count' | 'moves'
-const TABS = [['levels', 'Stock levels'], ['count', 'Stock count'], ['moves', 'Recent moves']] as const
 const typeText = (t: string) => t.replace(/_/g, ' ')
 
+/*
+ * Stock: the stock levels. (Stock count, Recent moves and the piece look-up are kept below as StockCount, StockMoves and
+ * PieceModal but are not shown on this screen.)
+ */
 export function Stock({ user, onStockIn }: { user: StaffPublic; onStockIn?: () => void }) {
-  const [tab, setTab] = useState<Tab>('levels')
-  const views = <Pills label="Stock view" value={tab} options={TABS} onChange={setTab} />
-  if (tab === 'levels') return <Levels user={user} views={views} onStockIn={onStockIn} />
-  return (
-    <>
-      <div className="row" style={{ alignItems: 'center', marginBottom: 12 }}><span className="grow" />{views}</div>
-      <div className="panel">
-        {tab === 'count' && <Count user={user} />}
-        {tab === 'moves' && <Moves />}
-      </div>
-    </>
-  )
+  return <Levels user={user} onStockIn={onStockIn} />
 }
 
 /* ---------- levels ---------- */
@@ -34,15 +25,13 @@ export function Stock({ user, onStockIn }: { user: StaffPublic; onStockIn?: () =
 type Show = 'all' | 'low' | 'out'
 const isLow = (r: StockRow) => r.qty > 0 && r.qty <= r.minStock
 
-function Levels({ user, views, onStockIn }: { user: StaffPublic; views: ReactNode; onStockIn?: () => void }) {
+function Levels({ user, onStockIn }: { user: StaffPublic; onStockIn?: () => void }) {
   const [rows, setRows] = useState<StockRow[]>([])
   const [q, setQ] = useState('')
   const [show, setShow] = useState<Show>('all')
   const [tick, setTick] = useState(0)
   const [hist, setHist] = useState<StockRow | null>(null)
   const [adj, setAdj] = useState<StockRow | null>(null)
-  const [piece, setPiece] = useState<PieceHistoryDto | null>(null)
-  const [pcode, setPcode] = useState('')
   const [atPrice, setAtPrice] = useState<number | null>(null)
   const { run, setMsg, node } = useMsg()
   // the products, for each card's price, colours and photos (matched by name; a name used twice shows none)
@@ -63,13 +52,6 @@ function Levels({ user, views, onStockIn }: { user: StaffPublic; views: ReactNod
 
   useEffect(() => { let stale = false; void run(() => window.api.stock.levels(q, false)).then((r) => { if (r && !stale) setRows(r) }); return () => { stale = true } }, [q, tick, run])
 
-  async function lookup() {
-    const text = pcode
-    setPcode('')
-    const p = await run(() => window.api.stock.pieceHistory(text))
-    if (p) setPiece(p)
-  }
-
   const groups = groupStock(rows)
   const shown = groups.filter((g) => show === 'all' || g.rows.some((r) => (show === 'low' ? isLow(r) : r.qty <= 0)))
 
@@ -88,9 +70,6 @@ function Levels({ user, views, onStockIn }: { user: StaffPublic; views: ReactNod
         <label className="search" style={{ minWidth: 260 }}><Icon name="srch" /><input id="stq" aria-label="Search" placeholder="Search item or barcode…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
         <Pills label="Show" value={show} options={[['all', 'All'], ['low', 'Low stock'], ['out', 'Out']] as const} onChange={setShow} />
         <span className="grow" />
-        <label className="search" style={{ minWidth: 230 }} title="Look up a piece: scan its sticker"><Icon name="scan" />
-          <input id="stp" autoComplete="off" aria-label="Look up a piece (scan its sticker)" placeholder="Look up a piece (scan)" value={pcode} onChange={(e) => setPcode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && pcode.trim()) { e.preventDefault(); void lookup() } }} /></label>
-        {views}
         {onStockIn && <button className="btn p" onClick={onStockIn}><Icon name="plus" />Stock in</button>}
       </div>
       {shown.length ? (
@@ -99,7 +78,6 @@ function Levels({ user, views, onStockIn }: { user: StaffPublic; views: ReactNod
         </div>
       ) : <div className="empty">{show === 'low' ? 'Nothing is low. Good.' : show === 'out' ? 'Nothing is out of stock.' : 'No items yet.'}</div>}
       {hist && <HistoryModal row={hist} onClose={() => setHist(null)} />}
-      {piece && <PieceModal p={piece} onClose={() => setPiece(null)} />}
       {adj && <AdjustModal row={adj} user={user} onClose={() => setAdj(null)} onDone={(text) => { setAdj(null); setTick((t) => t + 1); setMsg({ ok: true, text }) }} />}
     </>
   )
@@ -197,7 +175,7 @@ function StockCard({ g, i, product, canPhoto, onMsg, onHistory, onAdjust }: {
 }
 
 /** The life of one piece: bought on, sold on bill number, returned on, ... */
-function PieceModal({ p, onClose }: { p: PieceHistoryDto; onClose: () => void }) {
+export function PieceModal({ p, onClose }: { p: PieceHistoryDto; onClose: () => void }) {
   return (
     <Modal title={`${p.label} · No. ${p.serial}`} wide onClose={onClose}>
       <div className="sub">Status: <b>{PIECE_STATUS_LABEL[p.status]}</b>{p.bill ? <> · on bill <span className="mono">{p.bill}</span></> : null}</div>
@@ -295,7 +273,7 @@ function AdjustModal({ row, user, onClose, onDone }: { row: StockRow; user: Staf
 
 /* ---------- stock count ---------- */
 
-function Count({ user }: { user: StaffPublic }) {
+export function StockCount({ user }: { user: StaffPublic }) {
   const [count, setCount] = useState<CountDto | null | undefined>(undefined)
   const [code, setCode] = useState('')
   const [asking, setAsking] = useState(false)
@@ -408,7 +386,7 @@ function Count({ user }: { user: StaffPublic }) {
 
 /* ---------- recent moves ---------- */
 
-function Moves() {
+export function StockMoves() {
   const [rows, setRows] = useState<MoveFullRow[] | null>(null)
   const { run, node } = useMsg()
   useEffect(() => { void run(() => window.api.stock.moves()).then((r) => r && setRows(r)) }, [run])
