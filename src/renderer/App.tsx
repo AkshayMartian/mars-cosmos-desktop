@@ -15,7 +15,6 @@ import { Placeholder } from './screens/Placeholder'
 import { Reports } from './screens/Reports'
 import { Returns } from './screens/Returns'
 import { Setup } from './screens/Setup'
-import { applyTheme, loadMode, saveMode, THEME_LABEL, THEME_ORDER, type ThemeMode } from './theme'
 import { Products } from './screens/Products'
 import { Settings } from './screens/Settings'
 import { Stickers } from './screens/Stickers'
@@ -124,14 +123,6 @@ export function App() {
     return () => window.removeEventListener('keydown', f)
   }, [user, go])
 
-  const [themeMode, setThemeMode] = useState<ThemeMode>(loadMode)
-  useEffect(() => {
-    applyTheme(themeMode)
-    if (themeMode !== 'auto') return
-    const t = setInterval(() => applyTheme('auto'), 60_000) // flips by itself at 7 am / 7 pm
-    return () => clearInterval(t)
-  }, [themeMode])
-  const cycleTheme = () => { const n = THEME_ORDER[(THEME_ORDER.indexOf(themeMode) + 1) % THEME_ORDER.length]!; saveMode(n); setThemeMode(n) }
   const lock = useCallback(() => { void window.api.auth.logout(); setUser(null) }, [])
 
   // Clock + idle auto-lock (prototype: 10 minutes without a click or key).
@@ -160,7 +151,6 @@ export function App() {
         <span className="shop">{info?.shopName ?? ''} · Counter {info?.counter ?? ''}</span>
         <span className="sp" />
         <span className="shop num">{clock}</span>
-        <button className="btn-top" data-theme-btn title="Auto = dark from 7 pm to 7 am. Click to change." onClick={cycleTheme}>Theme: {THEME_LABEL[themeMode]}</button>
         {user && (
           <>
             <span className="chip good" data-tour="my-sales" title="Your sales today as salesperson">My sales today {formatRupees(sales)}</span>

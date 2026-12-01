@@ -1,0 +1,78 @@
+/*
+ * Design tokens of the MARS POS Shop Owner design. Everything the styles use comes from here:
+ *   [data-theme=pill]  "Minimal Pills"  (default)      [data-theme=blue]  "Deep Blue Pro"
+ *   [data-glass=on]    the optional Liquid Glass layer on top of either look
+ * The accent family (--accent, --accent-soft, --accent-tint, --hero, --hero-sh, --hero-sh-c) is set on <html> by appearance.ts
+ * from one colour; the values below are the defaults before that runs. Only the status colours (good / bad / warn) are fixed.
+ */
+:root{
+  --good:#2F9E5F; --good-soft:#E3F5EA; --good-ink:#1B7A45;
+  --bad:#E5484D;  --bad-soft:#FCE4E4;  --bad-ink:#C0343A;
+  --warn:#C27A00; --warn-soft:#FCEFD3; --warn-ink:#9A6200;
+  --white:#fff; --on-accent:#fff; --tog-off:#D5D8DE; --online:#2FBF71; --print-ink:#111; --sticker-line:#bbb;
+  --scrim:rgba(15,20,35,.42); --pop-sh:0 18px 50px rgba(0,0,0,.18); --modal-sh:0 30px 80px rgba(0,0,0,.3); --login-sh:0 30px 80px rgba(0,0,0,.14);
+  --lift-sh:0 12px 28px rgba(0,0,0,.09); --pill-sh:0 1px 4px rgba(0,0,0,.1); --kc-sh:0 2px 8px rgba(0,0,0,.04); --fly-sh:0 12px 30px rgba(0,0,0,.25);
+  --toast-bg:#121212; --toast-ink:#fff; --size-chip:rgba(255,255,255,.96); --size-chip-sh:0 2px 8px rgba(0,0,0,.14);
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.2,.7,.2,1); --slide:cubic-bezier(.5,0,.2,1);
+  /* glass parts: unused unless [data-glass=on] */
+  --glass-blur:none; --glass-border:transparent; --glass-inset:none; --glass-strong:var(--card);
+}
+
+/* ---------- Minimal Pills (default) ---------- */
+:root,[data-theme=pill]{
+  --font:Inter,system-ui,sans-serif;
+  --bg:#ECECEE; --card:#fff; --soft:#F4F4F5; --text:#121212; --muted:#8B8B92; --line:#EFEFF1;
+  --accent:#EE5A2B; --accent-soft:#FDE6DC; --accent-tint:#F8B79C;
+  --hero:linear-gradient(150deg,#F06B40,#EE5A2B 55%,#D14F26); --hero-sh:0 10px 24px rgba(238,90,43,.28); --hero-sh-c:rgba(238,90,43,.32);
+  --pri:#121212; --on-pri:#fff;                       /* the design's --ink: primary buttons and selected items */
+  --r:22px; --rs:999px; --field-r:14px; --tile-r:12px;
+  --bar1:#121212; --b2fill:url(#hx); --shadow:none; --card-border:transparent; --tile-bg:#F1F1F3;
+  --nav-ink:#55555C; --nav-bg:#fff; --ind-bg:#121212; --ind-sh:0 6px 16px rgba(0,0,0,.14);
+  --tab-bg:#fff; --tab-ink:#3B3B40; --tab-ind:#121212;
+  --main-bg:transparent; --main-sh:none; --main-r:0; --side-w:84px;
+  --logo-bg:var(--hero); --av-bg:linear-gradient(145deg,#2B2B2F,#0E0E10);
+  --donut-1:var(--accent); --donut-2:#121212; --donut-3:var(--accent-tint); --donut-4:#8B8B92;
+  --track:repeating-linear-gradient(90deg,var(--accent-tint) 0 2px,transparent 2px 4px);
+  --sk-a:#E4E4E7; --sk-b:#F6F6F7; --h-w:700;
+}
+
+/* ---------- Deep Blue Pro ---------- */
+[data-theme=blue]{
+  --font:"Plus Jakarta Sans",Inter,system-ui,sans-serif;
+  --bg:#E8EBF3; --card:#fff; --soft:#F4F6FA; --text:#1B2433; --muted:#6B7686; --line:#E5E9EE;
+  --accent:#4968E6; --accent-soft:#E6EBFD; --accent-tint:#C9D3FA;
+  --hero:linear-gradient(150deg,#5B77E8,#4968E6 55%,#405CCA); --hero-sh:0 10px 24px rgba(73,104,230,.28); --hero-sh-c:rgba(73,104,230,.32);
+  --pri:var(--accent); --on-pri:#fff;
+  --r:16px; --rs:10px; --field-r:10px; --tile-r:12px;
+  --bar1:var(--accent); --b2fill:var(--accent-tint); --shadow:0 4px 14px rgba(20,30,50,.06); --card-border:var(--line); --tile-bg:#EBEFF4;
+  --nav-ink:#4A5468; --nav-bg:transparent; --ind-bg:var(--accent); --ind-sh:0 8px 18px var(--hero-sh-c);
+  --tab-bg:#fff; --tab-ink:#3B3B40; --tab-ind:var(--accent);
+  --main-bg:#FAFBFD; --main-sh:0 4px 18px rgba(30,40,70,.07); --main-r:22px; --side-w:224px;
+  --logo-bg:var(--accent); --av-bg:var(--hero);
+  --donut-1:var(--accent); --donut-2:var(--accent-tint); --donut-3:#2F9E5F; --donut-4:#C27A00;
+  --track:var(--soft);
+  --sk-a:var(--soft); --sk-b:#fff; --h-w:800;
+}
+
+/* ---------- Liquid Glass (optional, on top of either look) ---------- */
+[data-glass=on]{
+  --bg:radial-gradient(900px 620px at 8% 8%,#B6D6FF 0%,transparent 62%),radial-gradient(800px 600px at 92% 14%,#FFCBE6 0%,transparent 58%),radial-gradient(1000px 720px at 55% 105%,#CDBFFF 0%,transparent 62%),#DEE7F8;
+  --card:rgba(255,255,255,.46); --soft:rgba(255,255,255,.42); --muted:rgba(18,24,38,.62); --line:rgba(255,255,255,.7);
+  --r:26px; --shadow:0 8px 32px rgba(40,60,130,.12); --tile-bg:rgba(255,255,255,.55);
+  --glass-blur:blur(26px) saturate(180%); --glass-border:rgba(255,255,255,.72);
+  --glass-inset:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.25);
+  --glass-btn:rgba(255,255,255,.62); --glass-strong:rgba(255,255,255,.76); --glass-tile:rgba(255,255,255,.55); --glass-col:rgba(255,255,255,.28);
+  --glass-on-border:rgba(255,255,255,.45); --glass-on-sh:0 8px 20px rgba(20,30,60,.2),inset 0 1px 0 rgba(255,255,255,.4);
+  --glass-hover-sh:0 18px 44px rgba(40,60,130,.2),inset 0 1px 0 #fff; --glass-tog-off:rgba(120,130,150,.35);
+  --blob-1:#6FA8FF; --blob-2:#FF8FC7; --scrim:rgba(30,40,80,.28);
+  --card-border:var(--glass-border); --main-bg:transparent; --main-sh:none; --nav-bg:rgba(255,255,255,.55);
+  --tab-bg:var(--card); --sk-a:rgba(255,255,255,.35); --sk-b:rgba(255,255,255,.75);
+}
+[data-glass=on][data-theme=blue]{ --side-w:248px; --glass-nav-ink:rgba(18,24,38,.7); --ind-bg:rgba(255,255,255,.78); --ind-sh:0 6px 18px rgba(30,50,120,.16),inset 0 1px 0 #fff }
+
+/* older names used across the screens: they follow the active look */
+:root,[data-theme],[data-glass]{
+  --surface:var(--card); --sunk:var(--soft); --ink:var(--text);
+  --accent-hover:var(--accent); --accent-ink:var(--accent); --body:var(--font);
+}

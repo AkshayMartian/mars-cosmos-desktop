@@ -1,16 +1,5 @@
 /* Ported 1:1 from the approved MARS-POS-App-Design prototype. Layout: dark top bar, left menu, working area. Built for a 1366×768 shop PC. */
-:root{
-  --bg:#F2F0EC; --surface:#FFFFFF; --sunk:#EAE6E0; --ink:#1C1917; --muted:#625A53; --line:#DCD5CC;
-  --accent:#B4441F; --accent-hover:#9C3A1A; --accent-soft:#FBEADF; --accent-ink:#8A3216;
-  --good:#2F7A4B; --good-soft:#E3F2E8; --warn:#8A5A00; --warn-soft:#FBF1D9; --bad:#B42318; --bad-soft:#FDE8E6;
-  --bar:#1F1B18; --bar-ink:#F3EEE8; --bar-muted:#B9AFA5;
-  --body:"Figtree","Segoe UI",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
-}
-:root[data-theme="dark"]{
-  --bg:#141210; --surface:#1D1A17; --sunk:#27231F; --ink:#F3EFEA; --muted:#B3AAA1; --line:#3A342F;
-  --accent:#E0703F; --accent-hover:#EA8456; --accent-soft:#3A2116; --accent-ink:#F4A57F;
-  --good:#6CC28E; --good-soft:#18301F; --warn:#E8C26A; --warn-soft:#30260E; --bad:#F2877C; --bad-soft:#3A1714;
-  --bar:#0D0C0B; --bar-ink:#EDE7E1; --bar-muted:#9E958C; color-scheme:dark;}
+:root{--bar:#1F1B18;--bar-ink:#F3EEE8;--bar-muted:#B9AFA5} /* old top bar, replaced in the new shell */
 *{box-sizing:border-box}
 html,body{min-height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:14.5px;line-height:1.45}
