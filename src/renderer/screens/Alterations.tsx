@@ -5,13 +5,12 @@ import { formatRupees, toPaise } from '@shared/money'
 import {
   ALT_NEXT, ALT_STATUS, ALT_WORKS, altDue, readyMessage, type AltContext, type AltJobDto, type AltKpis, type GarmentChoice, type TailorDto
 } from '@shared/alterations'
-import type { CustomerDto, PayMode } from '@shared/billing'
+import type { PayMode } from '@shared/billing'
 import type { StaffPublic } from '@shared/types'
-import { cleanMobile, isIndianMobile } from '@shared/mobile'
+import { cleanMobile } from '@shared/mobile'
 import { MobileHint, Modal, useMsg } from '../ui'
-import { CustomerBox } from '../CustomerBox'
 import { altFormCommon, altFormError, emptyAltForm, TagModal, type AltForm } from './AlterationForm'
-import { CustomerModal, OpeningModal, ReceiptModal } from './Billing'
+import { OpeningModal, ReceiptModal } from './Billing'
 import type { BillDto, BillingContext } from '@shared/billing'
 
 type Tab = 'open' | 'late' | 'delivered'
@@ -227,21 +226,15 @@ function workFromText(text: string): Pick<AltForm, 'work' | 'measures'> {
   return { work: t ? [type] : [], measures: t ? { [type]: rest || t } : {} }
 }
 
-const OTHER = '__other'
-const NEW = '__new'
-
 function NewAlteration({ ctx, onClose, onSaved }: { ctx: AltContext; onClose: () => void; onSaved: (j: AltJobDto) => void }) {
   const [people, setPeople] = useState<{ id: string; name: string; mobile: string }[] | null>(null)
-  const [pick, setPick] = useState('') // customer id, OTHER (type a mobile) or NEW
-  const [mobile, setMobile] = useState('')
+  const [pick, setPick] = useState('') // customer id
   const [cust, setCust] = useState<{ id: string; name: string; mobile: string } | null>(null)
-  const [miss, setMiss] = useState(false)
   const [garments, setGarments] = useState<GarmentChoice[]>([])
   const [garment, setGarment] = useState('own')
   const [own, setOwn] = useState('')
   const [work, setWork] = useState('')
   const [form, setForm] = useState<AltForm>(() => emptyAltForm(ctx))
-  const [adding, setAdding] = useState(false)
   const { run, setMsg, node } = useMsg()
 
   useEffect(() => { void window.api.alterations.customerSearch('').then(setPeople, () => setPeople([])) }, [])
@@ -251,16 +244,8 @@ function NewAlteration({ ctx, onClose, onSaved }: { ctx: AltContext; onClose: ()
     if (c) { const g = await window.api.alterations.garments(c.id).catch(() => []); setGarments(g); setGarment(g[0]?.key ?? 'own') }
     else { setGarments([]); setGarment('own') }
   }
-  async function find(m = mobile) {
-    const c = await run(() => window.api.alterations.customer(m))
-    if (c === undefined) return
-    setMiss(!c)
-    await choose(c)
-  }
   function pickCustomer(v: string) {
-    setPick(v); setMiss(false)
-    if (v === NEW) { setAdding(true); return }
-    if (v === OTHER || !v) { void choose(null); return }
+    setPick(v)
     void choose(people?.find((p) => p.id === v) ?? null)
   }
   async function save() {
@@ -283,18 +268,7 @@ function NewAlteration({ ctx, onClose, onSaved }: { ctx: AltContext; onClose: ()
         <select id="an-c" autoFocus value={pick} onChange={(e) => pickCustomer(e.target.value)}>
           <option value="" disabled>{people ? 'Choose the customer' : 'Loading…'}</option>
           {people?.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.mobile}</option>)}
-          <option value={OTHER}>Another customer (type the mobile)…</option>
-          {ctx.canCollect && <option value={NEW}>+ New customer…</option>}
         </select></div>
-      {pick === OTHER && (
-        <>
-          <CustomerBox label="Mobile or name" search={(q) => window.api.alterations.customerSearch(q)} value={mobile}
-            onChange={(t) => { setMobile(t); setMiss(false); void choose(null) }} onFind={(n) => void find(n)}
-            onPick={(c) => { setMobile(c.mobile); setMiss(false); void find(c.mobile) }} />
-          {cust && <div className="sub">Customer: <b>{cust.name}</b> · {cust.mobile}</div>}
-          {miss && <div className="sub">No customer with this number.{ctx.canCollect ? ' Choose "+ New customer…" above.' : ' Ask the counter to add the customer first.'}</div>}
-        </>
-      )}
       <div className="f"><label htmlFor="an-i">Garment</label>
         <select id="an-i" value={garment} disabled={!cust} onChange={(e) => setGarment(e.target.value)}>
           {garments.map((g) => <option key={g.key} value={g.key}>{g.label}</option>)}
@@ -313,15 +287,6 @@ function NewAlteration({ ctx, onClose, onSaved }: { ctx: AltContext; onClose: ()
           <input id="an-ch" type="number" min="0" placeholder="0" value={form.charge} onChange={(e) => setForm({ ...form, charge: e.target.value })} /></div>
       </div>
       <button className="btn p lg block" disabled={!cust} onClick={() => void save()}>Create & print tag</button>
-      {adding && (
-        <CustomerModal mobile={isIndianMobile(mobile) ? mobile : ''} onClose={() => { setAdding(false); setPick('') }}
-          onSaved={(c: CustomerDto) => {
-            setAdding(false)
-            const row = { id: c.id, name: c.name, mobile: c.mobile }
-            setPeople((p) => [...(p ?? []), row].sort((a, b) => a.name.localeCompare(b.name)))
-            setPick(c.id); void choose(row)
-          }} />
-      )}
     </Modal>
   )
 }
