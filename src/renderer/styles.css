@@ -26,6 +26,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .top .sp{flex:1}
 .top .who{font-size:13px;text-align:right;line-height:1.2}
 .top .who small{display:block;color:var(--bar-muted)}
+.top .chip{align-self:center;padding:6px 12px;font-size:13px}
 .chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;white-space:nowrap;align-self:flex-start}
 .chip.warn{background:var(--warn-soft);color:var(--warn)}
 .chip.good{background:var(--good-soft);color:var(--good)}
