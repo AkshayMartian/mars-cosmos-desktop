@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { DEAD_DAYS, REPORT_PERIODS, REPORT_TABS, chipTone, fmtCell, type ReportDto, type ReportPeriod, type ReportTab, type ReportTable } from '@shared/reports'
 import { useMsg } from '../ui'
+import { CountUp } from '../components/Parts'
+import { StackBar, TrendChart, shares } from '../charts/Charts'
 
 export function Reports() {
   const [tab, setTab] = useState<ReportTab>('sales')
@@ -47,8 +49,9 @@ export function Reports() {
         {!r ? <div className="empty">Loading…</div> : (
           <>
             {r.kpis.length > 0 && (
-              <div className="kpis">{r.kpis.map((k) => <div key={k.label} className="kpi"><b>{fmtCell({ kind: k.kind }, k.value)}</b><span>{k.label}</span></div>)}</div>
+              <div className="kpis">{r.kpis.map((k) => <div key={k.label} className="kpi lift"><span>{k.label}</span><b>{typeof k.value === 'number' ? <CountUp value={k.value} format={(n) => fmtCell({ kind: k.kind }, n)} /> : fmtCell({ kind: k.kind }, k.value)}</b></div>)}</div>
             )}
+            {tab === 'sales' && <SalesCharts r={r} />}
             {r.hint && tab === 'size' && <p className="hint">{r.hint}</p>}
             <div className={r.even ? 'cols even' : undefined} style={r.even ? undefined : { display: 'flex', flexDirection: 'column', gap: 10 }}>
               {r.tables.map((t) => <Table key={t.id} t={t} />)}
@@ -58,6 +61,23 @@ export function Reports() {
         )}
       </div>
     </>
+  )
+}
+
+const modeName = (m: string): string => (m === 'upi' ? 'UPI' : m.charAt(0).toUpperCase() + m.slice(1))
+
+/** Sales tab: sales per day and the payment mix, drawn from the report's own tables. */
+function SalesCharts({ r }: { r: ReportDto }) {
+  const days = r.tables.find((t) => t.id === 'days')?.rows ?? []
+  const modes = r.tables.find((t) => t.id === 'modes')?.rows ?? []
+  const points = [...days].reverse().map((d) => ({ label: String(d['day'] ?? '').split(' ').slice(0, 2).join(' '), value: Number(d['sales'] ?? 0) }))
+  const pct = shares(modes, (m) => Number(m['amount'] ?? 0))
+  const mix = modes.map((m, i) => ({ label: modeName(String(m['mode'] ?? '')), pct: pct[i]! }))
+  return (
+    <div className="g2">
+      <div className="card"><div className="hd"><h3>Sales trend</h3><div className="legend"><span><i style={{ background: 'var(--bar1)' }} />Net sales per day</span></div></div><TrendChart points={points} kind="bars" /></div>
+      <div className="card"><div className="hd"><h3>Payment mix</h3></div>{mix.length ? <StackBar parts={mix} /> : <div className="empty">No sales</div>}</div>
+    </div>
   )
 }
 
