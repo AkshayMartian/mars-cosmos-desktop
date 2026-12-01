@@ -4,7 +4,7 @@ const FUTURE_MSG = 'A date in the future cannot be added.'
 import { formatRupees } from '@shared/money'
 import type { CelebrationDto, CustomerListRow, CustomerProfile, CustomerSaveInput, CustomerSizes } from '@shared/customers'
 import { NO_SIZES, sizesText } from '@shared/customers'
-import type { StaffPublic } from '@shared/types'
+import type { MenuId, StaffPublic } from '@shared/types'
 import { cleanMobile } from '@shared/mobile'
 import { fmtDay, MobileHint, Modal, useMsg } from '../ui'
 import type { CSSProperties } from 'react'
@@ -13,7 +13,11 @@ import { Avatar } from '../components/Parts'
 
 type Dlg = { t: 'form'; editing: CustomerProfile | null } | { t: 'delete' } | null
 
-export function Customers({ user }: { user: StaffPublic }) {
+/** "98250 12345" */
+const spaced = (m: string): string => (m.length === 10 ? `${m.slice(0, 5)} ${m.slice(5)}` : m)
+const monthYear = (iso: string): string => new Date(iso).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
+
+export function Customers({ user, go }: { user: StaffPublic; go?: (v: MenuId, intent?: string) => void }) {
   const [rows, setRows] = useState<CustomerListRow[]>([])
   const [q, setQ] = useState('')
   const [selId, setSelId] = useState<string | null>(null)
@@ -28,6 +32,8 @@ export function Customers({ user }: { user: StaffPublic }) {
   useEffect(() => { let stale = false; void run(() => window.api.customers.list(q)).then((r) => { if (r && !stale) setRows(r) }); return () => { stale = true } }, [q, tick, run])
   useEffect(() => { void run(() => window.api.customers.today()).then((r) => r && setToday(r)) }, [tick, run])
   useEffect(() => { void window.api.app.info().then((i) => setShop(i.shopName), () => undefined) }, [])
+  // the first customer opens by itself, as in the design
+  useEffect(() => { if (!selId && rows[0]) setSelId(rows[0].id) }, [rows, selId])
   useEffect(() => {
     if (!selId) return setProfile(null)
     void window.api.customers.get(selId).then(setProfile, () => { setSelId(null); setProfile(null) })
@@ -45,17 +51,13 @@ export function Customers({ user }: { user: StaffPublic }) {
 
   return (
     <>
-      <div className="head">
-        <h1>Customers</h1>
-        <button className="btn p" onClick={() => setDlg({ t: 'form', editing: null })}>+ Add customer</button>
-      </div>
       {node}
       {today.length > 0 && (
-        <div className="panel">
-          <h2>Today's birthdays and anniversaries ({today.length})</h2>
+        <div className="card cele">
+          <div className="hd"><h3>Today's birthdays and anniversaries ({today.length})</h3></div>
           {today.map((c) => (
-            <div key={c.id + c.kind} className="row" style={{ justifyContent: 'space-between' }}>
-              <span><b>{c.name}</b> · {c.kind === 'birthday' ? 'Birthday' : 'Anniversary'} · {c.mobile}</span>
+            <div key={c.id + c.kind} className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <span><b>{c.name}</b> · {c.kind === 'birthday' ? 'Birthday' : 'Anniversary'} · {spaced(c.mobile)}</span>
               {c.offersConsent
                 ? <a className="btn sm" href={wish(c)} target="_blank" rel="noopener noreferrer">Send wish on WhatsApp</a>
                 : <button className="btn sm" disabled title="This customer has not agreed to offers and wishes">No consent to send wishes</button>}
@@ -65,21 +67,25 @@ export function Customers({ user }: { user: StaffPublic }) {
       )}
       <div className="cgrid">
         <div className="cside">
-          <label className="search"><Icon name="srch" /><input id="cq2" aria-label="Search name or mobile" placeholder="Name or mobile…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+          <div className="row" style={{ alignItems: 'center', flexWrap: 'nowrap' }}>
+            <label className="search grow"><Icon name="srch" /><input id="cq2" aria-label="Search name or phone" placeholder="Name or phone…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+            <button className="btn p" onClick={() => setDlg({ t: 'form', editing: null })}><Icon name="plus" />Add</button>
+          </div>
           {rows.length ? (
             <div className="clist">
               {rows.map((c, i) => (
                 <button key={c.id} type="button" className="crow" aria-current={selId === c.id} style={{ '--i': Math.min(i, 12) } as CSSProperties} onClick={() => setSelId(c.id)}>
-                  <Avatar name={c.name} size={36} />
-                  <div className="grow"><b>{c.name}</b><div className="muted mono" style={{ fontSize: 11.5 }}>{c.mobile}</div></div>
+                  <Avatar name={c.name} size={40} />
+                  <div className="grow"><b>{c.name}</b><div className="muted num" style={{ fontSize: 12 }}>{spaced(c.mobile)}</div></div>
                   <span className="chip acc">{c.visits} visit{c.visits === 1 ? '' : 's'}</span>
                 </button>
               ))}
             </div>
-          ) : <div className="empty">{q ? 'No customers match.' : 'No customers yet. Click "Add customer", or add one while billing.'}</div>}
+          ) : <div className="empty">{q ? 'No customers match.' : 'No customers yet. Click "Add", or add one while billing.'}</div>}
         </div>
-        <div className="panel" key={profile?.id ?? 'none'}>
-          {profile ? <Detail p={profile} canDelete={canDelete} onEdit={() => setDlg({ t: 'form', editing: profile })} onDelete={() => setDlg({ t: 'delete' })} />
+        <div className="card cdet" key={profile?.id ?? 'none'}>
+          {profile ? <Detail p={profile} shop={shop} canDelete={canDelete} onBill={go ? () => go('billing', 'cust:' + profile.mobile) : undefined}
+            onEdit={() => setDlg({ t: 'form', editing: profile })} onDelete={() => setDlg({ t: 'delete' })} />
             : <div className="empty">Click a customer to see the profile.</div>}
         </div>
       </div>
@@ -98,41 +104,72 @@ export function Customers({ user }: { user: StaffPublic }) {
   )
 }
 
-function Detail({ p, canDelete, onEdit, onDelete }: { p: CustomerProfile; canDelete: boolean; onEdit: () => void; onDelete: () => void }) {
+function Detail({ p, shop, canDelete, onBill, onEdit, onDelete }: { p: CustomerProfile; shop: string; canDelete: boolean; onBill?: () => void; onEdit: () => void; onDelete: () => void }) {
   const sizes = sizesText(p.sizes)
+  const dates = [
+    ...(p.birthday ? [{ kind: 'Birthday', when: showBirthDate(p.birthday) }] : []),
+    ...(p.anniversary ? [{ kind: 'Anniversary', when: showBirthDate(p.anniversary) }] : [])
+  ]
+  const offer = p.offersConsent
+    ? `https://wa.me/91${p.mobile}?text=${encodeURIComponent(`Dear ${p.name}, a special offer for you at ${shop}! Visit us this week.`)}`
+    : null
   return (
     <>
       <div className="row" style={{ alignItems: 'center', gap: 14, flexWrap: 'nowrap' }}>
-        <Avatar name={p.name} size={56} />
-        <div className="grow"><h2 style={{ fontSize: 19 }}>{p.name}</h2><div className="sub mono">{p.mobile}</div></div>
+        <Avatar name={p.name} size={64} />
+        <div className="grow">
+          <h2 className="cname">{p.name}</h2>
+          <div className="muted">{spaced(p.mobile)}{dates[0] ? ` · ${dates[0].kind} ${dates[0].when}` : ''}</div>
+        </div>
+        {offer
+          ? <a className="btn" href={offer} target="_blank" rel="noopener noreferrer"><Icon name="wa" />WhatsApp offer</a>
+          : <button className="btn" disabled title="This customer has not agreed to offers"><Icon name="wa" />WhatsApp offer</button>}
+        {onBill && <button className="btn p" onClick={onBill}>Start bill</button>}
       </div>
       <div className="stat3">
         <div><span className="muted">Total spent</span><b className="num">{formatRupees(p.spent)}</b></div>
         <div><span className="muted">Visits</span><b className="num">{p.visits}</b></div>
         <div><span className="muted">Coins balance</span><b className="num">{p.coins}</b></div>
       </div>
+
+      <div className="hd"><h3>Recent purchases</h3></div>
+      {p.recentBills.length
+        ? p.recentBills.map((b) => (
+          <div key={b.no} className="li cli">
+            <div className="th"><Icon name="bill" size={20} /></div>
+            <div className="t"><b className="mono">{b.no}</b><small>{formatRupees(b.grand)} · {fmtDay(b.at)}</small></div>
+            <span className="chip">{monthYear(b.at)}</span>
+          </div>
+        ))
+        : <div className="hint">No bills yet.</div>}
+
+      {dates.length > 0 && (
+        <>
+          <div className="hd" style={{ marginTop: 6 }}><h3>Upcoming</h3></div>
+          {dates.map((d) => (
+            <div key={d.kind} className="upc">
+              <span className="upc-i"><Icon name="gift" size={22} /></span>
+              <div className="grow"><b>{d.kind} {d.when}</b><small>{p.offersConsent ? 'Send a wish with an offer on WhatsApp on the day' : 'Not agreed to offers and wishes'}</small></div>
+            </div>
+          ))}
+        </>
+      )}
+
+      <div className="hd" style={{ marginTop: 6 }}><h3>Details</h3>
+        <button className="btn sm" onClick={onEdit}>Edit</button>
+        {canDelete && <button className="btn sm danger" onClick={onDelete}>Delete</button>}
+      </div>
       <div className="tot">
-        <span className="sub">Birthday</span><span>{showBirthDate(p.birthday || null)}</span>
-        <span className="sub">Anniversary</span><span>{showBirthDate(p.anniversary || null)}</span>
         <span className="sub">Sizes</span><span>{sizes || '—'}</span>
+        {!p.birthday && <><span className="sub">Birthday</span><span>—</span></>}
+        {!p.anniversary && <><span className="sub">Anniversary</span><span>—</span></>}
         <span className="sub">WhatsApp bill</span><span>{p.waConsent ? 'Yes' : 'No'}</span>
         <span className="sub">Offers</span><span>{p.offersConsent ? 'Yes' : 'No'}</span>
-        <span className="sub">Visits</span><span className="num">{p.visits}</span>
-        <span className="sub">Spent</span><span className="num">{formatRupees(p.spent)}</span>
-        <span className="sub">Coins</span><span className="num">{p.coins}</span>
         <span className="sub">Credit notes</span><span className="num">{formatRupees(p.creditNotes)}</span>
+        {p.gstin && <><span className="sub">GSTIN</span><span className="mono">{p.gstin}</span></>}
       </div>
       {p.consentAt && <div className="hint">Consent recorded {fmtDay(p.consentAt)} by {p.consentBy ?? '—'}</div>}
       {p.notes && <div className="hint">Note: {p.notes}</div>}
-      {p.gstin && <div className="hint">GSTIN {p.gstin}</div>}
-      <h2>Recent bills</h2>
-      {p.recentBills.length
-        ? p.recentBills.map((b) => <div key={b.no} className="row" style={{ justifyContent: 'space-between' }}><span className="mono">{b.no}</span><span>{fmtDay(b.at)}</span><b className="num">{formatRupees(b.grand)}</b></div>)
-        : <div className="hint">No bills yet.</div>}
-      <div className="row">
-        <button className="btn" onClick={onEdit}>Edit</button>
-        {canDelete && <button className="btn danger" onClick={onDelete}>Delete</button>}
-      </div>
     </>
   )
 }

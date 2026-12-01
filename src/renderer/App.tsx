@@ -46,7 +46,7 @@ const SCREENS: Partial<Record<MenuId, (p: ScreenProps) => ReactElement>> = {
   settings: () => <Settings />,
   stickers: (p) => <Stickers intent={p.intent} />,
   stockin: (p) => <StockIn canAddProduct={p.user.role === 'owner' || p.user.role === 'manager'} onNewProduct={() => p.go('products', 'new')} onStickers={(id) => p.go('stickers', 'purchase:' + id)} />,
-  customers: (p) => <Customers user={p.user} />,
+  customers: (p) => <Customers user={p.user} go={p.go} />,
   dayend: () => <DayEnd />,
   stockout: (p) => <StockOut user={p.user} />,
   stock: (p) => <Stock user={p.user} onStockIn={p.user.role === 'owner' || p.user.role === 'manager' || p.user.role === 'store' ? () => p.go('stockin') : undefined} />

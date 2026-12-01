@@ -49,7 +49,7 @@ const announceSale = () => window.dispatchEvent(new Event('mars:sale-saved'))
 interface Draft { userId: string; cart: CartLine[]; mobile: string; customer: CustomerDto | null; billDisc: string; coinsUse: string; salesBy: string; alts: Record<string, AltDraft> }
 let draft: Draft | null = null
 
-/** intent 'q:<text>' (the top-bar search): starts with that text in the item search. */
+/** intent 'q:<text>' (the top-bar search): starts with that text in the item search; 'cust:<mobile>' (Customers → Start bill): starts with that customer. */
 export function Billing({ user, intent }: { user: StaffPublic; intent?: string }) {
   const saved = draft && draft.userId === user.id ? draft : null
   const [ctx, setCtx] = useState<BillingContext | null>(null)
@@ -100,6 +100,8 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
   useEffect(() => { if (ctx && !salesBy) setSalesBy(ctx.meId) }, [ctx, salesBy])
 
   useEffect(() => { void window.api.alterations.context().then(setAltCtx, () => undefined) }, [])
+  // Customers → Start bill: that customer on the bill
+  useEffect(() => { if (intent?.startsWith('cust:')) { const m = intent.slice(5); setMobile(m); void findCustomer(m) } }, [intent]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // credit notes the customer can still spend (a note stops working after its expiry date)
   useEffect(() => {
