@@ -16,7 +16,8 @@ const Label = ({ x, text }: { x: number; text: string }) => <text x={x} y={H - 6
 export function TrendChart({ points, kind }: { points: Point[]; kind?: 'bars' | 'line' }) {
   const { look } = useAppearance()
   if (!points.length) return <div className="empty">No sales in this period</div>
-  const k = kind ?? (look === 'pill' ? 'bars' : 'line')
+  // a line needs two days at least: one day shows as a bar
+  const k = points.length < 2 ? 'bars' : kind ?? (look === 'pill' ? 'bars' : 'line')
   return <div className="chart">{k === 'bars' ? <Bars points={points} /> : <AreaLine points={points} />}</div>
 }
 
@@ -79,6 +80,7 @@ const DONUT = ['var(--donut-1)', 'var(--donut-2)', 'var(--donut-3)', 'var(--donu
 /** Donut with up to 4 parts (shares in %) and its legend. */
 export function Donut({ parts, centre, sub }: { parts: { label: string; pct: number }[]; centre: string; sub: string }) {
   const R = 38
+  const C = 2 * Math.PI * R // dashes in real length: pathLength is not applied to dashes on a circle everywhere
   let offset = 0
   const shown = parts.slice(0, 4)
   return (
@@ -86,7 +88,7 @@ export function Donut({ parts, centre, sub }: { parts: { label: string; pct: num
       <svg viewBox="0 0 100 100" role="img" aria-label={sub}>
         <circle cx="50" cy="50" r={R} fill="none" stroke="var(--soft)" strokeWidth="14" />
         {shown.map((p, i) => {
-          const el = <circle key={i} className="seg" style={{ '--i': i, stroke: DONUT[i] } as CSSProperties} pathLength={100} cx="50" cy="50" r={R} strokeDasharray={`${p.pct} ${100 - p.pct}`} strokeDashoffset={-offset} transform="rotate(-90 50 50)" />
+          const el = <circle key={i} className="seg" style={{ '--i': i, stroke: DONUT[i] } as CSSProperties} cx="50" cy="50" r={R} strokeDasharray={`${(p.pct / 100) * C} ${C}`} strokeDashoffset={(-offset / 100) * C} transform="rotate(-90 50 50)" />
           offset += p.pct
           return el
         })}
