@@ -445,8 +445,11 @@ td input[type=number]{width:80px;padding:5px 8px}
 .bcust{display:flex;align-items:flex-start;gap:10px;background:var(--soft);border-radius:var(--rs);padding:8px 12px 8px 8px}
 [data-theme=blue] .bcust{border-radius:12px}
 .bcust .av{width:34px;height:34px;flex:none}
-.bcust.find .f{margin:0}.bcust.find label{font-size:11px}
-.bcust.find input{background:var(--card)}
+.bcust{align-items:center;padding:6px 8px 6px 6px}
+.bcust-pick{display:flex;align-items:center;gap:10px;flex:1;min-width:0;border:0;background:none;padding:2px;text-align:left;cursor:pointer;color:var(--text);font-size:13px}
+.bcust-pick .sub{display:block}
+.cpick{max-height:300px;overflow-y:auto;overflow-x:hidden;padding:2px 6px 2px 2px}.cpick .crow{width:100%;text-align:left;font:inherit;color:var(--text)}
+.bcust:hover{filter:brightness(.97)}
 .bsold{gap:8px}.bsold select{flex:1;padding:6px 10px}
 .line{display:flex;align-items:flex-start;gap:10px;background:var(--soft);border-radius:16px;padding:9px 10px;margin-bottom:7px;animation:lineIn .35s var(--ease) backwards}
 .line small{display:block;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
@@ -476,9 +479,11 @@ td input[type=number]{width:80px;padding:5px 8px}
 .szs button{background:var(--size-chip);color:var(--print-ink);border:0;border-radius:99px;padding:3px 9px;font-size:10.5px;font-weight:800;box-shadow:var(--size-chip-sh);cursor:pointer;transition:all .15s}
 .szs button:hover:not(:disabled){background:var(--pri);color:var(--on-pri)}
 .szs button.x,.szs button:disabled{opacity:.35;text-decoration:line-through;cursor:not-allowed}
-.cols-pick{display:flex;flex-wrap:wrap;gap:4px;padding:0 4px 2px}
-.cols-pick button{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:1px 8px;font-size:10.5px;font-weight:700;cursor:pointer;color:var(--muted)}
-.cols-pick button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+/* colour dots next to the price: one per colour, the chosen one ringed in the accent */
+.prod .sw{margin-left:auto;display:flex;gap:4px}
+.prod .sw button{width:13px;height:13px;border-radius:50%;padding:0;border:2px solid var(--card);box-shadow:0 0 0 1px var(--tog-off);cursor:pointer;transition:transform .15s}
+.prod .sw button:hover{transform:scale(1.2)}
+.prod .sw button[aria-pressed="true"]{box-shadow:0 0 0 1.5px var(--accent)}
 .fly{position:fixed;z-index:80;pointer-events:none;border-radius:14px;background:var(--tile-bg);display:grid;place-items:center;box-shadow:var(--fly-sh);overflow:hidden;color:var(--muted)}
 .fly img{width:100%;height:100%;object-fit:cover}.fly .szs,.fly .badge{display:none}
 

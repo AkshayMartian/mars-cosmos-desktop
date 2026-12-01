@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { calc } from '@shared/calc'
 import { coinPaise, maxCoinsFor } from '@shared/coins'
 import { cleanAmountInput, formatRupees, toPaise } from '@shared/money'
-import { sizesText } from '@shared/customers'
+import { sizesText, type CustomerListRow } from '@shared/customers'
 import { receiptText, whatsappText } from '@shared/receipt'
 import type { BillDto, BillingContext, BillLineInput, CustomerDto, HeldBillDto, PayMode, SellableVariant } from '@shared/billing'
 import type { CreditNoteDto } from '@shared/returns'
@@ -33,6 +33,7 @@ type Dlg =
   | { t: 'approval'; reasons: string[]; error?: string }
   | { t: 'held' }
   | { t: 'disc' }
+  | { t: 'cust' }
   | { t: 'customer' }
   | { t: 'alt'; variantId: string }
   | { t: 'receipt'; bill: BillDto }
@@ -244,11 +245,13 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
   }
 
   /* ----- customer ----- */
-  async function findCustomer(number = mobile) {
+  async function findCustomer(number = mobile): Promise<boolean> {
     const c = await run(() => window.api.customers.find(number))
-    if (c === undefined) return // error shown
+    if (c === undefined) return false // error shown
     setCustomer(c); setMiss(!c)
+    return !!c
   }
+  const dropCustomer = () => { setCustomer(null); setMobile(''); setMiss(false); setAlts({}); setCoinsUse('') }
 
   /* ----- pay ----- */
   const approvalReasons = (): string[] => {
@@ -327,7 +330,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
   keys.current = (e) => {
     if (dlg || !ctx?.session) return
     if (e.key === 'F2') { e.preventDefault(); scanRef.current?.focus() }
-    else if (e.key === 'F4') { e.preventDefault(); mobileRef.current?.focus() }
+    else if (e.key === 'F4') { e.preventDefault(); setDlg({ t: 'cust' }) }
     else if (e.key === 'F9') { e.preventDefault(); startPay() }
     else if (e.key === 'Escape') clearBill()
   }
@@ -382,23 +385,24 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
           <div className="row" style={{ alignItems: 'center' }}><h3>Current bill</h3><span className="muted" style={{ marginLeft: 'auto', fontSize: 11.5 }}>{totals.qty ? `${totals.qty} item${totals.qty === 1 ? '' : 's'}` : 'F9 pay · Esc clear'}</span></div>
           {customer ? (
             <div className="bcust">
-              <Avatar name={customer.name} />
-              <div className="grow">
-                <b>{customer.name}</b>
-                <span className="muted"> · {customer.mobile}{ctx?.coins.on ? ` · ${customer.coins} coins` : ''}</span>
-                {sizesText(customer.sizes) && <div className="sub" aria-label="Usual sizes">{sizesText(customer.sizes)}</div>}
-                {customer.gstin && <div className="sub">GSTIN {customer.gstin} (business bill)</div>}
-                {notes.length > 0 && <div className="sub">Credit notes: <b>{formatRupees(notes.reduce((a, n) => a + n.balance, 0))}</b></div>}
-              </div>
-              <button className="btn sm" onClick={() => { setCustomer(null); setMobile(''); setMiss(false); setAlts({}); setCoinsUse('') }}>Change</button>
+              <button type="button" className="bcust-pick" title="Change the customer (F4)" onClick={() => setDlg({ t: 'cust' })}>
+                <Avatar name={customer.name} />
+                <span className="grow">
+                  <b>{customer.name}</b>
+                  <span className="muted"> · {customer.mobile}{ctx?.coins.on ? ` · ${customer.coins} coins` : ''}</span>
+                  {sizesText(customer.sizes) && <span className="sub" aria-label="Usual sizes">{sizesText(customer.sizes)}</span>}
+                  {customer.gstin && <span className="sub">GSTIN {customer.gstin} (business bill)</span>}
+                  {notes.length > 0 && <span className="sub">Credit notes: <b>{formatRupees(notes.reduce((a, n) => a + n.balance, 0))}</b></span>}
+                </span>
+              </button>
+              <button className="btn sm" aria-label="Remove the customer (walk-in)" title="Walk-in: no customer on this bill" onClick={dropCustomer}>✕</button>
             </div>
           ) : (
-            <div className="bcust find">
-              <span className="av">WI</span>
-              <div className="grow">
-                <CustomerBox label="Customer mobile or name (F4)" search={(q) => window.api.customers.list(q)} value={mobile} inputRef={mobileRef} onChange={(t) => { setMobile(t); setMiss(false) }} onFind={(n) => void findCustomer(n)} onPick={(cu) => { setMobile(cu.mobile); setMiss(false); void findCustomer(cu.mobile) }} />
-                {miss && <div className="row" style={{ alignItems: 'center', marginTop: 6 }}><span className="sub grow">No customer with this number.</span><button className="btn sm p" onClick={() => setDlg({ t: 'customer' })}>Add customer</button></div>}
-              </div>
+            <div className="bcust">
+              <button type="button" className="bcust-pick" title="Add a customer (F4)" onClick={() => setDlg({ t: 'cust' })}>
+                <span className="av">WI</span>
+                <span className="grow"><b>Walk-in customer</b><span className="muted"> · tap to add</span></span>
+              </button>
             </div>
           )}
           {ctx && ctx.salespeople.length > 1 && (
@@ -466,6 +470,21 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
         </div>
       </div>
 
+      {dlg?.t === 'cust' && (
+        <Modal title="Select customer" onClose={() => setDlg(null)}>
+          <CustomerBox label="Mobile or name" autoFocus search={(q) => window.api.customers.list(q)} value={mobile} inputRef={mobileRef}
+            onChange={(t) => { setMobile(t); setMiss(false) }}
+            onFind={(n) => void findCustomer(n).then((ok) => { if (ok) setDlg(null) })}
+            onPick={(cu) => { setMobile(cu.mobile); setMiss(false); void findCustomer(cu.mobile).then((ok) => { if (ok) setDlg(null) }) }} />
+          {miss && <div className="row" style={{ alignItems: 'center' }}><span className="sub grow">No customer with this number.</span><button className="btn sm p" onClick={() => setDlg({ t: 'customer' })}>Add customer</button></div>}
+          {!mobile.trim() && <CustomerList onPick={(m) => { setMobile(m); setMiss(false); void findCustomer(m).then((ok) => { if (ok) setDlg(null) }) }} />}
+          <div className="hint">Walk-in? Leave it empty. The mobile is needed only for an alteration, coins, a credit note or WhatsApp.{ctx?.coins.on ? ' Add it to earn coins.' : ''}</div>
+          <div className="mfoot">
+            <button className="btn" onClick={() => { dropCustomer(); setDlg(null) }}>Walk-in customer</button>
+            <button className="btn p" onClick={() => setDlg({ t: 'customer' })}>+ New customer</button>
+          </div>
+        </Modal>
+      )}
       {dlg?.t === 'disc' && (
         <Modal title="Discount & coins" onClose={() => setDlg(null)}>
           <div className="f"><label htmlFor="billDisc">Bill discount ₹</label><input id="billDisc" type="text" inputMode="decimal" autoComplete="off" autoFocus placeholder="0" value={billDisc} onChange={(e) => setBillDisc(cleanAmountInput(e.target.value, (base.subtotal - base.lineDisc) / 100))} /></div>
@@ -592,6 +611,25 @@ function PayModal({ first = 'cash', preview, grand, creditBalance, error, onBack
       <div className="err" role="alert">{error ?? ''}</div>
       <div className="mfoot"><button className="btn" onClick={onBack}>Back</button><button className="btn p lg" disabled={left !== 0 || busy} onClick={() => void save()}>Save bill</button></div>
     </Modal>
+  )
+}
+
+/** Billing → Select customer: every customer (A to Z) before anything is typed; a click puts them on the bill. */
+function CustomerList({ onPick }: { onPick: (mobile: string) => void }) {
+  const [rows, setRows] = useState<CustomerListRow[] | null>(null)
+  useEffect(() => { void window.api.customers.list('').then(setRows, () => setRows([])) }, [])
+  if (!rows) return <div className="empty">Loading…</div>
+  if (!rows.length) return null
+  return (
+    <div className="clist cpick">
+      {rows.slice(0, 200).map((c) => (
+        <button key={c.id} type="button" className="crow" onClick={() => onPick(c.mobile)}>
+          <Avatar name={c.name} />
+          <span className="grow"><b>{c.name}</b><span className="muted" style={{ display: 'block', fontSize: 11.5 }}>{c.mobile}</span></span>
+          <span className="chip">{c.visits} visit{c.visits === 1 ? '' : 's'}</span>
+        </button>
+      ))}
+    </div>
   )
 }
 

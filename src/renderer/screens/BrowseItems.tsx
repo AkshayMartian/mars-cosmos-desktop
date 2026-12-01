@@ -4,6 +4,7 @@ import type { CategoryDto, ProductDetail, ProductListRow } from '@shared/catalog
 import type { SellableVariant } from '@shared/billing'
 import { Icon } from '../components/Icon'
 import { motionOff } from '../appearance'
+import { colourOf } from '../colourDot'
 
 /** Billing's left column: All items, then every category. */
 export function Categories({ value, onChange }: { value: string; onChange: (id: string) => void }) {
@@ -70,10 +71,13 @@ function ProductTile({ p, i, onPick }: { p: ProductListRow; i: number; onPick: (
         </div>
       </div>
       <div className="nm">{p.name}</div>
-      <div className="pr"><span className="num">{formatRupees(p.mrp)}</span><span className="sub" style={{ marginLeft: 'auto' }}>{p.stock} in stock</span></div>
-      {p.colours.length > 1 && (
-        <div className="cols-pick">{p.colours.map((c) => <button key={c} type="button" aria-pressed={c === colour} onClick={() => setColour(c)}>{c}</button>)}</div>
-      )}
+      <div className="pr" title={`${p.stock} in stock`}>
+        <span className="num">{formatRupees(p.mrp)}</span>
+        {/* one dot per colour: a click shows that colour's photo and sizes */}
+        <span className="sw" role="group" aria-label="Colour">
+          {p.colours.map((c) => <button key={c} type="button" title={c} aria-label={c} aria-pressed={c === colour} style={{ background: colourOf(c) }} onClick={() => setColour(c)} />)}
+        </span>
+      </div>
     </div>
   )
 }
