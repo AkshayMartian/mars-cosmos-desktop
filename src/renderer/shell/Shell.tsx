@@ -64,7 +64,10 @@ export function Shell(props: {
     return () => window.removeEventListener('mousedown', f)
   }, [menu])
 
-  const tabItems = TAB_IDS.map((id) => props.items.find((m) => m.id === id)).filter((m): m is NavItem => !!m)
+  const mainTabs = TAB_IDS.map((id) => props.items.find((m) => m.id === id)).filter((m): m is NavItem => !!m)
+  // the screen that is open shows as one more tab when it is not one of the main five (Stock out, Products, Bills, ...)
+  const extra = props.active && !TAB_IDS.includes(props.active) ? props.items.find((m) => m.id === props.active) : undefined
+  const tabItems = extra ? [...mainTabs, extra] : mainTabs
 
   return (
     <div className="shell">
