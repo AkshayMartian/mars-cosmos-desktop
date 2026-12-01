@@ -55,6 +55,7 @@ export function Shell(props: {
   const [alerts, setAlerts] = useState(false)
   const [q, setQ] = useState('')
   const prof = useRef<HTMLDivElement>(null)
+  const search = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (!menu) return
@@ -102,11 +103,12 @@ export function Shell(props: {
           {props.canSearch && (
             <label className="search">
               <Icon name="srch" />
-              <input placeholder="Search items…" aria-label="Search items" value={q} onChange={(e) => setQ(e.target.value)}
+              <input ref={search} placeholder="Search items…" aria-label="Search items" value={q} onChange={(e) => setQ(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter' && q.trim()) { props.onSearch(q.trim()); setQ('') } }} />
             </label>
           )}
           <div className="ibtns">
+            {props.canSearch && <button className="ib" title="Search items" aria-label="Search items" onClick={() => search.current?.focus()}><Icon name="srch" /></button>}
             <button className="ib" title="Alerts" aria-label="Alerts" onClick={() => setAlerts(true)}><Icon name="bell" />{props.alerts.length > 0 && <span className="dot" />}</button>
           </div>
           <div className="prof" ref={prof} data-tour="lock" role="button" tabIndex={0} aria-haspopup="menu" aria-expanded={menu}
