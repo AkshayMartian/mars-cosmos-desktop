@@ -5,6 +5,7 @@ import type { ProductListRow } from '@shared/catalogue'
 import { useMsg } from '../ui'
 import { CountUp, Kpi, Pills, Progress, Thumb } from '../components/Parts'
 import { Icon } from '../components/Icon'
+import { TopTabs } from '../components/TopTabs'
 import { Donut, StackBar, TrendChart, shares, type Point } from '../charts/Charts'
 
 /* The Sales report is shown as the "Overview" (the MARS POS design); the other reports keep their tables. */
@@ -42,8 +43,8 @@ export function Reports() {
       <div className="tabs rtabs" role="tablist">{REPORT_TABS.map(([k]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => pickTab(k)}>{TAB_LABEL[k]}</button>)}</div>
       <div className="row rbar">
         {usesPeriod && (overview
-          ? <Pills label="Period" value={period as (typeof OVERVIEW_PERIODS)[number][0]} options={OVERVIEW_PERIODS} onChange={setPeriod} />
-          : <Pills label="Period" value={period} options={REPORT_PERIODS} onChange={setPeriod} />)}
+          ? <TopTabs label="Period" value={period as (typeof OVERVIEW_PERIODS)[number][0]} options={OVERVIEW_PERIODS} onChange={setPeriod} />
+          : <TopTabs label="Period" value={period} options={REPORT_PERIODS} onChange={setPeriod} />)}
         {tab === 'dead' && <Pills label="Not sold in" value={String(dead)} options={DEAD_DAYS.map((d) => [String(d), `Not sold in ${d} days`] as const)} onChange={(v) => setDead(Number(v))} />}
         <span className="grow" />
         <button className="btn" onClick={() => void save('Excel')}>Export Excel</button>

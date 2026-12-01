@@ -4,12 +4,10 @@ import { Icon, MENU_ICON } from '../components/Icon'
 import { initials } from '../components/Parts'
 import { Modal } from '../ui'
 import { LOOK_LABEL, NEXT_LOOK, useAppearance } from '../appearance'
+import { BAR_SLOT } from '../components/TopTabs'
 
 export interface NavItem { id: MenuId; label: string; key?: string; group: number }
 export interface Alert { tone: 'warn' | 'good' | 'bad' | 'acc'; label: string; text: string; action?: { label: string; go: () => void } }
-
-/** The screens shown as pill tabs in the top bar (Minimal Pills), when this person can open them. */
-const TAB_IDS: MenuId[] = ['dashboard', 'billing', 'stock', 'customers', 'reports']
 
 /** A sliding indicator under the active element of a container (measured again on every look, glass, resize and font load). */
 function useIndicator(container: RefObject<HTMLElement | null>, key: string, axis: 'y' | 'x') {
@@ -41,21 +39,25 @@ export function Shell(props: {
   counter: string
   clock: string
   alerts: Alert[]
+  /** today's sales and bills for the top bar (owner and manager); null hides it */
+  today?: { sales: string; bills: number } | null
+  /** + New bill and Scan in the top bar (people who can bill) */
+  onNewBill?: () => void
   logo: string
   onLock: () => void
   children: ReactNode
 }) {
   const ap = useAppearance()
   const navs = useRef<HTMLElement>(null)
-  const tabs = useRef<HTMLDivElement>(null)
   const key = `${props.active}|${ap.look}|${ap.glass}`
   const nind = useIndicator(navs, key, 'y')
-  const tind = useIndicator(tabs, key, 'x')
   const [menu, setMenu] = useState(false)
   const [alerts, setAlerts] = useState(false)
   const [q, setQ] = useState('')
   const prof = useRef<HTMLDivElement>(null)
   const search = useRef<HTMLInputElement>(null)
+  // Minimal Pills: the search box opens from the search icon
+  const [searchOpen, setSearchOpen] = useState(false)
 
   useEffect(() => {
     if (!menu) return
@@ -63,8 +65,6 @@ export function Shell(props: {
     window.addEventListener('mousedown', f)
     return () => window.removeEventListener('mousedown', f)
   }, [menu])
-
-  const tabItems = TAB_IDS.map((id) => props.items.find((m) => m.id === id)).filter((m): m is NavItem => !!m)
 
   return (
     <div className="shell">
@@ -93,22 +93,26 @@ export function Shell(props: {
       <section className="mainp">
         <header className="bar">
           <h2>{props.title}</h2>
-          {tabItems.length > 0 && (
-            <div className="ptabs" ref={tabs}>
-              <div className="tind" style={tind ? { left: tind.a, width: tind.b, opacity: 1 } : { opacity: 0 }} />
-              {tabItems.map((m) => <button key={m.id} aria-current={props.active === m.id ? 'page' : undefined} onClick={() => props.onNav(m.id)}>{m.label}</button>)}
+          {/* the open screen's own options (period, filter, settings tab) show here in Minimal Pills */}
+          <div id={BAR_SLOT} className="barsub" />
+          {props.today && <div className="today" title="Today's net sales and bills"><small>Today</small><b className="num">{props.today.sales}</b><span>{props.today.bills} bill{props.today.bills === 1 ? '' : 's'}</span></div>}
+          <span className="sp" />
+          {props.onNewBill && (
+            <div className="qa">
+              <button className="btn p sm" onClick={props.onNewBill}><Icon name="plus" />New bill</button>
+              <button className="btn sm" title="Open Billing to scan a barcode" onClick={props.onNewBill}><Icon name="scan" />Scan</button>
             </div>
           )}
-          <span className="sp" />
           {props.canSearch && (
-            <label className="search">
+            <label className={`search${searchOpen ? ' open' : ''}`}>
               <Icon name="srch" />
               <input ref={search} placeholder="Search items…" aria-label="Search items" value={q} onChange={(e) => setQ(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter' && q.trim()) { props.onSearch(q.trim()); setQ('') } }} />
+                onBlur={() => { if (!q.trim()) setSearchOpen(false) }}
+                onKeyDown={(e) => { if (e.key === 'Enter' && q.trim()) { props.onSearch(q.trim()); setQ(''); setSearchOpen(false) } else if (e.key === 'Escape') { setQ(''); setSearchOpen(false) } }} />
             </label>
           )}
           <div className="ibtns">
-            {props.canSearch && <button className="ib" title="Search items" aria-label="Search items" onClick={() => search.current?.focus()}><Icon name="srch" /></button>}
+            {props.canSearch && <button className="ib" title="Search items" aria-label="Search items" onClick={() => { setSearchOpen(true); requestAnimationFrame(() => search.current?.focus()) }}><Icon name="srch" /></button>}
             <button className="ib" title="Alerts" aria-label="Alerts" onClick={() => setAlerts(true)}><Icon name="bell" />{props.alerts.length > 0 && <span className="dot" />}</button>
           </div>
           <div className="prof" ref={prof} data-tour="lock" role="button" tabIndex={0} aria-haspopup="menu" aria-expanded={menu}

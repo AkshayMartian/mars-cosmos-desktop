@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { TopTabs } from '../components/TopTabs'
 import { formatRupees, toPaise } from '@shared/money'
 import type { AltContext, TailorDto } from '@shared/alterations'
 import { GST_SCHEMES, ROLE_NAMES, type AllSettings, type BackupInfo, type StaffAdminRow } from '@shared/settings'
@@ -26,6 +27,7 @@ export function Settings() {
       <div className="head"><h1>Settings</h1></div>
       {node}
       <div className="set">
+      <TopTabs label="Settings" value={tab} options={TABS} onChange={setTab} pillOnly />
       <div className="stabs" role="tablist" aria-orientation="vertical">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
       <div className="panel" key={tab}>
         {tab === 'look' ? <AppearanceTab />

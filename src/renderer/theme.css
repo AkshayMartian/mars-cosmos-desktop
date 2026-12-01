@@ -38,7 +38,7 @@ html[data-theme=blue]{
   --bar1:#121212; --b2fill:url(#hx); --shadow:none; --card-border:transparent; --tile-bg:#F1F1F3;
   --nav-ink:#55555C; --nav-bg:#fff; --ind-bg:#121212; --ind-sh:0 6px 16px rgba(0,0,0,.14);
   --tab-bg:#fff; --tab-ink:#3B3B40; --tab-ind:#121212;
-  --main-bg:transparent; --main-sh:none; --main-r:0; --side-w:84px;
+  --main-bg:transparent; --main-sh:none; --main-r:0; --side-w:96px;
   --logo-bg:var(--hero); --av-bg:linear-gradient(145deg,#2B2B2F,#0E0E10);
   --donut-1:var(--accent); --donut-2:#121212; --donut-3:var(--accent-tint); --donut-4:#8B8B92;
   --track:repeating-linear-gradient(90deg,var(--accent-tint) 0 2px,transparent 2px 4px);

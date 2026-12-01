@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Icon } from '../components/Icon'
-import { Kpi, Pills } from '../components/Parts'
+import { Kpi } from '../components/Parts'
+import { TopTabs } from '../components/TopTabs'
 import { formatRupees } from '@shared/money'
 import type { MoveRow, ProductListRow, StockRow } from '@shared/catalogue'
 import { ADJUST_REASONS, type AdjustReason, type ApprovalInput, type ApproverDto, type CountDto, type MoveFullRow } from '@shared/stockops'
@@ -68,7 +69,7 @@ function Levels({ user, onStockIn }: { user: StaffPublic; onStockIn?: () => void
       </div>
       <div className="row stbar">
         <label className="search" style={{ minWidth: 260 }}><Icon name="srch" /><input id="stq" aria-label="Search" placeholder="Search item or barcode…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-        <Pills label="Show" value={show} options={[['all', 'All'], ['low', 'Low stock'], ['out', 'Out']] as const} onChange={setShow} />
+        <TopTabs label="Show" value={show} options={[['all', 'All'], ['low', 'Low stock'], ['out', 'Out']] as const} onChange={setShow} />
         <span className="grow" />
         {onStockIn && <button className="btn p" onClick={onStockIn}><Icon name="plus" />Stock in</button>}
       </div>

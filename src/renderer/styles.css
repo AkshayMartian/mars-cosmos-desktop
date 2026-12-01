@@ -538,3 +538,33 @@ a.btn{text-decoration:none;color:inherit}a.btn.p{color:var(--on-pri)}
 [data-glass=on] .modal .pills{background:var(--glass-col)}
 [data-glass=on] .modal :is(h2,h3,b){color:var(--glass-modal-ink)}
 [data-glass=on] .modal :is(.btn.p,.btn.pri,.btn.acc,.chip) b{color:inherit}
+
+/* ---------- Minimal Pills v2: labelled rail + a top bar for the open screen ---------- */
+[data-theme=pill] .side{padding:12px 0 12px 12px}
+[data-theme=pill] .logo{padding:0 0 12px}
+[data-theme=pill] .navs{gap:6px}
+[data-theme=pill] .nav{width:76px;height:62px;border-radius:20px;flex-direction:column;gap:4px;justify-content:center;padding:0 4px;font-size:10.5px;font-weight:700;letter-spacing:-.01em;white-space:normal;text-align:center;line-height:1.1}
+[data-theme=pill] .nav span{display:block}
+[data-theme=pill] .nav svg{width:20px;height:20px}
+[data-theme=pill] .nind{border-radius:20px;width:76px;left:2px}
+[data-theme=pill] .nav-sep{width:40px}
+/* the screen's own options (period, filter, settings tab) */
+.barsub{display:none;min-width:0}
+[data-theme=pill] .barsub{display:flex}
+.barsub:empty{display:none!important}
+.barsub .ptabs{overflow-x:auto;scrollbar-width:none}.barsub .ptabs::-webkit-scrollbar{display:none}
+.barsub .ptabs button{flex:none}
+/* Today chip and quick actions */
+.today,.qa{display:none}
+[data-theme=pill] .today{display:flex;align-items:baseline;gap:7px;background:var(--tab-bg);border-radius:999px;padding:9px 16px;white-space:nowrap;flex:none}
+.today small{font-size:11px;font-weight:700;color:var(--muted)}.today b{font-size:14px;font-weight:800}.today span{font-size:11px;font-weight:700;color:var(--good)}
+[data-theme=pill] .qa{display:flex;gap:8px;flex:none}
+[data-glass=on][data-theme=pill] .today{background:var(--card);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:1px solid var(--glass-border)}
+/* the search box opens from the search icon */
+[data-theme=pill] .bar .search{display:none}
+[data-theme=pill] .bar .search.open{display:flex;min-width:220px;animation:pop .18s backwards}
+@media (max-width:1300px){[data-theme=pill] .today{display:none}}
+/* Settings: the tabs are in the top bar */
+[data-theme=pill] .set{grid-template-columns:minmax(0,1fr)}
+[data-theme=pill] .stabs{display:none}
+[data-theme=pill] .prof small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px;display:block}

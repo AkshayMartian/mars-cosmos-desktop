@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
+import { formatRupees } from '@shared/money'
 import type { LicenceInfo } from '@shared/licence'
 import { homeFor, menuFor, type AppInfo, type MenuId, type StaffPublic } from '@shared/types'
 import { Alterations } from './screens/Alterations'
@@ -85,6 +86,21 @@ export function App() {
   const go = useCallback((v: MenuId, i?: string) => { setFrom(null); setIntent(i); setView(v) }, [])
   const jump = useCallback((v: MenuId, i?: string) => { setFrom(v === view ? null : view); setIntent(i); setView(v) }, [view])
   const [clock, setClock] = useState(clockText())
+  // "Today" in the top bar (owner and manager): today's net sales and bills, read again on every screen change and after a sale
+  const [today, setToday] = useState<{ sales: string; bills: number } | null>(null)
+  const [todayTick, setTodayTick] = useState(0)
+  useEffect(() => {
+    if (!user || (user.role !== 'owner' && user.role !== 'manager')) return setToday(null)
+    void window.api.reports.get('sales', 'today').then((r) => {
+      const v = (l: string) => { const x = r.kpis.find((k) => k.label === l)?.value; return typeof x === 'number' ? x : 0 }
+      setToday({ sales: formatRupees(v('Net sales')), bills: v('Bills') })
+    }, () => setToday(null))
+  }, [user, view, todayTick])
+  useEffect(() => {
+    const f = () => setTodayTick((t) => t + 1)
+    window.addEventListener('mars:sale-saved', f)
+    return () => window.removeEventListener('mars:sale-saved', f)
+  }, [])
   const lastActive = useRef(Date.now())
 
   useEffect(() => {
@@ -171,6 +187,8 @@ export function App() {
           counter={info?.counter ?? ''}
           clock={clock}
           alerts={alerts}
+          today={wizard ? null : today}
+          onNewBill={canBill && !wizard ? () => go('billing') : undefined}
           logo={logo ?? defaultLogo}
           onLock={lock}
         >

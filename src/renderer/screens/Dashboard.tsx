@@ -4,7 +4,8 @@ import type { ReportDto, ReportPeriod } from '@shared/reports'
 import type { BillListRow } from '@shared/bills'
 import type { ProductListRow, StockRow } from '@shared/catalogue'
 import type { MenuId, StaffPublic } from '@shared/types'
-import { Kpi, Pills, Progress, Skeleton, Thumb } from '../components/Parts'
+import { Kpi, Progress, Skeleton, Thumb } from '../components/Parts'
+import { TopTabs } from '../components/TopTabs'
 import { Donut, TrendChart, shares, type Point } from '../charts/Charts'
 import { fmtDate } from '../ui'
 
@@ -167,7 +168,7 @@ export function Dashboard({ user, go }: { user: StaffPublic; go: (v: MenuId, int
           <div className="hd">
             <h3>Sales</h3>
             <div className="legend"><span><i style={{ background: 'var(--bar1)' }} />Net sales</span></div>
-            <Pills label="Period" value={range} options={RANGES} onChange={setRange} />
+            <TopTabs label="Period" value={range} options={RANGES} onChange={setRange} />
           </div>
           {sales ? <TrendChart points={points} /> : <div className="chart" />}
           <div className="mini">
