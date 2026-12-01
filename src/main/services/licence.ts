@@ -139,8 +139,9 @@ function saveToken(token: string, via: Saved['via']): LicenceInfo {
   if (p.machine !== machineId()) throw new Error('This code was made for a different PC. Send MARS support the request code shown on this PC and use the code they send back.')
   const prev = saved()
   if (prev) {
+    // Only this PC's own licence holds its key: an invalid one, or one made for another PC (a copied database), can be replaced by anything valid.
     let prevKey: string | null = null
-    try { prevKey = verifyToken(prev.token).key } catch { /* an invalid old licence can be replaced by anything valid */ }
+    try { const old = verifyToken(prev.token); if (old.machine === machineId()) prevKey = old.key } catch { /* invalid: replaceable */ }
     if (prevKey && prevKey !== p.key) throw new Error('This code is for a different activation key.')
   }
   const now = new Date().toISOString()

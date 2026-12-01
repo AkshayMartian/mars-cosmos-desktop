@@ -118,6 +118,14 @@ describe('licence life', () => {
     setMachineIdForTests('AAAABBBBCCCCDDDDEEEEFFFF00001111')
     expect(() => activateWithCode(licence({ key: 'MARS-AAAA-BBBB-CCCC' }))).toThrow('different activation key')
   })
+  it('a licence made for another PC does not stop this PC from activating with a new key', () => {
+    activateWithCode(licence()) // saved on the PC with the current id
+    setMachineIdForTests('ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ') // the same database, now on another PC
+    expect(licenceStatus()).toMatchObject({ state: 'invalid' })
+    const fresh = licence({ key: 'MARS-AAAA-BBBB-CCCC', machine: 'ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ' })
+    expect(activateWithCode(fresh)).toMatchObject({ state: 'active' })
+    setMachineIdForTests('AAAABBBBCCCCDDDDEEEEFFFF00001111')
+  })
   it('a code-activated licence has no weekly check to go stale', () => {
     activateWithCode(licence())
     expect(licenceStatus()).toMatchObject({ checkedDaysAgo: null, staleCheck: false })
