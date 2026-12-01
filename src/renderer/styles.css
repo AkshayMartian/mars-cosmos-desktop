@@ -564,7 +564,4 @@ a.btn{text-decoration:none;color:inherit}a.btn.p{color:var(--on-pri)}
 [data-theme=pill] .bar .search{display:none}
 [data-theme=pill] .bar .search.open{display:flex;min-width:220px;animation:pop .18s backwards}
 @media (max-width:1300px){[data-theme=pill] .today{display:none}}
-/* Settings: the tabs are in the top bar */
-[data-theme=pill] .set{grid-template-columns:minmax(0,1fr)}
-[data-theme=pill] .stabs{display:none}
 [data-theme=pill] .prof small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px;display:block}
