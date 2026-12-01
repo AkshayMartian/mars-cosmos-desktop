@@ -49,7 +49,7 @@ const SCREENS: Partial<Record<MenuId, (p: ScreenProps) => ReactElement>> = {
   customers: (p) => <Customers user={p.user} />,
   dayend: () => <DayEnd />,
   stockout: (p) => <StockOut user={p.user} />,
-  stock: (p) => <Stock user={p.user} />
+  stock: (p) => <Stock user={p.user} onStockIn={p.user.role === 'owner' || p.user.role === 'manager' || p.user.role === 'store' ? () => p.go('stockin') : undefined} />
 }
 
 const roleName: Record<StaffPublic['role'], string> = { owner: 'Owner', manager: 'Manager', cashier: 'Cashier', store: 'Store staff' }

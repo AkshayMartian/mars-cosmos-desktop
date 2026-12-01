@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Icon } from '../components/Icon'
 import { Kpi, Pills } from '../components/Parts'
 import { formatRupees } from '@shared/money'
@@ -8,21 +8,20 @@ import type { StaffPublic } from '@shared/types'
 import { PIECE_STATUS_LABEL, SERIAL_MSG, type PieceHistoryDto } from '@shared/serials'
 import { fmtDate, Modal, pickPhoto, useMsg, useScanFocus } from '../ui'
 import { ApprovalModal } from './Billing'
+import { colourOf } from '../colourDot'
 
 type Tab = 'levels' | 'count' | 'moves'
-const TABS: { k: Tab; label: string }[] = [{ k: 'levels', label: 'Stock levels' }, { k: 'count', label: 'Stock count' }, { k: 'moves', label: 'Recent moves' }]
+const TABS = [['levels', 'Stock levels'], ['count', 'Stock count'], ['moves', 'Recent moves']] as const
 const typeText = (t: string) => t.replace(/_/g, ' ')
 
-export function Stock({ user }: { user: StaffPublic }) {
+export function Stock({ user, onStockIn }: { user: StaffPublic; onStockIn?: () => void }) {
   const [tab, setTab] = useState<Tab>('levels')
+  const views = <Pills label="Stock view" value={tab} options={TABS} onChange={setTab} />
+  if (tab === 'levels') return <Levels user={user} views={views} onStockIn={onStockIn} />
   return (
     <>
-      <div className="head"><h1>Stock</h1></div>
+      <div className="row" style={{ alignItems: 'center', marginBottom: 12 }}><span className="grow" />{views}</div>
       <div className="panel">
-        <div className="tabs" role="tablist">
-          {TABS.map((t) => <button key={t.k} role="tab" aria-selected={tab === t.k} onClick={() => setTab(t.k)}>{t.label}</button>)}
-        </div>
-        {tab === 'levels' && <Levels user={user} />}
         {tab === 'count' && <Count user={user} />}
         {tab === 'moves' && <Moves />}
       </div>
@@ -32,17 +31,21 @@ export function Stock({ user }: { user: StaffPublic }) {
 
 /* ---------- levels ---------- */
 
-function Levels({ user }: { user: StaffPublic }) {
+type Show = 'all' | 'low' | 'out'
+const isLow = (r: StockRow) => r.qty > 0 && r.qty <= r.minStock
+
+function Levels({ user, views, onStockIn }: { user: StaffPublic; views: ReactNode; onStockIn?: () => void }) {
   const [rows, setRows] = useState<StockRow[]>([])
   const [q, setQ] = useState('')
-  const [low, setLow] = useState(false)
+  const [show, setShow] = useState<Show>('all')
   const [tick, setTick] = useState(0)
   const [hist, setHist] = useState<StockRow | null>(null)
   const [adj, setAdj] = useState<StockRow | null>(null)
   const [piece, setPiece] = useState<PieceHistoryDto | null>(null)
   const [pcode, setPcode] = useState('')
+  const [atPrice, setAtPrice] = useState<number | null>(null)
   const { run, setMsg, node } = useMsg()
-  // the products, to show each card's colour photo (matched by name; a name used twice shows no photo)
+  // the products, for each card's price, colours and photos (matched by name; a name used twice shows none)
   const [products, setProducts] = useState<Map<string, ProductListRow | null>>(new Map())
   useEffect(() => {
     void window.api.catalogue.products().then((list) => {
@@ -51,9 +54,14 @@ function Levels({ user }: { user: StaffPublic }) {
       setProducts(m)
     }, () => undefined)
   }, [])
-  const canPhoto = user.role === 'owner' || user.role === 'manager'
+  const owner = user.role === 'owner' || user.role === 'manager'
+  // stock value at selling price: the Stock value report (owner and manager); others see it at cost
+  useEffect(() => {
+    if (!owner) return
+    void window.api.reports.get('stock', 'today').then((r) => { const v = r.kpis.find((k) => k.label === 'Value at MRP')?.value; setAtPrice(typeof v === 'number' ? v : null) }, () => undefined)
+  }, [owner, tick])
 
-  useEffect(() => { let stale = false; void run(() => window.api.stock.levels(q, low)).then((r) => { if (r && !stale) setRows(r) }); return () => { stale = true } }, [q, low, tick, run])
+  useEffect(() => { let stale = false; void run(() => window.api.stock.levels(q, false)).then((r) => { if (r && !stale) setRows(r) }); return () => { stale = true } }, [q, tick, run])
 
   async function lookup() {
     const text = pcode
@@ -62,27 +70,34 @@ function Levels({ user }: { user: StaffPublic }) {
     if (p) setPiece(p)
   }
 
+  const groups = groupStock(rows)
+  const shown = groups.filter((g) => show === 'all' || g.rows.some((r) => (show === 'low' ? isLow(r) : r.qty <= 0)))
+
   return (
     <>
       {node}
       <div className="kpis">
-        <Kpi label="Stock value (at cost)" value={rows.reduce((a, r) => a + r.costValue, 0)} format={formatRupees} note={`${rows.length} variants`} />
-        <Kpi label="Pieces in stock" value={rows.reduce((a, r) => a + Math.max(0, r.qty), 0)} format={(n) => n.toLocaleString('en-IN')} note={`${groupStock(rows).length} items`} />
-        <Kpi label="Low-stock variants" value={rows.filter((r) => r.qty > 0 && r.qty <= r.minStock).length} format={String} note="Reorder soon" tone="bad" />
+        {atPrice !== null
+          ? <Kpi label="Stock value (at price)" value={atPrice} format={formatRupees} note={`${rows.length} variants`} />
+          : <Kpi label="Stock value (at cost)" value={rows.reduce((a, r) => a + r.costValue, 0)} format={formatRupees} note={`${rows.length} variants`} />}
+        <Kpi label="Pieces in stock" value={rows.reduce((a, r) => a + Math.max(0, r.qty), 0)} format={(n) => n.toLocaleString('en-IN')} note={`${groups.length} items`} />
+        <Kpi label="Low-stock variants" value={rows.filter(isLow).length} format={String} note="Reorder soon" tone="bad" />
         <Kpi label="Out of stock" value={rows.filter((r) => r.qty <= 0).length} format={String} note="Variants at zero" tone="bad" />
       </div>
-      <div className="row" style={{ alignItems: 'center' }}>
+      <div className="row stbar">
         <label className="search" style={{ minWidth: 260 }}><Icon name="srch" /><input id="stq" aria-label="Search" placeholder="Search item or barcode…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-        <Pills label="Show" value={low ? 'low' : 'all'} options={[['all', 'All'], ['low', 'Low stock']] as const} onChange={(v) => setLow(v === 'low')} />
+        <Pills label="Show" value={show} options={[['all', 'All'], ['low', 'Low stock'], ['out', 'Out']] as const} onChange={setShow} />
         <span className="grow" />
-        <label className="search" style={{ minWidth: 260 }} title="Look up a piece: scan its sticker"><Icon name="scan" />
-          <input id="stp" autoComplete="off" aria-label="Look up a piece (scan its sticker)" placeholder="Look up a piece: scan its sticker" value={pcode} onChange={(e) => setPcode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && pcode.trim()) { e.preventDefault(); void lookup() } }} /></label>
+        <label className="search" style={{ minWidth: 230 }} title="Look up a piece: scan its sticker"><Icon name="scan" />
+          <input id="stp" autoComplete="off" aria-label="Look up a piece (scan its sticker)" placeholder="Look up a piece (scan)" value={pcode} onChange={(e) => setPcode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && pcode.trim()) { e.preventDefault(); void lookup() } }} /></label>
+        {views}
+        {onStockIn && <button className="btn p" onClick={onStockIn}><Icon name="plus" />Stock in</button>}
       </div>
-      {rows.length ? (
+      {shown.length ? (
         <div className="sgrid">
-          {groupStock(rows).map((g, k) => <StockCard key={g.key} g={g} i={Math.min(k, 10)} product={products.get(g.name) ?? undefined} canPhoto={canPhoto} onMsg={setMsg} onHistory={setHist} onAdjust={setAdj} />)}
+          {shown.map((g, k) => <StockCard key={g.name} g={g} i={Math.min(k, 10)} product={products.get(g.name) ?? undefined} canPhoto={owner} onMsg={setMsg} onHistory={setHist} onAdjust={setAdj} />)}
         </div>
-      ) : <div className="empty">{low ? 'Nothing is low. Good.' : 'No items yet.'}</div>}
+      ) : <div className="empty">{show === 'low' ? 'Nothing is low. Good.' : show === 'out' ? 'Nothing is out of stock.' : 'No items yet.'}</div>}
       {hist && <HistoryModal row={hist} onClose={() => setHist(null)} />}
       {piece && <PieceModal p={piece} onClose={() => setPiece(null)} />}
       {adj && <AdjustModal row={adj} user={user} onClose={() => setAdj(null)} onDone={(text) => { setAdj(null); setTick((t) => t + 1); setMsg({ ok: true, text }) }} />}
@@ -90,8 +105,9 @@ function Levels({ user }: { user: StaffPublic }) {
   )
 }
 
-/** Stock rows grouped per product and colour (labels are "Name · Colour · Size"), sizes in their stored order. */
-interface StockGroup { key: string; name: string; colour: string; rows: (StockRow & { size: string })[] }
+/** Stock rows grouped per product (labels are "Name · Colour · Size"), then per colour, sizes in their stored order. */
+type SizeRow = StockRow & { size: string }
+interface StockGroup { name: string; colours: string[]; byColour: Map<string, SizeRow[]>; rows: SizeRow[] }
 function groupStock(rows: StockRow[]): StockGroup[] {
   const map = new Map<string, StockGroup>()
   for (const r of rows) {
@@ -99,71 +115,83 @@ function groupStock(rows: StockRow[]): StockGroup[] {
     const size = parts.length >= 3 ? parts.pop()! : ''
     const colour = parts.length >= 2 ? parts.pop()! : ''
     const name = parts.join(' · ')
-    const key = name + '|' + colour
-    const g = map.get(key) ?? { key, name, colour, rows: [] }
-    g.rows.push({ ...r, size: size || '—' })
-    map.set(key, g)
+    const g: StockGroup = map.get(name) ?? { name, colours: [], byColour: new Map<string, SizeRow[]>(), rows: [] }
+    const row = { ...r, size: size || '—' }
+    if (!g.byColour.has(colour)) { g.byColour.set(colour, []); g.colours.push(colour) }
+    g.byColour.get(colour)!.push(row)
+    g.rows.push(row)
+    map.set(name, g)
   }
   return [...map.values()]
 }
 
-/** One product and colour: total pieces, value, and a tile per size; History and Adjust act on the size picked. */
+/**
+ * One product: the photo of the chosen colour, price, pieces, a dot per colour, and a tile per size of that colour.
+ * A click on a size shows History and Adjust for it.
+ */
 function StockCard({ g, i, product, canPhoto, onMsg, onHistory, onAdjust }: {
   g: StockGroup; i: number; product?: ProductListRow; canPhoto: boolean; onMsg: (m: { ok: boolean; text: string }) => void
   onHistory: (r: StockRow) => void; onAdjust: (r: StockRow) => void
 }) {
-  const [pick, setPick] = useState(0)
-  const [photo, setPhoto] = useState<string | null>(null)
+  const [colour, setColour] = useState(g.colours[0] ?? '')
+  const [pick, setPick] = useState<string | null>(null) // variant id of the size picked
+  const [photos, setPhotos] = useState<Record<string, string>>({})
   const [photoTick, setPhotoTick] = useState(0)
   useEffect(() => {
     if (!product) return
     let stale = false
-    void window.api.catalogue.photos(product.id).then((ph) => { if (!stale) setPhoto(ph.find((x) => x.colour === g.colour)?.dataUrl ?? null) }, () => undefined)
+    void window.api.catalogue.photos(product.id).then((ph) => { if (!stale) setPhotos(Object.fromEntries(ph.filter((x) => x.dataUrl).map((x) => [x.colour, x.dataUrl!]))) }, () => undefined)
     return () => { stale = true }
-  }, [product, g.colour, photoTick])
+  }, [product, photoTick])
 
-  /** Adds or changes this colour's photo through the product's own photo call (owner and manager). */
+  const sizes = g.byColour.get(colour) ?? g.rows
+  const sel = sizes.find((r) => r.variantId === pick) ?? null
+  const photo = photos[colour] ?? null
+
+  /** Adds or changes the chosen colour's photo through the product's own photo call (owner and manager). */
   async function addPhoto() {
-    if (!product) return
+    if (!product || !colour) return
     try {
       // the card is matched by name: check that this product really holds these items before saving
       const d = await window.api.catalogue.product(product.id)
-      if (!d.variants.some((v) => v.id === g.rows[0]!.variantId)) return onMsg({ ok: false, text: 'Open Products to add this photo.' })
+      if (!d.variants.some((v) => v.id === sizes[0]!.variantId)) return onMsg({ ok: false, text: 'Open Products to add this photo.' })
       const p = await pickPhoto()
       if (!p) return
-      await window.api.catalogue.setColourPhoto(product.id, g.colour, p.file)
+      await window.api.catalogue.setColourPhoto(product.id, colour, p.file)
       setPhotoTick((t) => t + 1)
-      onMsg({ ok: true, text: `${g.name} · ${g.colour} photo saved.` })
+      onMsg({ ok: true, text: `${g.name} · ${colour} photo saved.` })
     } catch (e) { onMsg({ ok: false, text: e instanceof Error ? e.message : 'The photo could not be saved.' }) }
   }
-  const colours = product?.colours.length ?? 0
-  const sel = g.rows[Math.min(pick, g.rows.length - 1)]!
   const pcs = g.rows.reduce((a, r) => a + Math.max(0, r.qty), 0)
+  const n = g.colours.filter(Boolean).length
   return (
     <div className="card sc lift" style={{ '--i': i } as CSSProperties}>
-      <div className="ph">{photo ? <img src={photo} alt="" /> : <Icon name="shirt" size={56} />}</div>
-      <div className="row" style={{ alignItems: 'center', flexWrap: 'nowrap' }}>
-        <div className="grow"><b>{g.name}</b><div className="muted" style={{ fontSize: 11 }}>{g.colour ? g.colour + ' · ' : ''}{pcs} pcs{g.rows.some((r) => r.tracked) ? ' · serials' : ''}</div></div>
-        <b className="num">{formatRupees(g.rows.reduce((a, r) => a + r.costValue, 0))}</b>
+      <div className="ph">{photo ? <img src={photo} alt="" /> : <Icon name="shirt" size={64} />}</div>
+      <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
+        <div className="grow"><b className="scn">{g.name}</b><div className="muted" style={{ fontSize: 12 }}>{sizes[0]?.barcode && g.rows.length === 1 ? sizes[0].barcode + ' · ' : ''}{pcs} pcs{g.rows.some((r) => r.tracked) ? ' · serials' : ''}</div></div>
+        <b className="num">{product ? formatRupees(product.mrp) : formatRupees(g.rows.reduce((a, r) => a + r.costValue, 0))}</b>
       </div>
-      {product && g.colour && (
+      {n > 0 && (
         <div className="sws">
-          <span className="cc">{colours === 1 ? '1 colour' : `${colours} colours`}</span>
-          {canPhoto && <button type="button" className="autochip" onClick={() => void addPhoto()}>{photo ? 'Change photo' : '+ Add photo'}</button>}
+          {g.colours.map((c) => <button key={c} type="button" title={c} aria-label={c} aria-pressed={c === colour} style={{ background: colourOf(c) }} onClick={() => { setColour(c); setPick(null) }} />)}
+          <span className="cc">{n === 1 ? '1 colour' : `${n} colours`}</span>
+          {canPhoto && product && colour && <button type="button" className="autochip" onClick={() => void addPhoto()}>{photo ? 'Change photo' : '+ Add photo'}</button>}
         </div>
       )}
-      <div className="mx">
-        {g.rows.map((r, j) => (
-          <button key={r.variantId} type="button" aria-pressed={j === pick} className={r.qty <= r.minStock ? 'lo' : undefined} title={`${r.label} · ${r.barcode}`} onClick={() => setPick(j)}>
+      <div className="mx" style={{ gridTemplateColumns: `repeat(${Math.min(Math.max(sizes.length, 1), 4)},1fr)` }}>
+        {sizes.map((r) => (
+          <button key={r.variantId} type="button" aria-pressed={r.variantId === pick} className={r.qty <= r.minStock ? 'lo' : undefined} title={`${r.label} · ${r.barcode}`} onClick={() => setPick(r.variantId === pick ? null : r.variantId)}>
             <small>{r.size}</small>{r.qty}
           </button>
         ))}
       </div>
-      <div className="row" style={{ alignItems: 'center' }}>
-        <span className="sub grow">Size {sel.size}</span>
-        <button className="btn sm" onClick={() => onHistory(sel)}>History</button>
-        <button className="btn sm" onClick={() => onAdjust(sel)}>Adjust</button>
-      </div>
+      {sel && (
+        <div className="row" style={{ alignItems: 'center' }}>
+          <span className="sub grow" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{colour ? `${colour} · ` : ''}Size {sel.size}</span>
+          <button className="btn sm" onClick={() => onHistory(sel)}>History</button>
+          <button className="btn sm" onClick={() => onAdjust(sel)}>Adjust</button>
+        </div>
+      )}
     </div>
   )
 }
