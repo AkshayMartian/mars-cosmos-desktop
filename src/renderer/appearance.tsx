@@ -6,6 +6,7 @@ import { createContext, useContext, useSyncExternalStore, type ReactNode } from 
  *   accent   one of 9 colours, or none picked yet (then it follows the look) → CSS variables on <html>, "mars_accent"
  *   glass    the optional Liquid Glass layer                              → <html data-glass="on|off">, "mars_glass"
  *   reduce   Reduce animations                                            → .noanim on <html>, "mars_reduce_motion"
+ *   hl       Selected menu colour in Minimal Pills: "accent" (default) | "black" → <html data-hl>, "mars_hl"
  * Changes use a circular wipe from the click point (document.startViewTransition), or apply at once when motion is off.
  */
 export type Look = 'pill' | 'blue'
@@ -22,9 +23,11 @@ export type AccentId = (typeof ACCENTS)[number][0]
 /** The accent each look uses until the person picks one. */
 export const LOOK_ACCENT: Record<Look, AccentId> = { pill: 'orange', blue: 'blue' }
 
-export interface Appearance { look: Look; accent: AccentId; accentPicked: boolean; glass: boolean; reduce: boolean }
+/** Colour of the selected menu icon, tab, rows and main buttons in Minimal Pills. */
+export type Highlight = 'accent' | 'black'
+export interface Appearance { look: Look; accent: AccentId; accentPicked: boolean; glass: boolean; reduce: boolean; hl: Highlight }
 
-const K = { look: 'mars_theme', accent: 'mars_accent', glass: 'mars_glass', reduce: 'mars_reduce_motion' } as const
+const K = { look: 'mars_theme', accent: 'mars_accent', glass: 'mars_glass', reduce: 'mars_reduce_motion', hl: 'mars_hl' } as const
 const read = (k: string): string | null => { try { return localStorage.getItem(k) } catch { return null } }
 const write = (k: string, v: string): void => { try { localStorage.setItem(k, v) } catch { /* private mode: not remembered */ } }
 
@@ -51,14 +54,17 @@ export function accentVars(hex: string): Record<string, string> {
     '--accent-tint': shade(hex, 0.62),
     '--hero': `linear-gradient(150deg,${shade(hex, 0.1)},${hex} 55%,${shade(hex, -0.12)})`,
     '--hero-sh': `0 10px 24px rgba(${rgb},.28)`,
-    '--hero-sh-c': `rgba(${rgb},.32)`
+    '--hero-sh-c': `rgba(${rgb},.32)`,
+    // Liquid Glass wallpaper and its two drifting blobs, tinted by the accent
+    '--g0': shade(hex, 0.95), '--g1': shade(hex, 0.84), '--g2': shade(hex, 0.9), '--g3': shade(hex, 0.87),
+    '--gb1': shade(hex, 0.7), '--gb2': shade(hex, 0.8)
   }
 }
 
 function load(): Appearance {
   const look = isLook(read(K.look)) ? (read(K.look) as Look) : 'pill'
   const saved = read(K.accent)
-  return { look, accent: isAccent(saved) ? saved : LOOK_ACCENT[look], accentPicked: isAccent(saved), glass: read(K.glass) === '1', reduce: read(K.reduce) === '1' }
+  return { look, accent: isAccent(saved) ? saved : LOOK_ACCENT[look], accentPicked: isAccent(saved), glass: read(K.glass) === '1', reduce: read(K.reduce) === '1', hl: read(K.hl) === 'black' ? 'black' : 'accent' }
 }
 
 let state: Appearance = load()
@@ -70,6 +76,7 @@ export function paint(s: Appearance = state): void {
   html.dataset.theme = s.look
   html.dataset.glass = s.glass ? 'on' : 'off'
   html.classList.toggle('noanim', s.reduce)
+  html.dataset.hl = s.hl
   const hex = ACCENTS.find((a) => a[0] === s.accent)![2]
   for (const [k, v] of Object.entries(accentVars(hex))) html.style.setProperty(k, v)
 }
@@ -118,6 +125,11 @@ export const appearance = {
   setGlass(glass: boolean, at?: At) {
     write(K.glass, glass ? '1' : '0')
     change({ ...state, glass }, at, `Liquid Glass ${glass ? 'on' : 'off'}`)
+  },
+  setHighlight(hl: Highlight, at?: At) {
+    if (hl === state.hl) return
+    write(K.hl, hl)
+    change({ ...state, hl }, at)
   },
   setReduce(reduce: boolean) {
     write(K.reduce, reduce ? '1' : '0')

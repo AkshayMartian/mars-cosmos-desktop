@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { Icon } from '../components/Icon'
 import { Kpi, Pills } from '../components/Parts'
 import { formatRupees } from '@shared/money'
-import type { MoveRow, StockRow } from '@shared/catalogue'
+import type { MoveRow, ProductListRow, StockRow } from '@shared/catalogue'
 import { ADJUST_REASONS, type AdjustReason, type ApprovalInput, type ApproverDto, type CountDto, type MoveFullRow } from '@shared/stockops'
 import type { StaffPublic } from '@shared/types'
 import { PIECE_STATUS_LABEL, SERIAL_MSG, type PieceHistoryDto } from '@shared/serials'
-import { fmtDate, Modal, useMsg, useScanFocus } from '../ui'
+import { fmtDate, Modal, pickPhoto, useMsg, useScanFocus } from '../ui'
 import { ApprovalModal } from './Billing'
 
 type Tab = 'levels' | 'count' | 'moves'
@@ -42,6 +42,16 @@ function Levels({ user }: { user: StaffPublic }) {
   const [piece, setPiece] = useState<PieceHistoryDto | null>(null)
   const [pcode, setPcode] = useState('')
   const { run, setMsg, node } = useMsg()
+  // the products, to show each card's colour photo (matched by name; a name used twice shows no photo)
+  const [products, setProducts] = useState<Map<string, ProductListRow | null>>(new Map())
+  useEffect(() => {
+    void window.api.catalogue.products().then((list) => {
+      const m = new Map<string, ProductListRow | null>()
+      for (const p of list) m.set(p.name, m.has(p.name) ? null : p)
+      setProducts(m)
+    }, () => undefined)
+  }, [])
+  const canPhoto = user.role === 'owner' || user.role === 'manager'
 
   useEffect(() => { let stale = false; void run(() => window.api.stock.levels(q, low)).then((r) => { if (r && !stale) setRows(r) }); return () => { stale = true } }, [q, low, tick, run])
 
@@ -70,7 +80,7 @@ function Levels({ user }: { user: StaffPublic }) {
       </div>
       {rows.length ? (
         <div className="sgrid">
-          {groupStock(rows).map((g, k) => <StockCard key={g.key} g={g} i={Math.min(k, 10)} onHistory={setHist} onAdjust={setAdj} />)}
+          {groupStock(rows).map((g, k) => <StockCard key={g.key} g={g} i={Math.min(k, 10)} product={products.get(g.name) ?? undefined} canPhoto={canPhoto} onMsg={setMsg} onHistory={setHist} onAdjust={setAdj} />)}
         </div>
       ) : <div className="empty">{low ? 'Nothing is low. Good.' : 'No items yet.'}</div>}
       {hist && <HistoryModal row={hist} onClose={() => setHist(null)} />}
@@ -98,17 +108,50 @@ function groupStock(rows: StockRow[]): StockGroup[] {
 }
 
 /** One product and colour: total pieces, value, and a tile per size; History and Adjust act on the size picked. */
-function StockCard({ g, i, onHistory, onAdjust }: { g: StockGroup; i: number; onHistory: (r: StockRow) => void; onAdjust: (r: StockRow) => void }) {
+function StockCard({ g, i, product, canPhoto, onMsg, onHistory, onAdjust }: {
+  g: StockGroup; i: number; product?: ProductListRow; canPhoto: boolean; onMsg: (m: { ok: boolean; text: string }) => void
+  onHistory: (r: StockRow) => void; onAdjust: (r: StockRow) => void
+}) {
   const [pick, setPick] = useState(0)
+  const [photo, setPhoto] = useState<string | null>(null)
+  const [photoTick, setPhotoTick] = useState(0)
+  useEffect(() => {
+    if (!product) return
+    let stale = false
+    void window.api.catalogue.photos(product.id).then((ph) => { if (!stale) setPhoto(ph.find((x) => x.colour === g.colour)?.dataUrl ?? null) }, () => undefined)
+    return () => { stale = true }
+  }, [product, g.colour, photoTick])
+
+  /** Adds or changes this colour's photo through the product's own photo call (owner and manager). */
+  async function addPhoto() {
+    if (!product) return
+    try {
+      // the card is matched by name: check that this product really holds these items before saving
+      const d = await window.api.catalogue.product(product.id)
+      if (!d.variants.some((v) => v.id === g.rows[0]!.variantId)) return onMsg({ ok: false, text: 'Open Products to add this photo.' })
+      const p = await pickPhoto()
+      if (!p) return
+      await window.api.catalogue.setColourPhoto(product.id, g.colour, p.file)
+      setPhotoTick((t) => t + 1)
+      onMsg({ ok: true, text: `${g.name} · ${g.colour} photo saved.` })
+    } catch (e) { onMsg({ ok: false, text: e instanceof Error ? e.message : 'The photo could not be saved.' }) }
+  }
+  const colours = product?.colours.length ?? 0
   const sel = g.rows[Math.min(pick, g.rows.length - 1)]!
   const pcs = g.rows.reduce((a, r) => a + Math.max(0, r.qty), 0)
   return (
     <div className="card sc lift" style={{ '--i': i } as CSSProperties}>
-      <div className="ph"><Icon name="shirt" size={56} /></div>
+      <div className="ph">{photo ? <img src={photo} alt="" /> : <Icon name="shirt" size={56} />}</div>
       <div className="row" style={{ alignItems: 'center', flexWrap: 'nowrap' }}>
         <div className="grow"><b>{g.name}</b><div className="muted" style={{ fontSize: 11 }}>{g.colour ? g.colour + ' · ' : ''}{pcs} pcs{g.rows.some((r) => r.tracked) ? ' · serials' : ''}</div></div>
         <b className="num">{formatRupees(g.rows.reduce((a, r) => a + r.costValue, 0))}</b>
       </div>
+      {product && g.colour && (
+        <div className="sws">
+          <span className="cc">{colours === 1 ? '1 colour' : `${colours} colours`}</span>
+          {canPhoto && <button type="button" className="autochip" onClick={() => void addPhoto()}>{photo ? 'Change photo' : '+ Add photo'}</button>}
+        </div>
+      )}
       <div className="mx">
         {g.rows.map((r, j) => (
           <button key={r.variantId} type="button" aria-pressed={j === pick} className={r.qty <= r.minStock ? 'lo' : undefined} title={`${r.label} · ${r.barcode}`} onClick={() => setPick(j)}>

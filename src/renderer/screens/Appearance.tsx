@@ -1,9 +1,11 @@
 import { ACCENTS, LOOKS, LOOK_LABEL, useAppearance, type Look } from '../appearance'
 import { Icon } from '../components/Icon'
-import { Toggle } from '../components/Parts'
+import { Pills, Toggle } from '../components/Parts'
+
+const HL = [['accent', 'Accent colour'], ['black', 'Black']] as const
 
 const ABOUT: Record<Look, string> = {
-  pill: 'Light grey, accent highlights, black pill navigation',
+  pill: 'Light grey, accent highlights, pill navigation',
   blue: 'Light side bar, white window, one accent colour'
 }
 
@@ -32,7 +34,13 @@ export function AppearanceTab() {
         ))}
       </div>
 
-      <div className="srow" style={{ marginTop: 10 }}>
+      {ap.look === 'pill' && (
+        <div className="srow" style={{ marginTop: 10 }}>
+          <div className="grow"><b>Selected menu colour</b><small>Colour of the selected menu icon, tab, rows and main buttons in Minimal Pills.</small></div>
+          <Pills label="Selected menu colour" value={ap.hl} options={HL} onChange={(v) => ap.setHighlight(v)} />
+        </div>
+      )}
+      <div className="srow" style={{ marginTop: ap.look === 'pill' ? 0 : 10 }}>
         <div className="grow"><b>Liquid Glass effect <span className="chip">Optional</span></b><small>Frosted glass over a soft colour wallpaper. Works with both looks. Needs a decent graphics card.</small></div>
         <Toggle on={ap.glass} label="Liquid Glass effect" onChange={(on, e) => ap.setGlass(on, e)} />
       </div>
