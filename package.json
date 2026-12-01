@@ -13,11 +13,14 @@
     "template": "tsx scripts/make-import-template.ts",
     "licence": "tsx scripts/licence.ts",
     "licence-server": "tsx scripts/dev-licence-server.ts",
-    "dist": "node scripts/get-dbbrowser.mjs && electron-vite build && electron-builder --win nsis"
+    "dist": "node scripts/get-dbbrowser.mjs && electron-vite build && electron-builder --win nsis",
+    "lint": "oxlint src scripts"
   },
   "dependencies": {
     "@fontsource/figtree": "^5.3.0",
+    "@fontsource/inter": "^5.3.0",
     "@fontsource/jetbrains-mono": "^5.3.0",
+    "@fontsource/plus-jakarta-sans": "^5.3.0",
     "better-sqlite3": "^13.1.1",
     "exceljs": "^4.4.0",
     "react": "^19.3.1",
@@ -35,6 +38,7 @@
     "electron-vite": "^6.0.0",
     "mongodb": "^7.9.1",
     "nodemailer": "^10.6.1",
+    "oxlint": "^1.96.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",

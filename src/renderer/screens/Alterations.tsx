@@ -143,7 +143,7 @@ function WaModal({ job, ctx, onClose }: { job: AltJobDto; ctx: AltContext; onClo
   )
 }
 
-function PayModal({ job, onClose, onDone, onNoDay }: {
+function PayModal({ job, onClose, onDone, onNoDay: _onNoDay }: {
   job: AltJobDto; onClose: () => void; onNoDay: () => void
   onDone: (job: AltJobDto, bill: BillDto | null, ctx: BillingContext | null) => void
 }) {

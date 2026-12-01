@@ -5,7 +5,6 @@ import { cleanAmountInput, formatRupees, toPaise } from '@shared/money'
 import { sizesText } from '@shared/customers'
 import { receiptText, whatsappText } from '@shared/receipt'
 import type { BillDto, BillingContext, BillLineInput, CustomerDto, HeldBillDto, PayMode, SellableVariant } from '@shared/billing'
-import { SERIAL_MSG } from '@shared/serials'
 import type { CreditNoteDto } from '@shared/returns'
 import type { AltContext, AltJobDto } from '@shared/alterations'
 import { AltFields, altFormError, billAlteration, emptyAltForm, TagModal, type AltForm } from './AlterationForm'
@@ -14,7 +13,7 @@ import { CustomerForm } from './Customers'
 import { CustomerBox } from '../CustomerBox'
 import { removeScannedPiece } from '@shared/serials'
 import { cleanMobile, isIndianMobile } from '@shared/mobile'
-import { fmtDate, MobileHint, Modal, useMsg, useScanFocus } from '../ui'
+import { fmtDate, Modal, useMsg, useScanFocus } from '../ui'
 
 /**
  * One row of the bill. An item with serial numbers keeps the serial of every piece (qty = how many, never typed):
