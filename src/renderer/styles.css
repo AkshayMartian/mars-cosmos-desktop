@@ -421,6 +421,9 @@ td input[type=number]{width:80px;padding:5px 8px}
 .csec{font-size:16px;margin:0 0 6px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .cli{border-bottom:1px solid var(--line);padding:10px 0;gap:14px}.cli b{font-size:14.5px}.cli small{font-size:12.5px}
 a.btn{text-decoration:none;color:inherit}a.btn.p{color:var(--on-pri)}
+.cmore{display:flex;flex-direction:column;gap:8px}.cmore[open]{gap:8px}
+.cmore summary{cursor:pointer;color:var(--muted);font-weight:700;font-size:12.5px;padding:2px 0}
+.cmore:not([open])>*:not(summary){display:none}
 .cfoot{display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:10px;border-top:1px dashed var(--line)}
 .upc{display:flex;align-items:center;gap:14px;background:var(--accent-soft);border-radius:18px;padding:14px 18px;margin-top:6px}.upc b{font-size:14.5px}
 .upc-i{color:var(--accent);display:grid;place-items:center}

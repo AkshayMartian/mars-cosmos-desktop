@@ -278,27 +278,29 @@ export function CustomerForm({ editing, mobile, onClose, onSaved }: { editing: C
   }
 
   return (
-    <Modal title={editing ? 'Edit customer' : 'Add customer'} wide onClose={onClose}>
-      <div className="row">
-        <div className="f"><label htmlFor="cu-m">Mobile *</label><input id="cu-m" inputMode="numeric" maxLength={10} autoFocus={!editing && !mobile} value={f.mobile} onChange={(e) => setF({ ...f, mobile: cleanMobile(e.target.value) })} /><MobileHint value={f.mobile} /></div>
-        <div className="f"><label htmlFor="cu-n">Name *</label><input id="cu-n" autoFocus={!editing && !!mobile} value={f.name} onChange={text('name')} /></div>
+    <Modal title={editing ? 'Edit customer' : 'Add customer'} onClose={onClose}>
+      <div className="f"><label htmlFor="cu-n">Name</label><input id="cu-n" autoFocus={!editing && !!mobile} value={f.name} onChange={text('name')} /></div>
+      <div className="f"><label htmlFor="cu-m">Mobile</label><input id="cu-m" inputMode="numeric" maxLength={10} autoFocus={!editing && !mobile} placeholder="10-digit mobile" value={f.mobile} onChange={(e) => setF({ ...f, mobile: cleanMobile(e.target.value) })} /><MobileHint value={f.mobile} /></div>
+      <div className="f"><label htmlFor="cu-b">Birthday / anniversary</label>
+        <div className="row" style={{ flexWrap: 'nowrap' }}>
+          <input id="cu-b" inputMode="numeric" maxLength={10} aria-label="Birthday (DD-MM-YYYY)" placeholder="Birthday, e.g. 12-06-1990" value={f.birthday} onChange={date('birthday')} />
+          <input id="cu-a" inputMode="numeric" maxLength={10} aria-label="Anniversary (DD-MM-YYYY)" placeholder="Anniversary, e.g. 04-12-2015" value={f.anniversary} onChange={date('anniversary')} />
+        </div>
+        {f.birthday.length >= 5 && problem('birthday') && <div className="sub" role="alert" style={{ color: 'var(--bad)', fontWeight: 600 }}>{problem('birthday')}</div>}
+        {f.anniversary.length >= 5 && problem('anniversary') && <div className="sub" role="alert" style={{ color: 'var(--bad)', fontWeight: 600 }}>{problem('anniversary')}</div>}
       </div>
-      <div className="row">
-        <div className="f"><label htmlFor="cu-b">Birthday (DD-MM-YYYY)</label><input id="cu-b" inputMode="numeric" maxLength={10} placeholder="21-08-1990" value={f.birthday} onChange={date('birthday')} />{f.birthday.length >= 5 && problem('birthday') && <div className="sub" role="alert" style={{ color: 'var(--bad)', fontWeight: 600 }}>{problem('birthday')}</div>}</div>
-        <div className="f"><label htmlFor="cu-a">Anniversary (DD-MM-YYYY)</label><input id="cu-a" inputMode="numeric" maxLength={10} placeholder="04-12-2015" value={f.anniversary} onChange={date('anniversary')} />{f.anniversary.length >= 5 && problem('anniversary') && <div className="sub" role="alert" style={{ color: 'var(--bad)', fontWeight: 600 }}>{problem('anniversary')}</div>}</div>
-      </div>
-      <div className="row">
-        <div className="f"><label htmlFor="cu-no">Notes</label><input id="cu-no" value={f.notes} onChange={text('notes')} /></div>
-        <div className="f"><label htmlFor="cu-g">GSTIN (business bills only)</label><input id="cu-g" maxLength={15} value={f.gstin} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} /></div>
-      </div>
-      <div className="panel" style={{ background: 'var(--sunk)', border: 0 }}>
-        <b>Ask the customer and tick only if they agree</b>
+      <details className="cmore" open={!!editing}>
+        <summary>More details · WhatsApp consent, notes, GSTIN</summary>
         <label className="check"><input type="checkbox" checked={f.waConsent} onChange={(e) => setF({ ...f, waConsent: e.target.checked })} /> Send my bill on WhatsApp</label>
         <label className="check"><input type="checkbox" checked={f.offersConsent} onChange={(e) => setF({ ...f, offersConsent: e.target.checked })} /> Send me offers and birthday wishes</label>
-        <span className="hint">Saved with today's date and your name. We use the number only for this shop's bills and offers.</span>
-      </div>
+        <span className="hint">Ask the customer and tick only if they agree. Saved with today's date and your name.</span>
+        <div className="row">
+          <div className="f"><label htmlFor="cu-no">Notes</label><input id="cu-no" value={f.notes} onChange={text('notes')} /></div>
+          <div className="f"><label htmlFor="cu-g">GSTIN (business bills only)</label><input id="cu-g" maxLength={15} value={f.gstin} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} /></div>
+        </div>
+      </details>
       <div className="err" role="alert">{msg && !msg.ok ? msg.text : ''}</div>
-      <div className="mfoot"><button className="btn" onClick={onClose}>Cancel</button><button className="btn p" disabled={busy} onClick={() => void save()}>Save customer</button></div>
+      <button className="btn p lg block" disabled={busy} onClick={() => void save()}>Save customer</button>
     </Modal>
   )
 }
