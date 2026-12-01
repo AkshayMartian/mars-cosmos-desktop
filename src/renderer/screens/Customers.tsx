@@ -6,10 +6,11 @@ import type { CelebrationDto, CustomerListRow, CustomerProfile, CustomerSaveInpu
 import { NO_SIZES, sizesText } from '@shared/customers'
 import type { MenuId, StaffPublic } from '@shared/types'
 import { cleanMobile } from '@shared/mobile'
-import { fmtDay, MobileHint, Modal, useMsg } from '../ui'
+import { MobileHint, Modal, useMsg } from '../ui'
 import type { CSSProperties } from 'react'
 import { Icon } from '../components/Icon'
-import { Avatar } from '../components/Parts'
+import { Avatar, Thumb, Toggle } from '../components/Parts'
+import type { BillDto } from '@shared/billing'
 
 type Dlg = { t: 'form'; editing: CustomerProfile | null } | { t: 'delete' } | null
 
@@ -32,6 +33,20 @@ export function Customers({ user, go }: { user: StaffPublic; go?: (v: MenuId, in
   useEffect(() => { let stale = false; void run(() => window.api.customers.list(q)).then((r) => { if (r && !stale) setRows(r) }); return () => { stale = true } }, [q, tick, run])
   useEffect(() => { void run(() => window.api.customers.today()).then((r) => r && setToday(r)) }, [tick, run])
   useEffect(() => { void window.api.app.info().then((i) => setShop(i.shopName), () => undefined) }, [])
+  // coins for each row of the list (the list itself has no coins): read once per customer, in the background
+  const [coins, setCoins] = useState<Record<string, number>>({})
+  useEffect(() => {
+    let stale = false
+    const todo = rows.filter((r) => !(r.id in coins)).slice(0, 300)
+    void (async () => {
+      for (let i = 0; i < todo.length && !stale; i += 6) {
+        const part = await Promise.all(todo.slice(i, i + 6).map((r) => window.api.customers.get(r.id).then((c) => [r.id, c.coins] as const, () => [r.id, 0] as const)))
+        if (!stale) setCoins((m) => ({ ...m, ...Object.fromEntries(part) }))
+      }
+    })()
+    return () => { stale = true }
+  }, [rows]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (profile) setCoins((m) => ({ ...m, [profile.id]: profile.coins })) }, [profile])
   // the first customer opens by itself, as in the design
   useEffect(() => { if (!selId && rows[0]) setSelId(rows[0].id) }, [rows, selId])
   useEffect(() => {
@@ -77,7 +92,7 @@ export function Customers({ user, go }: { user: StaffPublic; go?: (v: MenuId, in
                 <button key={c.id} type="button" className="crow" aria-current={selId === c.id} style={{ '--i': Math.min(i, 12) } as CSSProperties} onClick={() => setSelId(c.id)}>
                   <Avatar name={c.name} size={40} />
                   <div className="grow"><b>{c.name}</b><div className="muted num" style={{ fontSize: 12 }}>{spaced(c.mobile)}</div></div>
-                  <span className="chip acc">{c.visits} visit{c.visits === 1 ? '' : 's'}</span>
+                  <span className="chip acc">{c.id in coins ? `${coins[c.id]} coins` : `${c.visits} visit${c.visits === 1 ? '' : 's'}`}</span>
                 </button>
               ))}
             </div>
@@ -85,7 +100,7 @@ export function Customers({ user, go }: { user: StaffPublic; go?: (v: MenuId, in
         </div>
         <div className="card cdet" key={profile?.id ?? 'none'}>
           {profile ? <Detail p={profile} shop={shop} canDelete={canDelete} onBill={go ? () => go('billing', 'cust:' + profile.mobile) : undefined}
-            onEdit={() => setDlg({ t: 'form', editing: profile })} onDelete={() => setDlg({ t: 'delete' })} />
+            onEdit={() => setDlg({ t: 'form', editing: profile })} onDelete={() => setDlg({ t: 'delete' })} onSaved={() => setTick((t) => t + 1)} />
             : <div className="empty">Click a customer to see the profile.</div>}
         </div>
       </div>
@@ -104,8 +119,53 @@ export function Customers({ user, go }: { user: StaffPublic; go?: (v: MenuId, in
   )
 }
 
-function Detail({ p, shop, canDelete, onBill, onEdit, onDelete }: { p: CustomerProfile; shop: string; canDelete: boolean; onBill?: () => void; onEdit: () => void; onDelete: () => void }) {
+/** The items of the customer's last bills (their own sales), newest first. */
+interface Bought { key: string; name: string; detail: string; price: number; qty: number; at: string }
+function useBought(mobile: string): Bought[] | null {
+  const [items, setItems] = useState<Bought[] | null>(null)
+  useEffect(() => {
+    let stale = false
+    setItems(null)
+    void (async () => {
+      try {
+        const bills = (await window.api.bills.list('all', mobile, 'paid')).filter((b) => b.type === 'sale').slice(0, 4)
+        const details: BillDto[] = await Promise.all(bills.map((b) => window.api.bills.detail(b.id).then((d) => d.bill)))
+        const out = details.flatMap((d) => d.lines.map((l, i) => ({ key: d.id + i, name: l.name, detail: [l.colour, l.size].filter(Boolean).join(' · '), price: l.price, qty: l.qty, at: d.at })))
+        if (!stale) setItems(out.slice(0, 6))
+      } catch { if (!stale) setItems([]) }
+    })()
+    return () => { stale = true }
+  }, [mobile])
+  return items
+}
+
+/** Photos of the products (by name), read once, for the purchase rows. */
+function usePhotos(names: string[]): Record<string, string> {
+  const [photos, setPhotos] = useState<Record<string, string>>({})
+  const key = [...new Set(names)].sort().join('|')
+  useEffect(() => {
+    if (!key) return
+    let stale = false
+    void window.api.catalogue.products().then(async (list) => {
+      const want = new Set(key.split('|'))
+      const found: Record<string, string> = {}
+      for (const pr of list.filter((x) => want.has(x.name))) {
+        const ph = await window.api.catalogue.photos(pr.id).catch(() => [])
+        const url = ph.find((x) => x.dataUrl)?.dataUrl
+        if (url) found[pr.name] = url
+      }
+      if (!stale) setPhotos(found)
+    }, () => undefined)
+    return () => { stale = true }
+  }, [key])
+  return photos
+}
+
+function Detail({ p, shop, canDelete, onBill, onEdit, onDelete, onSaved }: { p: CustomerProfile; shop: string; canDelete: boolean; onBill?: () => void; onEdit: () => void; onDelete: () => void; onSaved: () => void }) {
   const sizes = sizesText(p.sizes)
+  const bought = useBought(p.mobile)
+  const photos = usePhotos((bought ?? []).map((x) => x.name))
+  const [busy, setBusy] = useState(false)
   const dates = [
     ...(p.birthday ? [{ kind: 'Birthday', when: showBirthDate(p.birthday) }] : []),
     ...(p.anniversary ? [{ kind: 'Anniversary', when: showBirthDate(p.anniversary) }] : [])
@@ -113,13 +173,25 @@ function Detail({ p, shop, canDelete, onBill, onEdit, onDelete }: { p: CustomerP
   const offer = p.offersConsent
     ? `https://wa.me/91${p.mobile}?text=${encodeURIComponent(`Dear ${p.name}, a special offer for you at ${shop}! Visit us this week.`)}`
     : null
+  /** The switch on a birthday / anniversary is the customer's "offers and wishes on WhatsApp" choice (the same as in Edit). */
+  async function setOffers(on: boolean) {
+    setBusy(true)
+    try {
+      await window.api.customers.save({
+        id: p.id, mobile: p.mobile, name: p.name, birthday: toBirthInput(p.birthday || null), anniversary: toBirthInput(p.anniversary || null),
+        sizes: p.sizes, notes: p.notes, gstin: p.gstin, waConsent: p.waConsent, offersConsent: on
+      })
+      onSaved()
+    } catch { /* unchanged; Edit shows the reason */ }
+    setBusy(false)
+  }
   return (
     <>
-      <div className="row" style={{ alignItems: 'center', gap: 14, flexWrap: 'nowrap' }}>
-        <Avatar name={p.name} size={64} />
+      <div className="row" style={{ alignItems: 'center', gap: 16, flexWrap: 'nowrap' }}>
+        <Avatar name={p.name} size={76} />
         <div className="grow">
           <h2 className="cname">{p.name}</h2>
-          <div className="muted">{spaced(p.mobile)}{dates[0] ? ` · ${dates[0].kind} ${dates[0].when}` : ''}</div>
+          <div className="muted csub">{spaced(p.mobile)}{dates[0] ? ` · ${dates[0].kind} ${dates[0].when}` : ''}</div>
         </div>
         {offer
           ? <a className="btn" href={offer} target="_blank" rel="noopener noreferrer"><Icon name="wa" />WhatsApp offer</a>
@@ -132,44 +204,39 @@ function Detail({ p, shop, canDelete, onBill, onEdit, onDelete }: { p: CustomerP
         <div><span className="muted">Coins balance</span><b className="num">{p.coins}</b></div>
       </div>
 
-      <div className="hd"><h3>Recent purchases</h3></div>
-      {p.recentBills.length
-        ? p.recentBills.map((b) => (
-          <div key={b.no} className="li cli">
-            <div className="th"><Icon name="bill" size={20} /></div>
-            <div className="t"><b className="mono">{b.no}</b><small>{formatRupees(b.grand)} · {fmtDay(b.at)}</small></div>
-            <span className="chip">{monthYear(b.at)}</span>
-          </div>
-        ))
-        : <div className="hint">No bills yet.</div>}
+      <div>
+        <h3 className="csec">Recent purchases</h3>
+        {bought === null ? <div className="hint">Loading…</div> : bought.length
+          ? bought.map((x) => (
+            <div key={x.key} className="li cli">
+              <Thumb src={photos[x.name] ?? null} size={52} />
+              <div className="t"><b>{x.name}</b><small>{formatRupees(x.price)} · {x.qty} pc{x.qty === 1 ? '' : 's'}{x.detail ? ` · ${x.detail}` : ''}</small></div>
+              <span className="chip">{monthYear(x.at)}</span>
+            </div>
+          ))
+          : <div className="hint">No purchases yet.</div>}
+      </div>
 
       {dates.length > 0 && (
-        <>
-          <div className="hd" style={{ marginTop: 6 }}><h3>Upcoming</h3></div>
+        <div>
+          <h3 className="csec">Upcoming</h3>
           {dates.map((d) => (
             <div key={d.kind} className="upc">
-              <span className="upc-i"><Icon name="gift" size={22} /></span>
-              <div className="grow"><b>{d.kind} {d.when}</b><small>{p.offersConsent ? 'Send a wish with an offer on WhatsApp on the day' : 'Not agreed to offers and wishes'}</small></div>
+              <span className="upc-i"><Icon name="gift" size={24} /></span>
+              <div className="grow"><b>{d.kind} {d.when}</b><small>Greeting + offer on WhatsApp{p.offersConsent ? '' : ' (off: customer has not agreed)'}</small></div>
+              <Toggle on={p.offersConsent} label={`Greeting and offers on WhatsApp for ${p.name}`} onChange={(on) => { if (!busy) void setOffers(on) }} />
             </div>
           ))}
-        </>
+        </div>
       )}
 
-      <div className="hd" style={{ marginTop: 6 }}><h3>Details</h3>
+      <div className="cfoot">
+        <span className="sub grow">
+          {[sizes && `Sizes ${sizes}`, p.creditNotes > 0 && `Credit notes ${formatRupees(p.creditNotes)}`, p.gstin && `GSTIN ${p.gstin}`, p.notes && `Note: ${p.notes}`].filter(Boolean).join(' · ')}
+        </span>
         <button className="btn sm" onClick={onEdit}>Edit</button>
         {canDelete && <button className="btn sm danger" onClick={onDelete}>Delete</button>}
       </div>
-      <div className="tot">
-        <span className="sub">Sizes</span><span>{sizes || '—'}</span>
-        {!p.birthday && <><span className="sub">Birthday</span><span>—</span></>}
-        {!p.anniversary && <><span className="sub">Anniversary</span><span>—</span></>}
-        <span className="sub">WhatsApp bill</span><span>{p.waConsent ? 'Yes' : 'No'}</span>
-        <span className="sub">Offers</span><span>{p.offersConsent ? 'Yes' : 'No'}</span>
-        <span className="sub">Credit notes</span><span className="num">{formatRupees(p.creditNotes)}</span>
-        {p.gstin && <><span className="sub">GSTIN</span><span className="mono">{p.gstin}</span></>}
-      </div>
-      {p.consentAt && <div className="hint">Consent recorded {fmtDay(p.consentAt)} by {p.consentBy ?? '—'}</div>}
-      {p.notes && <div className="hint">Note: {p.notes}</div>}
     </>
   )
 }
