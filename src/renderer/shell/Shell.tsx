@@ -68,6 +68,17 @@ export function Shell(props: {
   // the screen that is open shows as one more tab when it is not one of the main five (Stock out, Products, Bills, ...)
   const extra = props.active && !TAB_IDS.includes(props.active) ? props.items.find((m) => m.id === props.active) : undefined
   const tabItems = extra ? [...mainTabs, extra] : mainTabs
+  // every other menu of this person, under "More" at the end of the tabs
+  const moreItems = props.items.filter((m) => !tabItems.includes(m))
+  const [more, setMore] = useState(false)
+  const moreRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!more) return
+    const f = (e: MouseEvent) => { if (!moreRef.current?.contains(e.target as Node)) setMore(false) }
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setMore(false) }
+    window.addEventListener('mousedown', f); window.addEventListener('keydown', k)
+    return () => { window.removeEventListener('mousedown', f); window.removeEventListener('keydown', k) }
+  }, [more])
 
   return (
     <div className="shell">
@@ -100,6 +111,20 @@ export function Shell(props: {
             <div className="ptabs" ref={tabs}>
               <div className="tind" style={tind ? { left: tind.a, width: tind.b, opacity: 1 } : { opacity: 0 }} />
               {tabItems.map((m) => <button key={m.id} aria-current={props.active === m.id ? 'page' : undefined} onClick={() => props.onNav(m.id)}>{m.label}</button>)}
+            </div>
+          )}
+          {moreItems.length > 0 && (
+            <div className="pmore" ref={moreRef}>
+              <button type="button" className="pmore-b" aria-haspopup="menu" aria-expanded={more} onClick={() => setMore((v) => !v)}>More <Icon name="down" size={14} /></button>
+              {more && (
+                <div className="pmenu pmore-m" role="menu">
+                  {moreItems.map((m) => (
+                    <button key={m.id} role="menuitem" onClick={() => { setMore(false); props.onNav(m.id) }}>
+                      <Icon name={MENU_ICON[m.id]} size={16} />{m.label}{m.key && <kbd>{m.key}</kbd>}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
           <span className="sp" />
