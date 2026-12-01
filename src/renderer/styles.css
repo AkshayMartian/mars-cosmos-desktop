@@ -176,7 +176,7 @@ td input[type=number]{width:80px;padding:5px 8px}
 .qty button:hover{background:var(--pri);color:var(--on-pri)}.qty button:active{transform:scale(.85)}
 .empty{padding:28px 0;text-align:center;color:var(--muted)}
 .tot{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-variant-numeric:tabular-nums;font-size:12.5px;color:var(--muted);border-top:1px dashed var(--line);padding-top:9px}
-.tot>span:nth-child(even){color:var(--text)}
+.tot>span:nth-child(even){color:var(--text);text-align:right}
 .tot .g{font-size:20px;font-weight:800;padding-top:6px;color:var(--text)}
 .results{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
 .results button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;border:1px solid var(--card-border);background:var(--soft);border-radius:calc(var(--r) - 8px);padding:12px;cursor:pointer;transition:transform .18s var(--ease),box-shadow .18s;animation:fadeUp .35s var(--ease) backwards}
@@ -427,8 +427,37 @@ td input[type=number]{width:80px;padding:5px 8px}
 .mx button[aria-pressed="true"]{border-color:var(--accent)}
 
 /* ---------- billing: browse items ---------- */
-.browse{display:flex;flex-direction:column;gap:10px;border-top:1px dashed var(--line);padding-top:12px;margin-top:4px}
-.cats{display:flex;flex-wrap:wrap;gap:7px}
+/* Billing: categories | items | current bill */
+.billing{display:grid;grid-template-columns:170px minmax(0,1fr) minmax(330px,370px);gap:14px;height:calc(100vh - 96px);min-height:540px}
+.cats{display:flex;flex-direction:column;gap:7px;overflow:auto;padding:2px 4px 4px 2px}
+.billing .cat{text-align:left;background:var(--card);padding:12px 16px;font-size:13px;box-shadow:var(--shadow);animation:fadeUp .42s var(--ease) backwards;animation-delay:calc(var(--i,0)*40ms)}
+.billing .cat:hover{transform:translateX(3px)}
+[data-theme=blue] .billing .cat{border-radius:12px;border:1px solid var(--line)}
+.bmid{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0}
+.bsearch{display:flex;align-items:center;gap:10px}
+.bsearch .search{padding:10px 16px}
+.bsearch .btn{padding:10px 16px}
+.bgrid{flex:1;min-height:0;overflow:auto;padding:2px 4px 4px 2px}
+.cart{display:flex;flex-direction:column;gap:9px;min-height:0;overflow:hidden;padding:16px}
+.cart h3{font-size:15px}
+.cart .lines{flex:1;min-height:60px;overflow:auto;margin:0 -4px;padding:0 4px}
+.cart .lines .empty{padding:24px 0}
+.bcust{display:flex;align-items:flex-start;gap:10px;background:var(--soft);border-radius:var(--rs);padding:8px 12px 8px 8px}
+[data-theme=blue] .bcust{border-radius:12px}
+.bcust .av{width:34px;height:34px;flex:none}
+.bcust.find .f{margin:0}.bcust.find label{font-size:11px}
+.bcust.find input{background:var(--card)}
+.bsold{gap:8px}.bsold select{flex:1;padding:6px 10px}
+.line{display:flex;align-items:flex-start;gap:10px;background:var(--soft);border-radius:16px;padding:9px 10px;margin-bottom:7px;animation:lineIn .35s var(--ease) backwards}
+.line small{display:block;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.lact{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:6px}
+.lact .qty button{background:var(--card)}
+.line .btn:not(.p){background:var(--card)}
+
+.ldisc{width:74px!important;padding:4px 8px!important;font-size:11.5px;margin-left:auto}
+.cart .pay{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.cart .pay .btn{padding:11px 0}
+.cart .btn.p.lg{padding:14px}
 .cat{border:0;background:var(--soft);padding:8px 13px;border-radius:var(--rs);font-weight:800;font-size:12px;cursor:pointer;transition:all .2s;color:var(--text)}
 [data-theme=blue] .cat{border-radius:12px;border:1px solid var(--line);background:var(--card)}
 .cat:hover{transform:translateY(-2px)}

@@ -5,15 +5,24 @@ import type { SellableVariant } from '@shared/billing'
 import { Icon } from '../components/Icon'
 import { motionOff } from '../appearance'
 
-/*
- * Billing: pick items without scanning. Category pills, then product tiles; hover shows the sizes, a click on a size puts that item
- * on the bill through Billing's own add (so stock checks and serial numbers work exactly as when scanning).
- */
-export function BrowseItems({ onPick }: { onPick: (v: SellableVariant) => void }) {
+/** Billing's left column: All items, then every category. */
+export function Categories({ value, onChange }: { value: string; onChange: (id: string) => void }) {
   const [cats, setCats] = useState<CategoryDto[]>([])
-  const [cat, setCat] = useState('')
-  const [items, setItems] = useState<ProductListRow[] | null>(null)
   useEffect(() => { void window.api.catalogue.categories().then(setCats, () => undefined) }, [])
+  return (
+    <div className="cats" role="group" aria-label="Category">
+      <button type="button" className="cat" style={{ '--i': 0 } as CSSProperties} aria-pressed={value === ''} onClick={() => onChange('')}>All items</button>
+      {cats.map((c, i) => <button key={c.id} type="button" className="cat" style={{ '--i': Math.min(i + 1, 12) } as CSSProperties} aria-pressed={value === c.id} onClick={() => onChange(c.id)}>{c.name}</button>)}
+    </div>
+  )
+}
+
+/*
+ * Billing: pick items without scanning. Product tiles of the chosen category; hover shows the sizes, a click on a size puts that
+ * item on the bill through Billing's own add (so stock checks and serial numbers work exactly as when scanning).
+ */
+export function BrowseItems({ cat, onPick }: { cat: string; onPick: (v: SellableVariant) => void }) {
+  const [items, setItems] = useState<ProductListRow[] | null>(null)
   useEffect(() => {
     let stale = false
     setItems(null)
@@ -21,20 +30,11 @@ export function BrowseItems({ onPick }: { onPick: (v: SellableVariant) => void }
     return () => { stale = true }
   }, [cat])
 
-  return (
-    <div className="browse">
-      <div className="hd"><h3>Browse items</h3><span className="sub">Hover an item, pick the size</span></div>
-      <div className="cats" role="group" aria-label="Category">
-        <button type="button" className="cat" aria-pressed={cat === ''} onClick={() => setCat('')}>All items</button>
-        {cats.map((c) => <button key={c.id} type="button" className="cat" aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>{c.name}</button>)}
-      </div>
-      {items === null ? <div className="empty">Loading…</div> : items.length ? (
-        <div className="pgrid">
-          {items.map((p, k) => <ProductTile key={p.id} p={p} i={Math.min(k, 12)} onPick={onPick} />)}
-        </div>
-      ) : <div className="empty">No items in stock here.</div>}
+  return items === null ? <div className="empty">Loading…</div> : items.length ? (
+    <div className="pgrid">
+      {items.map((p, k) => <ProductTile key={p.id} p={p} i={Math.min(k, 12)} onPick={onPick} />)}
     </div>
-  )
+  ) : <div className="empty">No items in stock here.</div>
 }
 
 function ProductTile({ p, i, onPick }: { p: ProductListRow; i: number; onPick: (v: SellableVariant) => void }) {

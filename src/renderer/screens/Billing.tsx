@@ -14,7 +14,9 @@ import { CustomerBox } from '../CustomerBox'
 import { removeScannedPiece } from '@shared/serials'
 import { cleanMobile, isIndianMobile } from '@shared/mobile'
 import { fmtDate, Modal, useMsg, useScanFocus } from '../ui'
-import { BrowseItems } from './BrowseItems'
+import { BrowseItems, Categories } from './BrowseItems'
+import { Icon } from '../components/Icon'
+import { Avatar, Thumb } from '../components/Parts'
 
 /**
  * One row of the bill. An item with serial numbers keeps the serial of every piece (qty = how many, never typed):
@@ -30,6 +32,7 @@ type Dlg =
   | { t: 'pay' }
   | { t: 'approval'; reasons: string[]; error?: string }
   | { t: 'held' }
+  | { t: 'disc' }
   | { t: 'customer' }
   | { t: 'alt'; variantId: string }
   | { t: 'receipt'; bill: BillDto }
@@ -65,6 +68,9 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
   const removing = scanMode === 'remove'
   const pickMode = (m: 'normal' | 'add' | 'remove') => { setScanMode(m); setMsg(null); scanRef.current?.focus() }
   const [heldCount, setHeldCount] = useState(0)
+  const [cat, setCat] = useState('') // Browse items: category
+  /** The mode the Payment dialog starts with (Cash / UPI / Card under the bill); split payments are still made there. */
+  const [payFirst, setPayFirst] = useState<PayMode>('cash')
   const [notes, setNotes] = useState<CreditNoteDto[]>([])
   const [altCtx, setAltCtx] = useState<AltContext | null>(null)
   const [alts, setAlts] = useState<Record<string, AltDraft>>(saved?.alts ?? {})
@@ -332,32 +338,33 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
 
   return (
     <>
-      <div className="head">
-        <div><h1>Billing</h1><div className="sub">F2 search · F4 customer · F9 pay · Esc clear</div></div>
-        <div className="row">
-          <button className="btn" onClick={() => void hold()}>Hold bill</button>
-          <button className="btn" onClick={() => setDlg({ t: 'held' })}>Held ({heldCount})</button>
-          <button className="btn" onClick={clearBill}>Clear</button>
-        </div>
-      </div>
-      {node}
-      <div className="cols">
-        <div className="panel">
-          <div className="f">
-            {scanMode !== 'normal' && (
-              <div className="banner" role="status" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8, padding: '8px 10px', border: `1px solid ${removing ? 'var(--bad)' : 'var(--good)'}`, borderRadius: 8 }}>
-                <b>{removing ? 'Scan to remove: scan each piece to take off the bill' : 'Scan to add: scan each piece to put on the bill'}</b>
-                <span style={{ display: 'flex', gap: 6 }}>
-                  <button className={`btn sm${removing ? '' : ' p'}`} aria-pressed={!removing} onClick={() => pickMode('add')}>Scan to add</button>
-                  <button className={`btn sm${removing ? ' p' : ''}`} aria-pressed={removing} onClick={() => pickMode('remove')}>Scan to remove</button>
-                  <button className="btn sm" onClick={() => pickMode('normal')}>Done</button>
-                </span>
-              </div>
-            )}
-            <label htmlFor="scan">{removing ? 'Scan the piece to remove' : scanMode === 'add' ? 'Scan the piece to add' : 'Scan barcode or type item name'}</label>
-            <input id="scan" ref={scanRef} onFocus={(e) => e.target.select()} className="big" autoFocus autoComplete="off" placeholder="2000000000015 or 'shirt'" value={q}
-              onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void scanEnter(e.currentTarget.value) } }} />
+      <div className="billing">
+        <Categories value={cat} onChange={setCat} />
+
+        <div className="bmid">
+          <div className="bsearch">
+            <label className="search grow" htmlFor="scan">
+              <Icon name="srch" />
+              <input id="scan" ref={scanRef} onFocus={(e) => e.target.select()} autoFocus autoComplete="off"
+                aria-label={removing ? 'Scan the piece to remove' : scanMode === 'add' ? 'Scan the piece to add' : 'Scan barcode or type item name (F2)'}
+                placeholder={removing ? 'Scan the piece to remove…' : scanMode === 'add' ? 'Scan the piece to add…' : 'Search item or SKU…'} value={q}
+                onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void scanEnter(e.currentTarget.value) } }} />
+            </label>
+            <button className="btn" title="Scan a barcode or sticker (F2)" onClick={() => scanRef.current?.focus()}><Icon name="scan" />Scan barcode</button>
+            <button className="btn" onClick={() => setDlg({ t: 'held' })}>Held bills <span className="chip acc">{heldCount}</span></button>
           </div>
+          {scanMode !== 'normal' && (
+            <div className={`banner ${removing ? 'bad' : 'good'}`} role="status" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <b>{removing ? 'Scan to remove: scan each piece to take off the bill' : 'Scan to add: scan each piece to put on the bill'}</b>
+              <span style={{ display: 'flex', gap: 6 }}>
+                <button className={`btn sm${removing ? '' : ' p'}`} aria-pressed={!removing} onClick={() => pickMode('add')}>Scan to add</button>
+                <button className={`btn sm${removing ? ' p' : ''}`} aria-pressed={removing} onClick={() => pickMode('remove')}>Scan to remove</button>
+                <button className="btn sm" onClick={() => pickMode('normal')}>Done</button>
+              </span>
+            </div>
+          )}
+          {node}
+          {ctx && !ctx.session && skipOpen && <div className="banner bad" role="alert">The day has not been started, so bills cannot be saved. <button className="btn sm" onClick={() => setSkipOpen(false)}>Start the day</button></div>}
           {results.length > 0 && !exactBarcode && (
             <div className="results">
               {results.map((v) => (
@@ -368,101 +375,114 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
               ))}
             </div>
           )}
-          {cart.length ? (
-            <div className="tw" style={{ overflow: 'visible' }}>{/* every item shows in full: no scroll box inside the bill */}
-              <table>
-                <thead><tr><th>Item</th><th>Qty</th><th className="r">Price</th><th className="r">Discount ₹</th><th className="r">GST</th><th className="r">Total</th><th /></tr></thead>
-                <tbody>
-                  {totals.lines.slice(0, cart.length).map((l, i) => {
-                    const line = cart[i]!
-                    return (
-                      <tr key={line.key}>
-                        <td style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-                          <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-                            <div className="thumb" aria-hidden={!photos[line.v.id]}>{photos[line.v.id] ? <img src={photos[line.v.id]!} alt={`${line.v.name} ${line.v.colour}`} /> : null}</div>
-                            <div>
-                              <b>{line.v.name}</b>
-                              <div className="sub">{line.v.colour} · {line.v.size} · <span className="mono">{line.bunch ?? line.v.barcode}</span>{line.bunch ? ` · bunch of ${line.qty}` : ''} · {line.v.stock} in stock</div>
-                              {line.serials && <div className="sub mono" aria-label="Serial numbers">Serial {line.serials.join(', ')}</div>}
-                              <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-                                {line.serials && <button className="btn sm" onClick={() => pickMode('add')}>Scan to add</button>}
-                                {line.serials && <button className="btn sm" onClick={() => pickMode('remove')}>Scan to remove</button>}
-                                {alts[line.v.id]
-                                  ? <button className="chip good" style={{ border: 0, cursor: 'pointer' }} onClick={() => openAlt(line.v.id)}>✂ Alteration: {alts[line.v.id]!.form.work.join(', ')}</button>
-                                  : <button className="btn sm" onClick={() => openAlt(line.v.id)}>✂ Alteration</button>}
-                              </div>
-                            </div>
-                          </div>
-                        </td>
-                        <td>{line.serials
-                          ? <span className="num"><b>{line.qty}</b></span>
-                          : <span className="qty"><button aria-label="Less" onClick={() => setQty(i, -1)}>−</button><span className="num">{line.qty}</span><button aria-label="More" onClick={() => setQty(i, 1)}>+</button></span>}</td>
-                        <td className="r num">{formatRupees(line.v.price)}</td>
-                        <td className="r"><input type="text" inputMode="decimal" autoComplete="off" placeholder="0" aria-label="Line discount" value={line.disc} onChange={(e) => setLineDisc(i, e.target.value)} /></td>
-                        <td className="r num">{l.rate}%</td>
-                        <td className="r num"><b>{formatRupees(l.total)}</b></td>
-                        <td><button className="btn sm" aria-label="Remove" title="Remove the whole row" onClick={() => remove(i)}>✕</button></td>
-                      </tr>
-                    )
-                  })}
-                  {charges.map((c, k) => {
-                    const l = totals.lines[cart.length + k]!
-                    return (
-                      <tr key={'alt' + c.v.id}>
-                        <td><b>Alteration charge</b><div className="sub">for {c.v.label}</div></td><td className="num">1</td>
-                        <td className="r num">{formatRupees(c.price)}</td><td /><td className="r num">{l.rate}%</td><td className="r num"><b>{formatRupees(l.total)}</b></td><td />
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          ) : <div className="empty">Scan the first item, or pick one below, to start a bill.</div>}
-          {scanMode === 'normal' && !q.trim() && <BrowseItems onPick={(v) => void add(v)} />}
+          {scanMode === 'normal' && !q.trim() && <div className="bgrid"><BrowseItems cat={cat} onPick={(v) => void add(v)} /></div>}
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }} data-cart>
-          <div className="panel">
-            <CustomerBox search={(q) => window.api.customers.list(q)} value={mobile} inputRef={mobileRef} onChange={(t) => { setMobile(t); setMiss(false) }} onFind={(n) => void findCustomer(n)} onPick={(cu) => { setMobile(cu.mobile); setMiss(false); void findCustomer(cu.mobile) }} />
-            {customer ? (
-              <div className="cust">
+        <div className="card cart" data-cart>
+          <div className="row" style={{ alignItems: 'center' }}><h3>Current bill</h3><span className="muted" style={{ marginLeft: 'auto', fontSize: 11.5 }}>{totals.qty ? `${totals.qty} item${totals.qty === 1 ? '' : 's'}` : 'F9 pay · Esc clear'}</span></div>
+          {customer ? (
+            <div className="bcust">
+              <Avatar name={customer.name} />
+              <div className="grow">
                 <b>{customer.name}</b>
-                {sizesText(customer.sizes) && <span className="sub" aria-label="Usual sizes">{sizesText(customer.sizes)}</span>}
-                {customer.gstin && <span className="sub">GSTIN {customer.gstin} (business bill)</span>}
-                {ctx?.coins.on && <span className="sub">Coins: <b>{customer.coins}</b>{customer.coins > 0 ? ` (worth ${formatRupees(customer.coins * coinPaise(ctx.coins))})` : ''}</span>}
-                {notes.length > 0 && <span className="sub">Credit notes: <b>{formatRupees(notes.reduce((a, n) => a + n.balance, 0))}</b></span>}
-                <div><button className="btn sm" onClick={() => { setCustomer(null); setMobile(''); setMiss(false); setAlts({}); setCoinsUse('') }}>Change customer</button></div>
+                <span className="muted"> · {customer.mobile}{ctx?.coins.on ? ` · ${customer.coins} coins` : ''}</span>
+                {sizesText(customer.sizes) && <div className="sub" aria-label="Usual sizes">{sizesText(customer.sizes)}</div>}
+                {customer.gstin && <div className="sub">GSTIN {customer.gstin} (business bill)</div>}
+                {notes.length > 0 && <div className="sub">Credit notes: <b>{formatRupees(notes.reduce((a, n) => a + n.balance, 0))}</b></div>}
               </div>
-            ) : miss ? (
-              <div className="cust"><span>No customer with this number.</span><div><button className="btn sm p" onClick={() => setDlg({ t: 'customer' })}>Add customer</button></div></div>
-            ) : <div className="hint">Walk-in? Leave this empty. The mobile is needed only for an alteration, coins, a credit note or WhatsApp.{ctx?.coins.on ? ' Add it to earn coins.' : ''}</div>}
-          </div>
-
-          <div className="panel">
-            <div className="f">
-              <label htmlFor="salesBy">Salesperson (for commission)</label>
+              <button className="btn sm" onClick={() => { setCustomer(null); setMobile(''); setMiss(false); setAlts({}); setCoinsUse('') }}>Change</button>
+            </div>
+          ) : (
+            <div className="bcust find">
+              <span className="av">WI</span>
+              <div className="grow">
+                <CustomerBox label="Customer mobile or name (F4)" search={(q) => window.api.customers.list(q)} value={mobile} inputRef={mobileRef} onChange={(t) => { setMobile(t); setMiss(false) }} onFind={(n) => void findCustomer(n)} onPick={(cu) => { setMobile(cu.mobile); setMiss(false); void findCustomer(cu.mobile) }} />
+                {miss && <div className="row" style={{ alignItems: 'center', marginTop: 6 }}><span className="sub grow">No customer with this number.</span><button className="btn sm p" onClick={() => setDlg({ t: 'customer' })}>Add customer</button></div>}
+              </div>
+            </div>
+          )}
+          {ctx && ctx.salespeople.length > 1 && (
+            <div className="row bsold" style={{ alignItems: 'center' }}>
+              <label htmlFor="salesBy" className="sub">Sold by</label>
               <select id="salesBy" value={salesBy} onChange={(e) => setSalesBy(e.target.value)}>
-                {ctx?.salespeople.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                {ctx.salespeople.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </div>
-            <div className="f"><label htmlFor="billDisc">Bill discount ₹</label><input id="billDisc" type="text" inputMode="decimal" autoComplete="off" placeholder="0" value={billDisc} onChange={(e) => setBillDisc(cleanAmountInput(e.target.value, (base.subtotal - base.lineDisc) / 100))} /></div>
-            {ctx?.coins.on && customer && customer.coins > 0 && (
-              <div className="f"><label htmlFor="coinsUse">Use coins (balance {customer.coins}, this bill up to {maxCoins})</label>
-                <div className="row" style={{ alignItems: 'center' }}>
-                  <input id="coinsUse" type="number" min="0" max={maxCoins} step="1" disabled={maxCoins === 0} style={{ flex: 1 }} value={coinsUse} onChange={(e) => setCoinsUse(e.target.value)} />
-                  <button className="btn sm" disabled={maxCoins === 0} onClick={() => setCoinsUse(String(maxCoins))}>Use max</button>
-                </div></div>
-            )}
-            <BillPreview compact cart={cart} charges={charges} totals={totals} scheme={scheme} gstTotal={gstTotal} coinsN={coinsN} customer={null} label="Total" />
-            {approval.current && <span className="chip good">Approved by {ctx?.approvers.find((a) => a.id === approval.current?.staffId)?.name}</span>}
-            <button className="btn p lg block" disabled={!cart.length || !ctx?.session} onClick={startPay}>Pay (F9)</button>
+          )}
+
+          <div className="lines">
+            {cart.length ? totals.lines.slice(0, cart.length).map((l, i) => {
+              const line = cart[i]!
+              return (
+                <div className="line" key={line.key}>
+                  <Thumb src={photos[line.v.id] ?? null} />
+                  <div className="grow">
+                    <div className="row" style={{ alignItems: 'flex-start', gap: 6, flexWrap: 'nowrap' }}>
+                      <b className="grow">{line.v.name}</b>
+                      <b className="num">{formatRupees(l.total)}</b>
+                    </div>
+                    <small>{line.v.colour} · {line.v.size} · <span className="mono">{line.bunch ?? line.v.barcode}</span>{line.bunch ? ` · bunch of ${line.qty}` : ''} · {line.v.stock} in stock · GST {l.rate}%</small>
+                    {line.serials && <small className="mono" aria-label="Serial numbers">Serial {line.serials.join(', ')}</small>}
+                    <div className="lact">
+                      {line.serials
+                        ? <span className="num"><b>× {line.qty}</b></span>
+                        : <span className="qty"><button aria-label="Less" onClick={() => setQty(i, -1)}>−</button><span className="num">{line.qty}</span><button aria-label="More" onClick={() => setQty(i, 1)}>+</button></span>}
+                      <span className="muted num" style={{ fontSize: 11 }}>× {formatRupees(line.v.price)}</span>
+                      <input className="ldisc" type="text" inputMode="decimal" autoComplete="off" placeholder="Disc ₹" aria-label="Line discount" title="Discount on this item, in ₹" value={line.disc} onChange={(e) => setLineDisc(i, e.target.value)} />
+                      <button className="btn sm" aria-label="Remove" title="Remove the whole row" onClick={() => remove(i)}>✕</button>
+                    </div>
+                    <div className="lact">
+                      {line.serials && <button className="btn sm" onClick={() => pickMode('add')}>Scan to add</button>}
+                      {line.serials && <button className="btn sm" onClick={() => pickMode('remove')}>Scan to remove</button>}
+                      {alts[line.v.id]
+                        ? <button className="chip good" style={{ border: 0, cursor: 'pointer' }} onClick={() => openAlt(line.v.id)}>✂ Alteration: {alts[line.v.id]!.form.work.join(', ')}</button>
+                        : <button className="btn sm" onClick={() => openAlt(line.v.id)}>✂ Alteration</button>}
+                    </div>
+                  </div>
+                </div>
+              )
+            }) : <div className="empty">Tap an item or scan a barcode<br />to start the bill</div>}
+            {charges.map((c, k) => {
+              const l = totals.lines[cart.length + k]!
+              return (
+                <div className="line" key={'alt' + c.v.id}>
+                  <div className="grow"><div className="row" style={{ flexWrap: 'nowrap' }}><b className="grow">Alteration charge</b><b className="num">{formatRupees(l.total)}</b></div><small>for {c.v.label} · GST {l.rate}%</small></div>
+                </div>
+              )
+            })}
           </div>
+
+          <BillPreview amountsOnly cart={cart} charges={charges} totals={totals} scheme={scheme} gstTotal={gstTotal} coinsN={coinsN} customer={null} label="Total" />
+          {approval.current && <span className="chip good">Approved by {ctx?.approvers.find((a) => a.id === approval.current?.staffId)?.name}</span>}
+          <div className="pay" role="group" aria-label="Payment mode">
+            {MODES.map((m) => <button key={m.k} type="button" className={`btn${payFirst === m.k ? ' on' : ''}`} aria-pressed={payFirst === m.k} onClick={() => setPayFirst(m.k)}>{m.label}</button>)}
+          </div>
+          <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+            <button className="btn grow" onClick={() => void hold()}>Hold</button>
+            <button className="btn grow" onClick={() => setDlg({ t: 'disc' })}>Discount{totals.billDisc > 0 || coinsN > 0 ? ' ✓' : ''}</button>
+            <button className="btn grow" title="Clear the bill (Esc)" onClick={clearBill}>Clear</button>
+          </div>
+          <button className="btn p lg block" disabled={!cart.length || !ctx?.session} onClick={startPay}>Confirm payment · {formatRupees(totals.grand)}</button>
         </div>
       </div>
 
+      {dlg?.t === 'disc' && (
+        <Modal title="Discount & coins" onClose={() => setDlg(null)}>
+          <div className="f"><label htmlFor="billDisc">Bill discount ₹</label><input id="billDisc" type="text" inputMode="decimal" autoComplete="off" autoFocus placeholder="0" value={billDisc} onChange={(e) => setBillDisc(cleanAmountInput(e.target.value, (base.subtotal - base.lineDisc) / 100))} /></div>
+          <div className="hint">A discount on one item: type it in that item's "Disc ₹" box on the bill.</div>
+          {ctx?.coins.on && customer && customer.coins > 0 ? (
+            <div className="f"><label htmlFor="coinsUse">Use coins (balance {customer.coins}, this bill up to {maxCoins})</label>
+              <div className="row" style={{ alignItems: 'center' }}>
+                <input id="coinsUse" type="number" min="0" max={maxCoins} step="1" disabled={maxCoins === 0} style={{ flex: 1 }} value={coinsUse} onChange={(e) => setCoinsUse(e.target.value)} />
+                <button className="btn sm" disabled={maxCoins === 0} onClick={() => setCoinsUse(String(maxCoins))}>Use max</button>
+              </div></div>
+          ) : ctx?.coins.on ? <div className="hint">{customer ? `${customer.name} has no coins yet.` : 'Add a customer to use coins.'}</div> : null}
+          <BillPreview amountsOnly cart={cart} charges={charges} totals={totals} scheme={scheme} gstTotal={gstTotal} coinsN={coinsN} customer={null} label="Total" />
+          <div className="mfoot"><button className="btn p" onClick={() => setDlg(null)}>Apply</button></div>
+        </Modal>
+      )}
       {ctx && !ctx.session && !skipOpen && <OpeningModal onStarted={() => void loadCtx()} onSkip={() => setSkipOpen(true)} />}
-      {ctx && !ctx.session && skipOpen && <div className="banner bad" role="alert">The day has not been started, so bills cannot be saved. <button className="btn sm" onClick={() => setSkipOpen(false)}>Start the day</button></div>}
-      {dlg?.t === 'pay' && ctx && <PayModal preview={<BillPreview amountsOnly cart={cart} charges={charges} totals={totals} scheme={scheme} gstTotal={gstTotal} coinsN={coinsN} customer={customer} />} grand={totals.grand} creditBalance={notes.reduce((a, n) => a + n.balance, 0)} error={msg && !msg.ok ? msg.text : undefined} onBack={() => { setMsg(null); setDlg(null) }} onSave={saveBill} />}
+      {dlg?.t === 'pay' && ctx && <PayModal first={payFirst} preview={<BillPreview amountsOnly cart={cart} charges={charges} totals={totals} scheme={scheme} gstTotal={gstTotal} coinsN={coinsN} customer={customer} />} grand={totals.grand} creditBalance={notes.reduce((a, n) => a + n.balance, 0)} error={msg && !msg.ok ? msg.text : undefined} onBack={() => { setMsg(null); setDlg(null) }} onSave={saveBill} />}
       {dlg?.t === 'approval' && ctx && (
         <ApprovalModal reasons={dlg.reasons} error={dlg.error} approvers={ctx.approvers}
           onCancel={() => setDlg(null)} onApprove={(a) => { approval.current = a; setDlg({ t: 'pay' }) }} />
@@ -523,8 +543,8 @@ export function ApprovalModal({ reasons, error, approvers, onCancel, onApprove }
 
 const MODES: { k: PayMode; label: string }[] = [{ k: 'cash', label: 'Cash' }, { k: 'upi', label: 'UPI' }, { k: 'card', label: 'Card' }]
 
-function PayModal({ preview, grand, creditBalance, error, onBack, onSave }: { preview?: ReactNode; grand: number; creditBalance: number; error?: string; onBack: () => void; onSave: (p: { mode: PayMode; amount: number }[], credit: number) => Promise<void> }) {
-  const [amt, setAmt] = useState<Record<PayMode, string>>({ cash: String(grand / 100), upi: '', card: '' })
+function PayModal({ first = 'cash', preview, grand, creditBalance, error, onBack, onSave }: { first?: PayMode; preview?: ReactNode; grand: number; creditBalance: number; error?: string; onBack: () => void; onSave: (p: { mode: PayMode; amount: number }[], credit: number) => Promise<void> }) {
+  const [amt, setAmt] = useState<Record<PayMode, string>>({ cash: '', upi: '', card: '', [first]: String(grand / 100) })
   const [recv, setRecv] = useState('')
   const [busy, setBusy] = useState(false)
   const [cn, setCn] = useState('')
