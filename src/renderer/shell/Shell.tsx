@@ -8,6 +8,9 @@ import { LOOK_LABEL, NEXT_LOOK, useAppearance } from '../appearance'
 export interface NavItem { id: MenuId; label: string; key?: string; group: number }
 export interface Alert { tone: 'warn' | 'good' | 'bad' | 'acc'; label: string; text: string; action?: { label: string; go: () => void } }
 
+/** The screens shown as pill tabs in the top bar (Minimal Pills), when this person can open them. */
+const TAB_IDS: MenuId[] = ['dashboard', 'billing', 'stock', 'customers', 'reports']
+
 /** A sliding indicator under the active element of a container (measured again on every look, glass, resize and font load). */
 function useIndicator(container: RefObject<HTMLElement | null>, key: string, axis: 'y' | 'x') {
   const [box, setBox] = useState<{ a: number; b: number } | null>(null)
@@ -61,9 +64,7 @@ export function Shell(props: {
     return () => window.removeEventListener('mousedown', f)
   }, [menu])
 
-  // every menu of this person, in one row that scrolls sideways; the open one is scrolled into view
-  const tabItems = props.items
-  useEffect(() => { tabs.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [props.active])
+  const tabItems = TAB_IDS.map((id) => props.items.find((m) => m.id === id)).filter((m): m is NavItem => !!m)
 
   return (
     <div className="shell">
@@ -93,7 +94,7 @@ export function Shell(props: {
         <header className="bar">
           <h2>{props.title}</h2>
           {tabItems.length > 0 && (
-            <div className="ptabs" ref={tabs} onWheel={(e) => { if (e.deltaY && !e.deltaX) e.currentTarget.scrollLeft += e.deltaY }}>
+            <div className="ptabs" ref={tabs}>
               <div className="tind" style={tind ? { left: tind.a, width: tind.b, opacity: 1 } : { opacity: 0 }} />
               {tabItems.map((m) => <button key={m.id} aria-current={props.active === m.id ? 'page' : undefined} onClick={() => props.onNav(m.id)}>{m.label}</button>)}
             </div>

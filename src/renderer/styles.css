@@ -61,20 +61,6 @@ button,input,select,textarea{font:inherit;color:inherit}
 .nind{position:absolute;z-index:0;left:0;background:var(--ind-bg);box-shadow:var(--ind-sh);transition:top .38s var(--slide),height .38s var(--slide),opacity .2s;pointer-events:none}
 [data-theme=blue] .nind{border-radius:var(--rs);width:100%}
 [data-theme=pill] .nind{border-radius:50%;width:42px;left:2px}
-/* Minimal Pills: the icon rail opens over the page on hover and shows the menu names */
-[data-theme=pill] .side{align-items:flex-start;padding-left:19px;width:var(--side-w);z-index:30;transition:width .22s var(--ease),box-shadow .22s,background-color .22s;transition-delay:.06s;border-radius:0 26px 26px 0}
-[data-theme=pill] .logo{padding-left:1px}
-[data-theme=pill] .nav-sep{margin:2px 0 2px 12px}
-[data-theme=pill] .nav{transition:width .22s var(--ease),color .25s}
-[data-theme=pill] .nind{transition:top .38s var(--slide),height .38s var(--slide),width .22s var(--ease),opacity .2s}
-[data-theme=pill] .side:hover{width:250px;background:var(--card);box-shadow:var(--pop-sh)}
-[data-theme=pill] .side:hover .nav{width:212px;border-radius:999px;justify-content:flex-start;padding:0 12px}
-[data-theme=pill] .side:hover .nav span{display:inline}
-[data-theme=pill] .side:hover .nav kbd{display:inline;margin-left:auto}
-[data-theme=pill] .side:hover .nind{width:212px;border-radius:999px}
-[data-theme=pill] .side:hover .logo span{display:inline}
-[data-theme=pill] .side:hover .nav-sep{width:190px}
-[data-glass=on][data-theme=pill] .side:hover{background:var(--glass-strong);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur)}
 .whocard{margin-top:12px;background:var(--card);border-radius:var(--r);padding:12px;line-height:1.4;box-shadow:var(--shadow);font-size:12px;flex:none}
 .whocard b{display:block;font-size:13px}.whocard .m{color:var(--muted)}
 [data-theme=pill] .whocard{display:none}
@@ -86,10 +72,6 @@ button,input,select,textarea{font:inherit;color:inherit}
 .bar .sp{flex:1}
 .ptabs{display:none;position:relative;background:var(--tab-bg);border-radius:999px;padding:5px;gap:2px;margin-left:8px}
 [data-theme=pill] .ptabs{display:flex}
-/* all menus in one row: scrolls sideways with a thin bar */
-.ptabs{flex:0 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:var(--tog-off) transparent}
-.ptabs::-webkit-scrollbar{height:6px}.ptabs::-webkit-scrollbar-thumb{background:var(--tog-off);border-radius:99px}.ptabs::-webkit-scrollbar-track{background:transparent}
-.ptabs button{flex:none}
 .ptabs button{position:relative;z-index:1;border:0;background:none;padding:7px 14px;border-radius:999px;font-weight:700;font-size:12.5px;color:var(--tab-ink);cursor:pointer;transition:color .25s;white-space:nowrap}
 .ptabs button[aria-current="page"]{color:var(--on-pri)}
 .tind{position:absolute;z-index:0;top:5px;bottom:5px;border-radius:999px;background:var(--tab-ind);transition:left .38s var(--slide),width .38s var(--slide),opacity .2s;pointer-events:none}
