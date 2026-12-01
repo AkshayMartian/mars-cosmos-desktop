@@ -73,7 +73,7 @@ html[data-theme=blue]{
   --r:26px; --shadow:0 8px 32px rgba(40,60,130,.12); --tile-bg:rgba(255,255,255,.55);
   --glass-blur:blur(26px) saturate(180%); --glass-border:rgba(255,255,255,.72);
   --glass-inset:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.25);
-  --glass-btn:rgba(255,255,255,.62); --glass-strong:rgba(255,255,255,.76); --glass-tile:rgba(255,255,255,.55); --glass-col:rgba(255,255,255,.28);
+  --glass-btn:rgba(255,255,255,.62); --glass-menu:#fff; --glass-strong:rgba(255,255,255,.76); --glass-tile:rgba(255,255,255,.55); --glass-col:rgba(255,255,255,.28);
   --glass-on-border:rgba(255,255,255,.45); --glass-on-sh:0 8px 20px rgba(20,30,60,.2),inset 0 1px 0 rgba(255,255,255,.4);
   --glass-hover-sh:0 18px 44px rgba(40,60,130,.2),inset 0 1px 0 #fff; --glass-tog-off:rgba(120,130,150,.35);
   --blob-1:var(--gb1,#6FA8FF); --blob-2:var(--gb2,#FF8FC7);
