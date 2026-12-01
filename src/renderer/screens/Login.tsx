@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AppInfo, StaffPublic } from '@shared/types'
+import { Avatar } from '../components/Parts'
 
 const roleName: Record<StaffPublic['role'], string> = { owner: 'Owner', manager: 'Manager', cashier: 'Cashier', store: 'Store staff' }
 
 /** Staff tiles → PIN pad (keyboard works too) → forced new-PIN step when the PIN is still the default. */
-export function Login({ info, onDone }: { info: AppInfo | null; onDone: (s: StaffPublic) => void }) {
+export function Login({ info, logo, onDone }: { info: AppInfo | null; logo?: string; onDone: (s: StaffPublic) => void }) {
   const [staff, setStaff] = useState<StaffPublic[]>([])
   const [sel, setSel] = useState<StaffPublic | null>(null)
   const [pin, setPin] = useState('')
@@ -76,17 +77,18 @@ export function Login({ info, onDone }: { info: AppInfo | null; onDone: (s: Staf
   return (
     <div className="login">
       <div className="lcard">
-        <div><div className="sub">{info?.shopName ?? ''} · Counter {info?.counter ?? ''}</div><h1>Who is billing?</h1></div>
+        <div className="lbrand">{logo && <i><img src={logo} alt="" /></i>}<span>Mars Cosmos</span></div>
+        <div><div className="sub">{info?.shopName ?? ''}{info?.counter ? ` · Counter ${info.counter}` : ''}</div><h1 style={{ fontSize: 18 }}>Who is billing today?</h1></div>
         <div className="tiles">
           {staff.map((s) => (
             <button key={s.id} className="tile" aria-pressed={s.id === sel?.id} onClick={() => { setSel(s); setPin(''); setErr(''); setNote('') }}>
-              <b>{s.name}</b><span>{roleName[s.role]}</span>
+              <Avatar name={s.name} /><b>{s.name}</b><span>{roleName[s.role]}</span>
             </button>
           ))}
         </div>
         {sel ? (
           <>
-            <div className="dots" aria-label="PIN entered">{Array.from({ length: Math.max(4, pin.length) }, (_, i) => <i key={i} className={i < pin.length ? 'on' : ''} />)}</div>
+            <div className={`dots${err ? ' err' : ''}`} key={err} aria-label="PIN entered">{Array.from({ length: Math.max(4, pin.length) }, (_, i) => <i key={i} className={i < pin.length ? 'on' : ''} />)}</div>
             <div className="pad">
               {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => <button key={n} onClick={() => setPin((p) => (p.length < 4 ? p + n : p))}>{n}</button>)}
               <button aria-label="Delete" onClick={() => setPin((p) => p.slice(0, -1))}>⌫</button>
@@ -96,7 +98,7 @@ export function Login({ info, onDone }: { info: AppInfo | null; onDone: (s: Staf
           </>
         ) : <p className="sub" style={{ textAlign: 'center' }}>Tap your name, then type your PIN (keyboard works too).</p>}
         <div className="err" role="alert">{err}</div>
-        {note && <div role="status" style={{ textAlign: 'center', color: 'var(--good)', fontWeight: 600 }}>{note}</div>}
+        {note && <div role="status" style={{ textAlign: 'center', color: 'var(--good-ink)', fontWeight: 600 }}>{note}</div>}
         {sel?.role === 'owner' && <button className="btn sm" style={{ alignSelf: 'center' }} onClick={() => { setForgot(true); setErr(''); setNote('') }}>Forgot PIN?</button>}
       </div>
     </div>

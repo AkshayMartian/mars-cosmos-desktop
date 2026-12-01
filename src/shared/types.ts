@@ -38,7 +38,7 @@ export interface AppInfo {
 }
 
 export type MenuId =
-  | 'billing' | 'bills' | 'returns' | 'alterations'
+  | 'dashboard' | 'billing' | 'bills' | 'returns' | 'alterations'
   | 'products' | 'stickers' | 'stockin' | 'stockout' | 'stock'
   | 'customers' | 'reports' | 'dayend' | 'settings'
 

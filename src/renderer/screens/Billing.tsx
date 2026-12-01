@@ -44,11 +44,12 @@ const announceSale = () => window.dispatchEvent(new Event('mars:sale-saved'))
 interface Draft { userId: string; cart: CartLine[]; mobile: string; customer: CustomerDto | null; billDisc: string; coinsUse: string; salesBy: string; alts: Record<string, AltDraft> }
 let draft: Draft | null = null
 
-export function Billing({ user }: { user: StaffPublic }) {
+/** intent 'q:<text>' (the top-bar search): starts with that text in the item search. */
+export function Billing({ user, intent }: { user: StaffPublic; intent?: string }) {
   const saved = draft && draft.userId === user.id ? draft : null
   const [ctx, setCtx] = useState<BillingContext | null>(null)
   const [cart, setCart] = useState<CartLine[]>(saved?.cart ?? [])
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(intent?.startsWith('q:') ? intent.slice(2) : '')
   const [results, setResults] = useState<SellableVariant[]>([])
   const [mobile, setMobile] = useState(saved?.mobile ?? '')
   const [customer, setCustomer] = useState<CustomerDto | null>(saved?.customer ?? null)

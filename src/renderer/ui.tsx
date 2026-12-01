@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type InputHTMLAttributes, type ReactNode, type RefObject } from 'react'
 import { isIndianMobile, MOBILE_MSG } from '@shared/mobile'
 
-/** Dialog over the screen (prototype .scrim/.modal). Esc closes. */
+/** Dialog over the screen (design: blurred backdrop, pop-in card). Esc, the × and a click on the backdrop close it. */
 export function Modal({ title, wide, onClose, children }: { title: string; wide?: boolean; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -9,9 +9,9 @@ export function Modal({ title, wide, onClose, children }: { title: string; wide?
     return () => window.removeEventListener('keydown', k)
   }, [onClose])
   return (
-    <div className="scrim" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="scrim" role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className={`modal${wide ? ' wide' : ''}`}>
-        <h2>{title}</h2>
+        <h2>{title}<button type="button" className="x" aria-label="Close" onClick={onClose}>×</button></h2>
         {children}
       </div>
     </div>
