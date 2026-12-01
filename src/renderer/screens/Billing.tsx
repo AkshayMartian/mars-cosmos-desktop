@@ -609,6 +609,27 @@ export function CustomerModal({ mobile, onClose, onSaved }: { mobile: string; on
   )
 }
 
+const payName = (m: string): string => (m === 'upi' ? 'UPI' : m === 'credit_note' ? 'Credit note' : m.charAt(0).toUpperCase() + m.slice(1))
+
+/** The top of the receipt after a sale: an animated tick and what happened, from the saved bill only. */
+function PaidHeader({ bill }: { bill: BillDto }) {
+  const pcs = bill.lines.reduce((a, l) => a + l.qty, 0)
+  const modes = [...new Set(bill.payments.map((p) => payName(p.mode)))].join(' + ')
+  const steps = [
+    `Bill ${bill.no} saved`,
+    `Stock updated · ${pcs} pc${pcs === 1 ? '' : 's'} taken off`,
+    ...(bill.coinsEarned ? [`${bill.coinsEarned} coins added for ${bill.customer?.name ?? 'the customer'}`] : [])
+  ]
+  return (
+    <div className="paid">
+      <svg className="tick" viewBox="0 0 80 80" aria-hidden="true"><circle pathLength={1} cx="40" cy="40" r="34" /><path pathLength={1} d="M25 41 l11 11 l20 -23" /></svg>
+      <h3>Payment received</h3>
+      <div className="sub">{formatRupees(bill.grand)}{modes ? ` · ${modes}` : ''}</div>
+      <div className="steps">{steps.map((t, i) => <div key={i} style={{ animationDelay: `${0.6 + i * 0.35}s` }}><i>✓</i>{t}</div>)}</div>
+    </div>
+  )
+}
+
 export function ReceiptModal({ bill, ctx, onNew }: { bill: BillDto; ctx: BillingContext; onNew: () => void }) {
   const [tags, setTags] = useState<{ jobs: AltJobDto[]; actx: AltContext } | null>(null)
   const { run: runP, node: printMsg } = useMsg()
@@ -625,7 +646,7 @@ export function ReceiptModal({ bill, ctx, onNew }: { bill: BillDto; ctx: Billing
   const wa = mobile && !noConsent ? `https://wa.me/91${mobile}?text=${encodeURIComponent(whatsappText(bill, ctx.shop))}` : null
   return (
     <Modal title="Receipt" wide onClose={onNew}>
-      <div className="banner good">Bill {bill.no} saved · {formatRupees(bill.grand)}</div>
+      <PaidHeader bill={bill} />
       <div className="receipt" aria-label="Receipt">{receiptText(bill, ctx.shop, ctx.gstScheme)}</div>
       {printMsg}
       <div className="mfoot">

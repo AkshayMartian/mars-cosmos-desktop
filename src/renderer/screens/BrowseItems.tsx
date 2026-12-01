@@ -46,12 +46,13 @@ function ProductTile({ p, i, onPick }: { p: ProductListRow; i: number; onPick: (
   const load = () => { if (!detail) void window.api.catalogue.product(p.id).then(setDetail, () => undefined) }
   const variantFor = (size: string) => detail?.variants.find((v) => v.size === size && v.colour === colour)
 
-  async function pick(size: string, e: React.MouseEvent) {
+  async function pick(size: string, e: React.MouseEvent<HTMLElement>) {
     const v = variantFor(size)
     if (!v) return
-    const [sv] = await window.api.billing.variants([v.id])
+    const tile = e.currentTarget.closest('.prod')?.querySelector<HTMLElement>('.ph') ?? null // read before the await: the event is gone after it
+    const [sv] = await window.api.billing.variants([v.id]).catch(() => [])
     if (!sv) return
-    fly(e.currentTarget.closest('.prod')?.querySelector('.ph') as HTMLElement | null)
+    fly(tile)
     onPick(sv)
   }
 
