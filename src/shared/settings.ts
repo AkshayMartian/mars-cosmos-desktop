@@ -26,7 +26,9 @@ export interface StaffSaveInput {
 
 export interface BackupRow { file: string; at: string; sizeBytes: number }
 /** The last upload of this PC's data to the MARS cloud (MongoDB), if any. */
-export interface CloudBackupInfo { at: string; records: number; tables: number }
+/** photos: the product pictures saved with the cloud backup (DigitalOcean Spaces); absent on a backup made before photos were included */
+export interface CloudBackupInfo { at: string; records: number; tables: number; photos?: CloudPhotosInfo }
+export interface CloudPhotosInfo { total: number; uploaded: number; failed: number; /** why photos were not saved, shown to the owner */ note?: string }
 /** cloudEnabled: the shop chose the online mode (cloud backup) at onboarding; offline (local-only) shops never see the cloud options. */
 export interface BackupInfo { folder: string; isDefault: boolean; copies: number; keep: number; list: BackupRow[]; cloud: CloudBackupInfo | null; cloudEnabled: boolean }
 

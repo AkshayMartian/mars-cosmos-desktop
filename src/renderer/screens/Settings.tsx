@@ -406,7 +406,7 @@ function BackupTab() {
         </div>
         {info.isDefault && <div className="hint">This is the default folder on this PC. A copy on a USB drive or second disk protects you if this PC fails.</div>}
       </div>
-      <div className="tot"><span>Last backup</span><b>{last ? fmtDate(last.at) : 'Never'}</b><span>Copies kept</span><span>{info.copies} of {info.keep}</span>{info.cloudEnabled && <><span>Last cloud backup</span><span>{info.cloud ? `${fmtDate(info.cloud.at)} · ${info.cloud.records.toLocaleString('en-IN')} records` : 'Never'}</span></>}</div>
+      <div className="tot"><span>Last backup</span><b>{last ? fmtDate(last.at) : 'Never'}</b><span>Copies kept</span><span>{info.copies} of {info.keep}</span>{info.cloudEnabled && <><span>Last cloud backup</span><span>{info.cloud ? `${fmtDate(info.cloud.at)} · ${info.cloud.records.toLocaleString('en-IN')} records` : 'Never'}</span>{info.cloud?.photos && info.cloud.photos.total > 0 && <><span>Product photos in the cloud</span><span>{info.cloud.photos.uploaded} of {info.cloud.photos.total}{info.cloud.photos.failed ? ' (some failed: back up again)' : ''}</span></>}</>}</div>
       <div style={{ display: 'flex', gap: 8 }}><button className="btn p" disabled={busy || busyCloud} onClick={() => info.cloudEnabled ? setPick(true) : backupLocal()}>{busy ? 'Backing up…' : busyCloud ? 'Uploading to cloud…' : 'Back up now'}</button><button className="btn" onClick={() => setAsk({ label: 'a backup file you choose' })}>Restore from backup file…</button>{info.cloudEnabled && <button className="btn" disabled={busyCloud} onClick={() => { setBusyCloud(true); void run(() => window.api.settings.cloudLatest()).then((c) => { setBusyCloud(false); if (c === null) setMsg({ ok: false, text: 'There is no cloud backup for this shop yet. Use "Back up now" → "Save to MARS cloud" first.' }); else if (c) setCloudAsk(c) }) }}>Restore from MARS cloud…</button>}</div>
       {info.list.length > 0 && (
         <div className="tw"><table>
@@ -437,10 +437,15 @@ function BackupTab() {
                 if (!c) return
                 const i = await window.api.settings.backups().catch(() => null)
                 if (i) take(i)
-                setMsg({ ok: true, text: `Uploaded to the MARS cloud: ${c.records.toLocaleString('en-IN')} records from ${c.tables} tables.` })
+                const ph = c.photos
+                setMsg({
+                  ok: !ph?.failed,
+                  text: `Uploaded to the MARS cloud: ${c.records.toLocaleString('en-IN')} records from ${c.tables} tables.` +
+                    (ph && ph.total ? ` ${ph.uploaded} of ${ph.total} product photos saved.` : '') + (ph?.note ? ` ${ph.note}` : '')
+                })
               })
             }}>
-              <span><b>Save to MARS cloud</b><br /><span className="sub">Uploads all the shop's data, with your shop id on every record. Needs internet. PINs and the licence are never uploaded.</span></span>
+              <span><b>Save to MARS cloud</b><br /><span className="sub">Uploads all the shop's data, with your shop id on every record, and the product photos. Needs internet. PINs and the licence are never uploaded.</span></span>
             </button>
           </div>
           <div className="mfoot"><button className="btn" onClick={() => setPick(false)}>Cancel</button></div>

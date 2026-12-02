@@ -42,6 +42,22 @@ export function promoteAs(tmpName: string, finalName: string): string {
   return finalName
 }
 
+/** The product photo files on this PC that exist (name and size), for the cloud backup. */
+export function photoSize(name: string): number | null {
+  if (!SAFE.test(name) || name.startsWith('tmp-')) return null
+  try { return statSync(join(dir, name)).size } catch { return null }
+}
+export function readPhotoFile(name: string): Buffer {
+  if (!SAFE.test(name)) throw new Error('That photo name is not valid.')
+  return readFileSync(join(dir, name))
+}
+export function hasPhotoFile(name: string): boolean { return SAFE.test(name) && existsSync(join(dir, name)) }
+/** A photo that came back from the cloud: written under its own name (never a path). */
+export function writePhotoFile(name: string, bytes: Buffer): void {
+  if (!SAFE.test(name) || name.startsWith('tmp-')) throw new Error('That photo name is not valid.')
+  writeFileSync(join(dir, name), bytes)
+}
+
 export function removeFile(name: string): void {
   if (SAFE.test(name)) rmSync(join(dir, name), { force: true })
 }

@@ -1,4 +1,5 @@
 import { createHmac, randomBytes } from 'node:crypto'
+import { photoObjectKey, presign, spacesFrom, type SpacesConfig } from './spaces'
 import { existsSync, readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { join } from 'node:path'
@@ -29,7 +30,7 @@ const DEAD_LINK = 'This link has expired or was already used. Open Mars Cosmos o
 const KEY_RE = /^MARS-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/
 
 type Doc = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
-interface Local { mongoUri: string; mongoDb: string; smtpUrl: string; smtpFrom: string; secret: string; privatePem: string }
+interface Local { mongoUri: string; mongoDb: string; smtpUrl: string; smtpFrom: string; secret: string; privatePem: string; spaces: SpacesConfig | null }
 
 export function loadLocalConfig(root: string): Local | null {
   const dir = join(root, '.local-server')
@@ -38,7 +39,8 @@ export function loadLocalConfig(root: string): Local | null {
   if (!env['MONGODB_URI']) return null
   return {
     mongoUri: env['MONGODB_URI'], mongoDb: env['MONGODB_DB'] || 'mars_cosmos', smtpUrl: env['SMTP_URL'] ?? '', smtpFrom: env['SMTP_FROM'] || 'MARS Cosmos <no-reply@example.com>',
-    secret: env['OTP_SECRET'] || randomBytes(32).toString('hex'), privatePem: readFileSync(join(dir, 'licence-private.pem'), 'utf8')
+    secret: env['OTP_SECRET'] || randomBytes(32).toString('hex'), privatePem: readFileSync(join(dir, 'licence-private.pem'), 'utf8'),
+    spaces: spacesFrom({ SPACES_ENDPOINT: env['SPACES_ENDPOINT'], SPACES_REGION: env['SPACES_REGION'], SPACES_BUCKET: env['SPACES_BUCKET'], SPACES_KEY: env['SPACES_KEY'], SPACES_SECRET: env['SPACES_SECRET'] })
   }
 }
 
@@ -233,6 +235,57 @@ export async function startDevServer(root: string, log: (m: string) => void = co
     return { ok: true, records: run['expected'], tables: tableCount, at: now.toISOString() }
   }
 
+  /* ---------- product photos in DigitalOcean Spaces (same as the backend's /v1/backup/cloud/photos/*) ---------- */
+  const PHOTO = /^[A-Za-z0-9-]{1,120}.jpg$/
+  const storage = (): SpacesConfig => { if (!cfg!.spaces) throw new HttpError(503, 'Photo storage is not set up on the MARS server yet. Your data was backed up; photos stay on this PC.'); return cfg!.spaces }
+  const photoList = (v: unknown, withSize: boolean): Doc[] => {
+    if (!Array.isArray(v) || v.length > 5000) throw new HttpError(400, 'The backup data was not in the expected form. Update the app and try again.')
+    return v.map((x) => {
+      const file = String(withSize ? (x as Doc)['file'] : x)
+      const size = withSize ? Number((x as Doc)['size']) : 0
+      if (!PHOTO.test(file) || (withSize && !(Number.isInteger(size) && size > 0 && size <= 10_000_000))) throw new HttpError(400, 'The backup data was not in the expected form. Update the app and try again.')
+      return { file, size }
+    })
+  }
+  async function photosPlan(b: Doc): Promise<Doc> {
+    const d = await db(); const shopId = await cloudShop(d, b); const sp = storage()
+    const files = photoList(b['files'], true)
+    const have = new Map((await d.collection('photo_files').find({ shopId }).toArray()).map((x) => [x['file'], x['size']]))
+    const todo = files.filter((f) => have.get(f['file']) !== f['size'])
+    return { uploads: todo.map((f) => ({ file: f['file'], url: presign(sp, 'PUT', photoObjectKey(shopId, f['file']), 900) })), skipped: files.length - todo.length }
+  }
+  async function photosDone(b: Doc): Promise<Doc> {
+    const d = await db(); const shopId = await cloudShop(d, b); const sp = storage()
+    const uploaded = photoList(b['uploaded'], true)
+    const keep = new Set(photoList(b['keep'], false).map((f) => f['file']))
+    const failed: string[] = []
+    let stored = 0
+    for (const f of uploaded) {
+      try {
+        const r = await fetch(presign(sp, 'HEAD', photoObjectKey(shopId, f['file']), 120), { method: 'HEAD' })
+        if (!r.ok || Number(r.headers.get('content-length')) !== f['size']) throw new Error('not found')
+        await d.collection('photo_files').updateOne({ shopId, file: f['file'] }, { $set: { size: f['size'], at: new Date() } }, { upsert: true })
+        stored++
+      } catch { failed.push(f['file']) }
+    }
+    let removed = 0
+    for (const x of await d.collection('photo_files').find({ shopId }).toArray()) {
+      if (keep.has(x['file'])) continue
+      await fetch(presign(sp, 'DELETE', photoObjectKey(shopId, x['file']), 120), { method: 'DELETE' }).catch(() => undefined)
+      await d.collection('photo_files').deleteMany({ shopId, file: x['file'] })
+      removed++
+    }
+    const total = await d.collection('photo_files').countDocuments({ shopId })
+    await audit(d, shopId, 'cloud_backup_photos', { uploaded: stored, failed: failed.length, removed, total })
+    return { stored, failed, removed, total }
+  }
+  async function photosUrls(b: Doc): Promise<Doc> {
+    const d = await db(); const shopId = await cloudShop(d, b); const sp = storage()
+    const files = photoList(b['files'], false).map((f) => f['file'] as string)
+    const have = new Set((await d.collection('photo_files').find({ shopId }).toArray()).map((x) => x['file']))
+    return { downloads: files.filter((f) => have.has(f)).map((f) => ({ file: f, url: presign(sp, 'GET', photoObjectKey(shopId, f), 900) })), missing: files.filter((f) => !have.has(f)) }
+  }
+
   async function cloudLatest(b: Doc): Promise<Doc> {
     const d = await db()
     const shopId = await cloudShop(d, b)
@@ -371,6 +424,9 @@ export async function startDevServer(root: string, log: (m: string) => void = co
         if (req.method === 'POST' && u.pathname === '/v1/backup/cloud/start') return send(res, 200, await cloudStart(await readJson(req)))
         if (req.method === 'POST' && u.pathname === '/v1/backup/cloud/rows') return send(res, 200, await cloudRows(await readJson(req)))
         if (req.method === 'POST' && u.pathname === '/v1/backup/cloud/finish') return send(res, 200, await cloudFinish(await readJson(req)))
+        if (req.method === 'POST' && u.pathname === '/v1/backup/cloud/photos/plan') return send(res, 200, await photosPlan(await readJson(req)))
+        if (req.method === 'POST' && u.pathname === '/v1/backup/cloud/photos/done') return send(res, 200, await photosDone(await readJson(req)))
+        if (req.method === 'POST' && u.pathname === '/v1/backup/cloud/photos/urls') return send(res, 200, await photosUrls(await readJson(req)))
         if (req.method === 'POST' && u.pathname === '/v1/backup/cloud/latest') return send(res, 200, await cloudLatest(await readJson(req)))
         if (req.method === 'POST' && u.pathname === '/v1/backup/cloud/download') return send(res, 200, await cloudDownload(await readJson(req)))
         if (req.method === 'POST' && u.pathname === '/v1/pin-reset/request') return send(res, 200, await pinRequest(await readJson(req)))

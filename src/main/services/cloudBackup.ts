@@ -3,7 +3,8 @@ import { randomInt } from 'node:crypto'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { CloudBackupInfo } from '@shared/settings'
+import type { CloudBackupInfo, CloudPhotosInfo } from '@shared/settings'
+import { hasPhotoFile, photoSize, readPhotoFile, writePhotoFile } from '../photoStore'
 import { getDb } from '../db'
 import { MIGRATIONS } from '../db/schema'
 import { hashPin } from './pin'
@@ -75,6 +76,82 @@ export async function cloudLatest(): Promise<CloudLatest | null> {
   return (await cloudCall<{ backup: CloudLatest | null }>('latest', {}, 'restore from the cloud')).backup
 }
 
+/* ---------- product photos: DigitalOcean Spaces, through signed links from the MARS server ---------- */
+
+const PHOTO_NAME = /^[A-Za-z0-9-]+\.jpg$/
+const PARALLEL = 4
+
+/** The photo files the products use that exist on this PC (a colour that shares a file counts it once). */
+export function localPhotoFiles(): { file: string; size: number }[] {
+  const names = (getDb().prepare('SELECT DISTINCT file_path AS f FROM product_photos').all() as { f: string }[]).map((r) => r.f)
+  const out: { file: string; size: number }[] = []
+  for (const f of names) {
+    const size = PHOTO_NAME.test(f) ? photoSize(f) : null
+    if (size) out.push({ file: f, size })
+  }
+  return out
+}
+
+async function inParallel<T>(items: T[], work: (item: T) => Promise<void>): Promise<void> {
+  let next = 0
+  await Promise.all(Array.from({ length: Math.min(PARALLEL, items.length) }, async () => {
+    while (next < items.length) { const item = items[next++]!; await work(item) }
+  }))
+}
+
+const reason = (e: unknown): string => (e instanceof Error ? e.message : 'Something went wrong.')
+
+/**
+ * After the data is saved: upload the product photos the cloud does not have yet (new ones, or a changed size) straight to Spaces,
+ * then tell the server which arrived; it also removes photos this shop no longer has. Never fails the backup: a problem is reported
+ * in the result and the next backup tries again.
+ */
+export async function backupPhotos(call: <T>(step: string, body: Record<string, unknown>) => Promise<T>): Promise<CloudPhotosInfo> {
+  const files = localPhotoFiles()
+  if (!files.length) return { total: 0, uploaded: 0, failed: 0 }
+  try {
+    const plan = await call<{ uploads: { file: string; url: string }[]; skipped: number }>('photos/plan', { files })
+    const sizes = new Map(files.map((f) => [f.file, f.size]))
+    const sent: { file: string; size: number }[] = []
+    const failed = new Set<string>()
+    await inParallel(plan.uploads, async (u) => {
+      try {
+        const r = await fetch(u.url, { method: 'PUT', headers: { 'content-type': 'image/jpeg' }, body: new Uint8Array(readPhotoFile(u.file)), signal: AbortSignal.timeout(60_000) })
+        if (!r.ok) throw new Error('HTTP ' + r.status)
+        sent.push({ file: u.file, size: sizes.get(u.file)! })
+      } catch { failed.add(u.file) }
+    })
+    const done = await call<{ stored: number; failed: string[] }>('photos/done', { uploaded: sent, keep: files.map((f) => f.file) })
+    for (const f of done.failed) failed.add(f)
+    return {
+      total: files.length, uploaded: plan.skipped + done.stored, failed: failed.size,
+      ...(failed.size ? { note: `${failed.size} photo${failed.size === 1 ? '' : 's'} could not be uploaded. Back up again to retry.` } : {})
+    }
+  } catch (e) {
+    return { total: files.length, uploaded: 0, failed: files.length, note: 'Photos were not saved in the cloud: ' + reason(e) }
+  }
+}
+
+/** On a cloud restore: download the photos this PC does not have from Spaces. A photo that cannot be fetched is skipped (the product shows without it). */
+async function restorePhotos(rows: Row[]): Promise<{ restored: number; missing: number }> {
+  const want = [...new Set(rows.map((r) => String(r['file_path'] ?? '')))].filter((f) => PHOTO_NAME.test(f) && !hasPhotoFile(f))
+  let restored = 0
+  try {
+    for (let i = 0; i < want.length; i += 200) {
+      const r = await cloudCall<{ downloads: { file: string; url: string }[] }>('photos/urls', { files: want.slice(i, i + 200) }, 'restore from the cloud')
+      await inParallel(r.downloads, async (d) => {
+        try {
+          const res = await fetch(d.url, { signal: AbortSignal.timeout(60_000) })
+          if (!res.ok) throw new Error('HTTP ' + res.status)
+          writePhotoFile(d.file, Buffer.from(await res.arrayBuffer()))
+          restored++
+        } catch { /* skipped */ }
+      })
+    }
+  } catch { /* no photo storage or no connection: the data restore goes on without photos */ }
+  return { restored, missing: want.length - restored }
+}
+
 const PAGE = 1000
 const fromJson = (v: unknown): unknown =>
   v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 1 && typeof (v as { base64?: unknown }).base64 === 'string'
@@ -85,7 +162,7 @@ const fromJson = (v: unknown): unknown =>
  * Returns the file; restore.ts then restores it like any backup file (safety copy, today's PINs and activation kept, reload).
  * Columns the cloud copy does not have keep their default; columns this app no longer has are ignored.
  */
-export async function buildFromCloud(): Promise<{ file: string; backup: CloudLatest }> {
+export async function buildFromCloud(): Promise<{ file: string; backup: CloudLatest; photos?: { restored: number; missing: number } }> {
   const backup = await cloudLatest()
   if (!backup) throw new Error('There is no cloud backup for this shop yet. Use "Back up now" → "Save to MARS cloud" first.')
   const latest = MIGRATIONS[MIGRATIONS.length - 1]!.version
@@ -102,6 +179,7 @@ export async function buildFromCloud(): Promise<{ file: string; backup: CloudLat
     if (rows.length !== count) throw new Error(`The cloud backup is incomplete (${table}: ${rows.length} of ${count}). Try again.`)
     data[table] = rows
   }
+  const photos = await restorePhotos(data['product_photos'] ?? [])
   // start from a copy of this database (same tables, current version), then replace its rows with the cloud's
   const file = join(mkdtempSync(join(tmpdir(), 'mars-cloud-')), 'cloud-restore.db')
   getDb().exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`)
@@ -132,7 +210,7 @@ export async function buildFromCloud(): Promise<{ file: string; backup: CloudLat
       }
     })()
   } finally { t.close() }
-  return { file, backup }
+  return { file, backup, photos }
 }
 
 export async function cloudBackupNow(): Promise<CloudBackupInfo> {
@@ -153,8 +231,9 @@ export async function cloudBackupNow(): Promise<CloudBackupInfo> {
     for (let i = 0; i < rows.length; i += BATCH) await call('rows', { backupId, table, rows: rows.slice(i, i + BATCH) })
   }
   const r = await call<{ records: number; tables: number; at: string }>('finish', { backupId })
-  const info: CloudBackupInfo = { at: r.at, records: r.records, tables: r.tables }
+  const photos = await backupPhotos(call) // the product pictures go to DigitalOcean Spaces
+  const info: CloudBackupInfo = { at: r.at, records: r.records, tables: r.tables, photos }
   getDb().prepare("INSERT INTO settings(key,value) VALUES('cloud_backup',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(JSON.stringify(info))
-  audit(a.id, 'cloud_backup', { records: info.records, tables: info.tables })
+  audit(a.id, 'cloud_backup', { records: info.records, tables: info.tables, photos: photos.uploaded, photosFailed: photos.failed })
   return info
 }
