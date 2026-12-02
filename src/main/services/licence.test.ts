@@ -139,6 +139,14 @@ describe('shop details from the server', () => {
     seedShopFromServer({ name: ' Nikkk Store ', contactNumber: '+91 65575 12345', address: 'Titanium City, Ahmedabad', gstin: '24abcde1234f1z5' })
     expect(JSON.parse(shop()!.value)).toMatchObject({ name: 'Nikkk Store', phone: '6557512345', address: 'Titanium City, Ahmedabad', gstin: '24ABCDE1234F1Z5' })
   })
+  it('joins the address parts MARS stores and picks the state from its code', () => {
+    seedShopFromServer({ name: 'Nikkk store', contactNumber: '8888888888', gstin: '24AAAAA1111A1Z5', address: { line: 'Titanium city', city: 'Ahmedabad', state: 'Gujarat', stateCode: '24', pincode: '345345' } })
+    expect(JSON.parse(shop()!.value)).toMatchObject({ address: 'Titanium city, Ahmedabad - 345345', state: '24 Gujarat', phone: '8888888888' })
+  })
+  it('takes the state from the GSTIN when the address has no state code', () => {
+    seedShopFromServer({ name: 'Raj Fashion', gstin: '27AAAAA1111A1Z5', address: 'Satellite Road' })
+    expect(JSON.parse(shop()!.value)).toMatchObject({ address: 'Satellite Road', state: '27 Maharashtra' })
+  })
   it('keeps only a valid 10-digit mobile and a 15-character GSTIN', () => {
     seedShopFromServer({ name: 'Raj Fashion', contactNumber: '98250 12345', gstin: '-' })
     expect(JSON.parse(shop()!.value)).toMatchObject({ name: 'Raj Fashion', phone: '9825012345', gstin: '' })

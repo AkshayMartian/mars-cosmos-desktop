@@ -3,6 +3,7 @@ import { createHash, createPublicKey, verify } from 'node:crypto'
 import { hostname, networkInterfaces, platform } from 'node:os'
 import { getDb } from '../db'
 import { checkMobile } from '@shared/mobile'
+import { stateForCode } from '@shared/states'
 import {
   EXPIRY_WARN_DAYS, KEY_MSG, KEY_RE, STALE_CHECK_DAYS, TRIAL_WARN_DAYS, responseCodeProblem, normaliseKey, type LicenceInfo, type LicencePayload
 } from '@shared/licence'
@@ -220,7 +221,19 @@ export function licenceIdentity(notActivated = 'This PC is not activated, so the
 }
 
 /** What the server knows about the shop (typed when MARS onboarded it). */
-interface ServerShop { name?: string; contactNumber?: string; gstin?: string; address?: string }
+interface ServerShop {
+  name?: string; contactNumber?: string; gstin?: string
+  /** MARS stores the address in parts; an older server may send plain text */
+  address?: string | { line?: string; city?: string; state?: string; stateCode?: string; pincode?: string }
+}
+
+/** "Titanium city, Ahmedabad - 345345" from the parts MARS has (or the plain text as it is). */
+function addressText(a: ServerShop['address']): string {
+  if (!a) return ''
+  if (typeof a === 'string') return a.trim()
+  const place = [a.city, a.pincode].map((x) => String(x ?? '').trim()).filter(Boolean).join(' - ')
+  return [String(a.line ?? '').trim(), place].filter(Boolean).join(', ')
+}
 
 /**
  * A fresh PC has no shop details yet: take the ones MARS has (name, phone, address, GSTIN) so Settings and the setup wizard open
@@ -236,9 +249,10 @@ export function seedShopFromServer(sh: ServerShop | undefined): void {
     ...have,
     name: String(sh.name).trim().slice(0, 80),
     phone: /^[6-9]\d{9}$/.test(phone) ? phone : '',
-    address: String(sh.address ?? '').trim().slice(0, 200),
+    address: addressText(sh.address).slice(0, 200),
     gstin: /^[0-9A-Z]{15}$/.test(gstin) ? gstin : '',
-    state: String(have['state'] ?? '')
+    // the state MARS has (its GST state code), else the one in the GSTIN's first two digits
+    state: String(have['state'] || '') || stateForCode(typeof sh.address === 'object' ? String(sh.address?.stateCode ?? '') : '') || (/^[0-9A-Z]{15}$/.test(gstin) ? stateForCode(gstin.slice(0, 2)) : '')
   })
   put('shop_seeded', true) // taken from MARS, not typed here: the setup wizard still opens until the owner saves or skips it
 }
