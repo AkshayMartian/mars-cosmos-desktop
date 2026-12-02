@@ -171,7 +171,7 @@ export function App() {
       ) : needsActivation ? (
         <Activate info={lic} onDone={(l) => { setOnboarding(true); setLic(l) }} />
       ) : !user ? (
-        <Login info={info} logo={logo ?? defaultLogo} onDone={(s) => { lastActive.current = Date.now(); setUser(s); go(homeFor(s.role)) }} />
+        <Login logo={logo ?? defaultLogo} onDone={(s) => { lastActive.current = Date.now(); setUser(s); go(homeFor(s.role)) }} />
       ) : (
         <Shell
           items={items}

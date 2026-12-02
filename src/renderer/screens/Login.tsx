@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import type { AppInfo, StaffPublic } from '@shared/types'
+import type { StaffPublic } from '@shared/types'
 import { Avatar } from '../components/Parts'
 
 const roleName: Record<StaffPublic['role'], string> = { owner: 'Owner', manager: 'Manager', cashier: 'Cashier', store: 'Store staff' }
 
 /** Staff tiles → PIN pad (keyboard works too) → forced new-PIN step when the PIN is still the default. */
-export function Login({ info, logo, onDone }: { info: AppInfo | null; logo?: string; onDone: (s: StaffPublic) => void }) {
+export function Login({ logo, onDone }: { logo?: string; onDone: (s: StaffPublic) => void }) {
   const [staff, setStaff] = useState<StaffPublic[]>([])
   const [sel, setSel] = useState<StaffPublic | null>(null)
   const [pin, setPin] = useState('')
@@ -78,7 +78,7 @@ export function Login({ info, logo, onDone }: { info: AppInfo | null; logo?: str
     <div className="login">
       <div className="lcard">
         <div className="lbrand">{logo && <i><img src={logo} alt="" /></i>}<span>Mars Cosmos</span></div>
-        <div><div className="sub">{info?.shopName ?? ''}{info?.counter ? ` · Counter ${info.counter}` : ''}</div><h1 style={{ fontSize: 18 }}>Who is billing today?</h1></div>
+        <div><h1 style={{ fontSize: 18 }}>Who is billing today?</h1></div>
         <div className="tiles">
           {staff.map((s) => (
             <button key={s.id} className="tile" aria-pressed={s.id === sel?.id} onClick={() => { setSel(s); setPin(''); setErr(''); setNote('') }}>
