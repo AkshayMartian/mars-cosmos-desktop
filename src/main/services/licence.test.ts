@@ -157,6 +157,14 @@ describe('shop details from the server', () => {
     expect(JSON.parse(shop()!.value).name).toBe('Old Store')
     expect(appInfo().setupDone).toBe(false)
   })
+  it('details still marked as taken from MARS are read again (a wrong address is corrected), a confirmed name never is', () => {
+    seedShopFromServer({ name: 'Nikkk store', address: '[object Object]' })
+    seedShopFromServer({ name: 'Nikkk store', gstin: '24AAAAA1111A1Z5', address: { line: 'Titanium city', city: 'Ahmedabad', stateCode: '24', pincode: '345345' } }, true)
+    expect(JSON.parse(shop()!.value)).toMatchObject({ address: 'Titanium city, Ahmedabad - 345345', state: '24 Gujarat' })
+    getDb().prepare("UPDATE settings SET value='false' WHERE key='shop_seeded'").run() // the owner saved the Shop step
+    seedShopFromServer({ name: 'Other', address: 'Somewhere else' }, true)
+    expect(JSON.parse(shop()!.value).name).toBe('Nikkk store')
+  })
   it('never replaces a shop name that is already saved', () => {
     seedShopFromServer({ name: 'First' })
     seedShopFromServer({ name: 'Second', contactNumber: '9825012345' })

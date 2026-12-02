@@ -147,7 +147,11 @@ export async function startDevServer(root: string, log: (m: string) => void = co
     const payload: LicencePayload = {
       v: 1, key, machine, shop: shop['name'], plan: shop['plan'], mode: shop['mode'], counters: shop['counters'] ?? 1, kind: 'full', expires: doc['licenceExpires'], issued: doc['licenceIssued']
     }
-    return { licence: signLicence(payload, cfg!.privatePem), expires: doc['licenceExpires'] }
+    // the shop's details too (the app uses them only while its own are still the unconfirmed ones taken from MARS)
+    return {
+      licence: signLicence(payload, cfg!.privatePem), expires: doc['licenceExpires'],
+      shop: { name: shop['name'], description: shop['description'] ?? '', contactNumber: shop['contactNumber'], gstin: shop['gstin'] ?? '', address: shop['address'] }
+    }
   }
 
   /* ---------- shop name and phone from Settings -> Shop (same as the backend's /v1/shop/profile) ---------- */

@@ -239,10 +239,11 @@ function addressText(a: ServerShop['address']): string {
  * A fresh PC has no shop details yet: take the ones MARS has (name, phone, address, GSTIN) so Settings and the setup wizard open
  * with them filled in. Never overwrites a shop name that is already saved here.
  */
-export function seedShopFromServer(sh: ServerShop | undefined): void {
+export function seedShopFromServer(sh: ServerShop | undefined, replaceUnconfirmed = false): void {
   if (!sh?.name) return
   const have = getSetting<Record<string, unknown>>('shop', {})
-  if (have['name']) return
+  // a name typed or confirmed on this PC is never replaced; details still marked as taken from MARS may be read again
+  if (have['name'] && !(replaceUnconfirmed && getSetting<boolean>('shop_seeded', false))) return
   const phone = String(sh.contactNumber ?? '').replace(/\D/g, '').slice(-10)
   const gstin = String(sh.gstin ?? '').trim().toUpperCase()
   put('shop', {
@@ -252,7 +253,7 @@ export function seedShopFromServer(sh: ServerShop | undefined): void {
     address: addressText(sh.address).slice(0, 200),
     gstin: /^[0-9A-Z]{15}$/.test(gstin) ? gstin : '',
     // the state MARS has (its GST state code), else the one in the GSTIN's first two digits
-    state: String(have['state'] || '') || stateForCode(typeof sh.address === 'object' ? String(sh.address?.stateCode ?? '') : '') || (/^[0-9A-Z]{15}$/.test(gstin) ? stateForCode(gstin.slice(0, 2)) : '')
+    state: (replaceUnconfirmed ? '' : String(have['state'] || '')) || stateForCode(typeof sh.address === 'object' ? String(sh.address?.stateCode ?? '') : '') || (/^[0-9A-Z]{15}$/.test(gstin) ? stateForCode(gstin.slice(0, 2)) : '')
   })
   put('shop_seeded', true) // taken from MARS, not typed here: the setup wizard still opens until the owner saves or skips it
 }
@@ -291,10 +292,13 @@ export async function refreshLicence(force = false): Promise<LicenceInfo> {
   seedShopNameFromLicence()
   const s = saved()
   if (!s || !serverUrl) return licenceStatus()
-  if (!force && s.checkedAt && Date.now() - new Date(s.checkedAt).getTime() < CHECK_EVERY) return licenceStatus()
+  // while the shop details are still the unconfirmed ones taken from MARS, ask at every start so a correction on the server arrives
+  const unconfirmed = getSetting<boolean>('shop_seeded', false)
+  if (!force && !unconfirmed && s.checkedAt && Date.now() - new Date(s.checkedAt).getTime() < CHECK_EVERY) return licenceStatus()
   try {
     const key = verifyToken(s.token).key
-    const r = await post<{ licence?: string }>('/v1/refresh', { key, machine: machineId() })
+    const r = await post<{ licence?: string; shop?: ServerShop }>('/v1/refresh', { key, machine: machineId() })
+    seedShopFromServer(r.shop, true) // only while the shop details are still the unconfirmed ones from MARS
     if (r.licence) return saveToken(r.licence, 'online')
     put('licence', { ...s, checkedAt: new Date().toISOString() })
   } catch (e) { if (force) throw e }
