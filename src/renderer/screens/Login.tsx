@@ -106,17 +106,21 @@ export function Login({ logo, onDone }: { logo?: string; onDone: (s: StaffPublic
 }
 
 /**
- * Owner "Forgot PIN" (online only). The app asks the MARS server to email a link to the owner's email on file, shows a masked hint of the
- * address, and checks every few seconds until the owner has chosen the new PIN on the web page. Other staff have no Forgot PIN here:
- * the owner (or a manager) sets their PIN in Settings → Staff.
+ * Owner "Forgot PIN". Two ways back in: (1) online: the MARS server emails a link to the owner's email on file, the app shows a masked hint
+ * of the address and checks every few seconds until the owner has chosen the new PIN on the web page; (2) the recovery code made in
+ * Settings → Staff plus a new PIN, which works without internet. Other staff have no Forgot PIN here: the owner (or a manager) sets their
+ * PIN in Settings → Staff.
  */
 function ForgotPin({ who, onBack }: { who: StaffPublic; onBack: (message?: string) => void }) {
-  const [phase, setPhase] = useState<'starting' | 'waiting' | 'failed' | 'expired'>('starting')
+  const [phase, setPhase] = useState<'choose' | 'starting' | 'waiting' | 'failed' | 'expired' | 'code'>('choose')
+  const [rcode, setRcode] = useState('')
+  const [np1, setNp1] = useState('')
+  const [np2, setNp2] = useState('')
+  const [busy, setBusy] = useState(false)
   const [hint, setHint] = useState('')
   const [left, setLeft] = useState(0)
   const [err, setErr] = useState('')
   const [note, setNote] = useState('')
-  const started = useRef(false)
   const msg = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback)
 
   async function start() {
@@ -126,7 +130,7 @@ function ForgotPin({ who, onBack }: { who: StaffPublic; onBack: (message?: strin
       setHint(r.emailHint); setLeft(r.resendsLeft); setPhase('waiting')
     } catch (e) { setErr(msg(e, 'Could not start the PIN reset.')); setPhase('failed') }
   }
-  useEffect(() => { if (!started.current) { started.current = true; void start() } }, [])
+  // the email is sent only when the owner chooses it (below), not when this screen opens
 
   // check the server every few seconds while waiting; a dropped connection shows a message and keeps trying
   useEffect(() => {
@@ -153,16 +157,58 @@ function ForgotPin({ who, onBack }: { who: StaffPublic; onBack: (message?: strin
     } catch (e) { setErr(msg(e, 'Could not send the email again.')) }
   }
 
+  /** The recovery code from Settings → Staff, typed as XXXX-XXXX-XXXX (the dashes are added), plus a new 4-digit PIN. */
+  const fmtCode = (v: string) => (v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12).match(/.{1,4}/g) ?? []).join('-')
+  async function submitCode() {
+    setErr('')
+    if (rcode.replace(/-/g, '').length < 12) return setErr('Type the whole recovery code (12 letters and numbers).')
+    if (!/^\d{4}$/.test(np1)) return setErr('The new PIN must be 4 digits.')
+    if (np1 !== np2) return setErr('The two PINs are not the same.')
+    setBusy(true)
+    try {
+      await window.api.auth.resetOwnerPin(rcode, np1)
+      onBack('PIN changed. Log in with your new PIN. Your recovery code is used up: make a new one in Settings → Staff.')
+    } catch (e) { setErr(msg(e, 'Could not change the PIN.')); setBusy(false) }
+  }
+
   return (
     <div className="login">
       <div className="lcard">
         <div><div className="sub">{who.name} · {roleName[who.role]}</div><h1>Forgot PIN</h1></div>
+        {phase === 'choose' && (
+          <>
+            <p>How do you want to get back in?</p>
+            <button className="btn p lg" onClick={() => void start()}>Email me a link</button>
+            <div className="sub">Needs internet. A link goes to the email MARS has for your shop.</div>
+            <button className="btn lg" onClick={() => { setErr(''); setPhase('code') }}>I have my recovery code</button>
+            <div className="sub">The code you wrote down in Settings → Staff. Works without internet.</div>
+            <button className="btn" style={{ alignSelf: 'center' }} onClick={() => onBack()}>Back</button>
+          </>
+        )}
+        {phase === 'code' && (
+          <>
+            <p>Type the recovery code, then choose a new 4-digit PIN.</p>
+            <div className="f"><label htmlFor="rc-c">Recovery code</label>
+              <input id="rc-c" className="big mono" autoFocus autoComplete="off" spellCheck={false} placeholder="XXXX-XXXX-XXXX" value={rcode} onChange={(e) => setRcode(fmtCode(e.target.value))} /></div>
+            <div className="f"><label htmlFor="rc-p1">New PIN</label>
+              <input id="rc-p1" type="password" inputMode="numeric" maxLength={4} className="big" value={np1} onChange={(e) => setNp1(e.target.value.replace(/\D/g, ''))} /></div>
+            <div className="f"><label htmlFor="rc-p2">Confirm new PIN</label>
+              <input id="rc-p2" type="password" inputMode="numeric" maxLength={4} className="big" value={np2} onChange={(e) => setNp2(e.target.value.replace(/\D/g, ''))}
+                onKeyDown={(e) => e.key === 'Enter' && void submitCode()} /></div>
+            <div className="err" role="alert">{err}</div>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between' }}>
+              <button className="btn" onClick={() => { setErr(''); setPhase('choose') }}>Back</button>
+              <button className="btn p" disabled={busy} onClick={() => void submitCode()}>Set new PIN</button>
+            </div>
+          </>
+        )}
         {phase === 'starting' && <p role="status">Contacting MARS…</p>}
         {phase === 'failed' && (
           <>
             <div className="err" role="alert">{err}</div>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between' }}>
-              <button className="btn" onClick={() => onBack()}>Back</button>
+              <button className="btn" onClick={() => setPhase('choose')}>Back</button>
+              <button className="btn" onClick={() => { setErr(''); setPhase('code') }}>Use recovery code</button>
               <button className="btn p" onClick={() => void start()}>Try again</button>
             </div>
           </>
@@ -171,7 +217,7 @@ function ForgotPin({ who, onBack }: { who: StaffPublic; onBack: (message?: strin
           <>
             <p>The link has expired or was already used. Send a new email to try again.</p>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between' }}>
-              <button className="btn" onClick={() => onBack()}>Back</button>
+              <button className="btn" onClick={() => setPhase('choose')}>Back</button>
               <button className="btn p" onClick={() => void start()}>Send a new email</button>
             </div>
           </>

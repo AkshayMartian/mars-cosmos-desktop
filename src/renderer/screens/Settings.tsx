@@ -485,7 +485,7 @@ function RecoveryCode() {
       <p className="hint">If the owner forgets their PIN, this code lets them set a new one from the login screen. It is shown once, so write it down and keep it somewhere safe (not on this computer).</p>
       {node}
       <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-        {isSet === null ? null : isSet ? <span className="chip good">Code made</span> : <span className="chip warn">No code yet</span>}
+        {isSet === null ? null : isSet ? <span className="chip good" style={{ alignSelf: 'center' }}>Code made</span> : <span className="chip warn" style={{ alignSelf: 'center' }}>No code yet</span>}
         <button className="btn" onClick={() => void make()}>{isSet ? 'Make a new code' : 'Make the code'}</button>
       </div>
       {code && (
