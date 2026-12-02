@@ -1,4 +1,5 @@
-import { app, BrowserWindow /* WHATSAPP-FUTURE: , shell */ } from 'electron'
+import { app, BrowserWindow, shell } from 'electron'
+import { externalLinkAllowed } from '@shared/review'
 import { startLogoSync, storedIcon } from './logo'
 import icon from '../../build/icon.ico?asset'
 import { join } from 'node:path'
@@ -29,7 +30,8 @@ function createWindow(): void {
     }
   })
   win.once('ready-to-show', () => win.show())
-  win.webContents.setWindowOpenHandler(() => { // WHATSAPP-FUTURE: ({ url }) when wa.me links are opened again
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (externalLinkAllowed(url)) void shell.openExternal(url) // the Google help pages and the shop's Google review link (Settings → Receipt)
     // WHATSAPP-FUTURE: if (url.startsWith('https://wa.me/')) void shell.openExternal(url) // WhatsApp click-to-chat only
     return { action: 'deny' }
   })

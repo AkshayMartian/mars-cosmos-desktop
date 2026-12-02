@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { reviewLinkProblem } from '@shared/review'
 import { rmSync } from 'node:fs'
 import { getDb } from '../db'
 import type {
@@ -73,7 +74,8 @@ export function saveReceipt(r: ReceiptSettings): ReceiptSettings {
   if (!Number.isInteger(r.creditNoteDays) || r.creditNoteDays < 1 || r.creditNoteDays > 730) throw new Error('Credit note validity must be 1 to 730 days.')
   if (!['80 mm', '58 mm'].includes(r.width)) throw new Error('Choose the paper width.')
   const review = text(r.review, 300)
-  if (review && !/^https?:\/\//i.test(review)) throw new Error('The review link must start with http:// or https://')
+  const bad = reviewLinkProblem(review)
+  if (bad) throw new Error('Google review link: ' + bad)
   put('receipt', { ...getSetting<Record<string, unknown>>('receipt', {}), footer: text(r.footer, 120), policy: text(r.policy, 300), returnDays: r.returnDays, creditNoteDays: r.creditNoteDays, width: r.width, review })
   audit(a.id, 'settings_change', { key: 'receipt' })
   return getAllSettings().receipt

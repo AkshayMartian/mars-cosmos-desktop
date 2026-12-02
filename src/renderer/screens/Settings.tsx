@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { isReviewLink, REVIEW_HELP, reviewLinkProblem } from '@shared/review'
 import { formatRupees, toPaise } from '@shared/money'
 import type { AltContext, TailorDto } from '@shared/alterations'
 import { GST_SCHEMES, ROLE_NAMES, type AllSettings, type BackupInfo, type StaffAdminRow } from '@shared/settings'
@@ -109,7 +110,30 @@ function ReceiptTab({ all, onSaved }: { all: AllSettings; onSaved: (r: AllSettin
       {node}
       <div className="f"><label htmlFor="r-f">Footer line</label><input id="r-f" value={f.footer} onChange={(e) => setF({ ...f, footer: e.target.value })} /></div>
       <div className="f"><label htmlFor="r-p">Return policy text</label><input id="r-p" value={f.policy} onChange={(e) => setF({ ...f, policy: e.target.value })} /></div>
-      <div className="f"><label htmlFor="r-l">Google review link (printed on the receipt)</label><input id="r-l" value={f.review} onChange={(e) => setF({ ...f, review: e.target.value })} /></div>
+      <div className="f"><label htmlFor="r-l">Google review link (printed on the receipt)</label>
+        <input id="r-l" value={f.review} placeholder="https://g.page/r/…/review" aria-describedby="r-l-h" onChange={(e) => setF({ ...f, review: e.target.value })} />
+        <div id="r-l-h" className="row" style={{ alignItems: 'center', marginTop: 6 }}>
+          {!f.review.trim() ? <span className="sub grow">Optional. Customers can scan or open it to review your shop on Google.</span>
+            : reviewLinkProblem(f.review) ? <span className="sub grow" role="alert" style={{ color: 'var(--bad)', fontWeight: 700 }}>{reviewLinkProblem(f.review)}</span>
+            : <span className="sub grow" style={{ color: 'var(--good)', fontWeight: 700 }}>✓ This looks like a Google review link.</span>}
+          {isReviewLink(f.review) && <a className="btn sm" href={f.review.trim()} target="_blank" rel="noopener noreferrer">Test link</a>}
+        </div>
+        <details className="rvhelp">
+          <summary>How to get my Google review link</summary>
+          <ol>
+            <li>Open <b>Google Business Profile</b> and sign in with the Google account that owns your shop's listing. No listing yet? Create one free (it takes a few minutes; Google may ask to verify the shop).</li>
+            <li>Find your shop and choose <b>Get more reviews</b> (also called <b>Ask for reviews</b>).</li>
+            <li>Press <b>Copy link</b>. It looks like <span className="mono">https://g.page/r/…/review</span>.</li>
+            <li>Paste it in the box above and press <b>Save</b>. Then press <b>Test link</b>: your shop's Google review box should open.</li>
+          </ol>
+          <div className="row" style={{ flexWrap: 'wrap' }}>
+            <a className="btn sm" href={REVIEW_HELP.business} target="_blank" rel="noopener noreferrer">Open Google Business Profile</a>
+            <a className="btn sm" href={REVIEW_HELP.create} target="_blank" rel="noopener noreferrer">Create my shop listing</a>
+            <a className="btn sm" href={REVIEW_HELP.reviews} target="_blank" rel="noopener noreferrer">Google's help page</a>
+          </div>
+          <div className="sub" style={{ marginTop: 6 }}>Only a Google link is accepted here. A Place ID or a link from another site is refused.</div>
+        </details>
+      </div>
       <div className="row">
         <div className="f"><label htmlFor="r-d">Return window (days)</label><input id="r-d" type="number" min="0" value={f.returnDays} onChange={(e) => setF({ ...f, returnDays: e.target.value })} /></div>
         <div className="f"><label htmlFor="r-c">Credit note valid (days)</label><input id="r-c" type="number" min="1" value={f.creditNoteDays} onChange={(e) => setF({ ...f, creditNoteDays: e.target.value })} /></div>
