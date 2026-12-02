@@ -36,7 +36,6 @@ export function Shell(props: {
   canSearch: boolean
   user: { name: string; roleName: string }
   shop: string
-  counter: string
   clock: string
   alerts: Alert[]
   /** today's sales and bills for the top bar (owner and manager); null hides it */
@@ -85,7 +84,7 @@ export function Shell(props: {
         </nav>
         <div className="whocard">
           <b>{props.shop}</b>
-          <div className="m">Counter {props.counter} · {props.user.name} ({props.user.roleName})</div>
+          <div className="m">{props.user.name} ({props.user.roleName})</div>
           <div className="m num">{props.clock}</div>
         </div>
       </aside>
@@ -118,7 +117,7 @@ export function Shell(props: {
           <div className="prof" ref={prof} data-tour="lock" role="button" tabIndex={0} aria-haspopup="menu" aria-expanded={menu}
             onClick={() => setMenu((v) => !v)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMenu((v) => !v) } }}>
             <span className="av2">{initials(props.user.name)}</span>
-            <div><b>{props.user.name}</b><small>{props.user.roleName} · Counter {props.counter}</small></div>
+            <div><b>{props.user.name}</b><small>{props.user.roleName}</small></div>
             <span className="muted"><Icon name="down" size={14} /></span>
             {menu && (
               <div className="pmenu" role="menu" onClick={(e) => e.stopPropagation()}>

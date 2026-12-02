@@ -184,7 +184,6 @@ export function App() {
           onSearch={(text) => { if (wizard) leaveWizard(); go('billing', 'q:' + text) }}
           user={{ name: user.name, roleName: roleName[user.role] }}
           shop={info?.shopName ?? ''}
-          counter={info?.counter ?? ''}
           clock={clock}
           alerts={alerts}
           today={wizard ? null : today}
