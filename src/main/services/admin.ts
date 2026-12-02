@@ -51,6 +51,7 @@ export function saveShop(s: ShopSettings): ShopSettings {
   const phone = checkMobile(clean.phone, true) // stored as the plain 10 digits
   const next = { ...getSetting<Record<string, unknown>>('shop', {}), name, phone, address: clean.address, gstin, state: clean.state }
   put('shop', next)
+  put('shop_seeded', false) // typed or confirmed here now
   audit(a.id, 'settings_change', { key: 'shop' })
   // the name and phone also go to MARS (MongoDB); offline: sent later, at the next licence check
   markShopForSync()

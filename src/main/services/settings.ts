@@ -25,7 +25,8 @@ export function appInfo(): AppInfo {
   const db = getDb()
   const used = !!db.prepare('SELECT 1 FROM bills LIMIT 1').get() || !!db.prepare('SELECT 1 FROM products LIMIT 1').get()
   // A shop that already has a name, bills or products was set up before this wizard existed.
-  const setupDone = getSetting<boolean>('setup_done', false) || !!shop.name || used
+  // a name taken from MARS at activation (shop_seeded) does not count as set up until the owner saves the Shop step or skips the wizard
+  const setupDone = getSetting<boolean>('setup_done', false) || (!!shop.name && !getSetting<boolean>('shop_seeded', false)) || used
   const last = db.prepare('SELECT at FROM backups ORDER BY id DESC LIMIT 1').get() as { at: string } | undefined
   const backupDays = last ? Math.floor((Date.now() - new Date(last.at).getTime()) / 864e5) : null
   return {

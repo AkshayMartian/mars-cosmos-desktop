@@ -3,9 +3,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { formatKey, responseCodeProblem, type LicencePayload } from '@shared/licence'
 import { getDb, openDb } from '../db'
 import { setCurrent } from './session'
+import { appInfo } from './settings'
 import {
   activateWithCode, assertActivated, assertCanSell, licenceStatus, machineId, parseRequestCode, requestCode,
-  setMachineIdForTests, setPublicKeyForTests, verifyToken, seedShopFromServer } from './licence'
+  setMachineIdForTests, setPublicKeyForTests, verifyToken, seedShopFromServer, seedShopNameFromLicence } from './licence'
 import { signLicence } from './licenceSign'
 
 const pair = generateKeyPairSync('ed25519')
@@ -141,6 +142,12 @@ describe('shop details from the server', () => {
   it('keeps only a valid 10-digit mobile and a 15-character GSTIN', () => {
     seedShopFromServer({ name: 'Raj Fashion', contactNumber: '98250 12345', gstin: '-' })
     expect(JSON.parse(shop()!.value)).toMatchObject({ name: 'Raj Fashion', phone: '9825012345', gstin: '' })
+  })
+  it('a PC activated before this existed gets the name from its signed licence, and the wizard still opens', () => {
+    activateWithCode(licence({ shop: 'Old Store' }))
+    seedShopNameFromLicence()
+    expect(JSON.parse(shop()!.value).name).toBe('Old Store')
+    expect(appInfo().setupDone).toBe(false)
   })
   it('never replaces a shop name that is already saved', () => {
     seedShopFromServer({ name: 'First' })

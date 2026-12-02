@@ -240,6 +240,17 @@ export function seedShopFromServer(sh: ServerShop | undefined): void {
     gstin: /^[0-9A-Z]{15}$/.test(gstin) ? gstin : '',
     state: String(have['state'] ?? '')
   })
+  put('shop_seeded', true) // taken from MARS, not typed here: the setup wizard still opens until the owner saves or skips it
+}
+
+/** A PC activated before the details were taken from the server (or with an offline code) still has the shop name in its signed licence. */
+export function seedShopNameFromLicence(): void {
+  const s = saved()
+  if (!s) return
+  try {
+    const p = verifyToken(s.token)
+    if (p.machine === machineId()) seedShopFromServer({ name: p.shop })
+  } catch { /* an invalid licence seeds nothing */ }
 }
 
 export async function activateOnline(key: string, mobile: string): Promise<LicenceInfo> {
@@ -263,6 +274,7 @@ export async function trialVerify(mobile: string, otp: string, shop: string): Pr
 
 /** At every start and every 6 hours while online: pick up renewals and changes made by MARS (plan, online / offline mode), and tell the server we are alive. Never blocks billing. */
 export async function refreshLicence(force = false): Promise<LicenceInfo> {
+  seedShopNameFromLicence()
   const s = saved()
   if (!s || !serverUrl) return licenceStatus()
   if (!force && s.checkedAt && Date.now() - new Date(s.checkedAt).getTime() < CHECK_EVERY) return licenceStatus()
