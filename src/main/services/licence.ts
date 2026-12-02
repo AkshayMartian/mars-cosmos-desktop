@@ -219,9 +219,34 @@ export function licenceIdentity(notActivated = 'This PC is not activated, so the
   return { key: verifyToken(s.token).key, machine: machineId() }
 }
 
+/** What the server knows about the shop (typed when MARS onboarded it). */
+interface ServerShop { name?: string; contactNumber?: string; gstin?: string; address?: string }
+
+/**
+ * A fresh PC has no shop details yet: take the ones MARS has (name, phone, address, GSTIN) so Settings and the setup wizard open
+ * with them filled in. Never overwrites a shop name that is already saved here.
+ */
+export function seedShopFromServer(sh: ServerShop | undefined): void {
+  if (!sh?.name) return
+  const have = getSetting<Record<string, unknown>>('shop', {})
+  if (have['name']) return
+  const phone = String(sh.contactNumber ?? '').replace(/\D/g, '').slice(-10)
+  const gstin = String(sh.gstin ?? '').trim().toUpperCase()
+  put('shop', {
+    ...have,
+    name: String(sh.name).trim().slice(0, 80),
+    phone: /^[6-9]\d{9}$/.test(phone) ? phone : '',
+    address: String(sh.address ?? '').trim().slice(0, 200),
+    gstin: /^[0-9A-Z]{15}$/.test(gstin) ? gstin : '',
+    state: String(have['state'] ?? '')
+  })
+}
+
 export async function activateOnline(key: string, mobile: string): Promise<LicenceInfo> {
-  const r = await post<{ licence: string }>('/v1/activate', { key: validKey(key), mobile: mobile10(mobile), machine: machineId() })
-  return saveToken(r.licence ?? '', 'online')
+  const r = await post<{ licence: string; shop?: ServerShop }>('/v1/activate', { key: validKey(key), mobile: mobile10(mobile), machine: machineId() })
+  const info = saveToken(r.licence ?? '', 'online')
+  seedShopFromServer(r.shop)
+  return info
 }
 
 /** Free trial: the server texts a one-time code to the mobile (this is also how MARS gets the sales lead). */

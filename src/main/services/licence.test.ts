@@ -5,8 +5,7 @@ import { getDb, openDb } from '../db'
 import { setCurrent } from './session'
 import {
   activateWithCode, assertActivated, assertCanSell, licenceStatus, machineId, parseRequestCode, requestCode,
-  setMachineIdForTests, setPublicKeyForTests, verifyToken
-} from './licence'
+  setMachineIdForTests, setPublicKeyForTests, verifyToken, seedShopFromServer } from './licence'
 import { signLicence } from './licenceSign'
 
 const pair = generateKeyPairSync('ed25519')
@@ -130,6 +129,23 @@ describe('licence life', () => {
     activateWithCode(licence())
     expect(licenceStatus()).toMatchObject({ checkedDaysAgo: null, staleCheck: false })
     expect((getDb().prepare("SELECT value FROM settings WHERE key='licence'").get() as { value: string }).value).toContain('"via":"code"')
+  })
+})
+
+describe('shop details from the server', () => {
+  const shop = () => getDb().prepare("SELECT value FROM settings WHERE key='shop'").get() as { value: string } | undefined
+  it('a fresh PC takes the name, phone (last 10 digits), address and GSTIN MARS has', () => {
+    seedShopFromServer({ name: ' Nikkk Store ', contactNumber: '+91 65575 12345', address: 'Titanium City, Ahmedabad', gstin: '24abcde1234f1z5' })
+    expect(JSON.parse(shop()!.value)).toMatchObject({ name: 'Nikkk Store', phone: '6557512345', address: 'Titanium City, Ahmedabad', gstin: '24ABCDE1234F1Z5' })
+  })
+  it('keeps only a valid 10-digit mobile and a 15-character GSTIN', () => {
+    seedShopFromServer({ name: 'Raj Fashion', contactNumber: '98250 12345', gstin: '-' })
+    expect(JSON.parse(shop()!.value)).toMatchObject({ name: 'Raj Fashion', phone: '9825012345', gstin: '' })
+  })
+  it('never replaces a shop name that is already saved', () => {
+    seedShopFromServer({ name: 'First' })
+    seedShopFromServer({ name: 'Second', contactNumber: '9825012345' })
+    expect(JSON.parse(shop()!.value).name).toBe('First')
   })
 })
 

@@ -140,24 +140,25 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
           </div>
           <div className="hint" style={{ marginTop: 4 }}>Every piece gets its own serial number. Stickers carry the barcode and the serial, so Billing scans each piece and a piece cannot be sold twice.</div>
           <h2>Opening stock</h2>
+          <div className="hint" style={{ marginBottom: 6 }}>Type the <b>number of pieces you have now</b> of each colour and size (for example 5). Leave a box empty, or 0, if you have none yet.</div>
           {sizes.length && colours.length ? (
             <>
               <div className="tw">
                 <table className="grid-inp">
-                  <thead><tr><th>Colour</th>{sizes.map((s) => <th key={s}>{s}</th>)}</tr></thead>
+                  <thead><tr><th>Colour</th>{sizes.map((s) => <th key={s}>Size {s}</th>)}</tr></thead>
                   <tbody>
                     {colours.map((c) => (
                       <tr key={c}>
                         <td><b>{c}</b></td>
                         {sizes.map((s) => (
-                          <td key={s}><input type="number" min="0" aria-label={`${c} ${s}`} value={grid[`${c}|${s}`] ?? ''} onChange={(e) => setGrid({ ...grid, [`${c}|${s}`]: e.target.value })} /></td>
+                          <td key={s}><input type="number" min="0" placeholder="Qty" aria-label={`${c} ${s}: pieces in stock`} value={grid[`${c}|${s}`] ?? ''} onChange={(e) => setGrid({ ...grid, [`${c}|${s}`]: e.target.value })} /></td>
                         ))}
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              <div className="hint">{sizes.length * colours.length} items will be created.</div>
+              <div className="hint">{sizes.length * colours.length} items will be created. Pieces in opening stock: <b>{colours.reduce((sum, c) => sum + sizes.reduce((n, s) => n + (Number(grid[`${c}|${s}`]) || 0), 0), 0)}</b>.</div>
               <div className="f" style={{ maxWidth: 320, marginTop: 8 }}>
                 <label htmlFor="e-bunch">Pieces per bunch (optional)</label>
                 <input id="e-bunch" type="number" min="2" max="500" placeholder="e.g. 6" value={bunchIn} onChange={(e) => setBunchIn(e.target.value)} />
