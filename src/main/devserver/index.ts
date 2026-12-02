@@ -121,7 +121,12 @@ export async function startDevServer(root: string, log: (m: string) => void = co
     const payload: LicencePayload = {
       v: 1, key, machine, shop: shop['name'], plan: shop['plan'], mode: shop['mode'], counters: shop['counters'] ?? 1, kind: 'full', expires: licenceExpires!, issued: licenceIssued!
     }
-    return { licence: signLicence(payload, cfg!.privatePem) }
+    // the same reply as the real server: the licence and the shop's details (the app fills Settings and the setup wizard from them)
+    return {
+      licence: signLicence(payload, cfg!.privatePem),
+      shop: { name: shop['name'], description: shop['description'] ?? '', contactNumber: shop['contactNumber'], gstin: shop['gstin'] ?? '', address: shop['address'] },
+      owner: { fullName: owner['fullName'], mobile: owner['mobile'] }
+    }
   }
 
   /* ---------- check-in: a fresh licence from what MongoDB holds now (renewals, plan changes) ---------- */
