@@ -3,7 +3,7 @@ import { Pills, Thumb } from '../components/Parts'
 import { Icon } from '../components/Icon'
 import { formatRupees, toPaise } from '@shared/money'
 import {
-  ALT_NEXT, ALT_STATUS, ALT_WORKS, altDue, readyMessage, type AltContext, type AltJobDto, type AltKpis, type GarmentChoice, type TailorDto
+  ALT_NEXT, ALT_STATUS, ALT_WORKS, altDue, /* WHATSAPP-FUTURE: readyMessage, */ type AltContext, type AltJobDto, type AltKpis, type GarmentChoice, type TailorDto
 } from '@shared/alterations'
 import type { PayMode } from '@shared/billing'
 import type { StaffPublic } from '@shared/types'
@@ -19,7 +19,7 @@ const TABS = [['open', 'Open'], ['late', 'Late'], ['delivered', 'Delivered']] as
 type Dlg =
   | { t: 'new' }
   | { t: 'tag'; jobs: AltJobDto[] }
-  | { t: 'wa'; job: AltJobDto }
+  // WHATSAPP-FUTURE: | { t: 'wa'; job: AltJobDto }
   | { t: 'pay'; job: AltJobDto }
   | { t: 'tailors' }
   | { t: 'receipt'; bill: BillDto; ctx: BillingContext }
@@ -71,7 +71,8 @@ export function Alterations(_props: { user: StaffPublic }) {
     if (!r) return
     void load()
     if (r.status === 'with_tailor') setMsg({ ok: true, text: `${r.no} sent to ${r.tailorName}.` })
-    else if (r.status === 'ready') setDlg({ t: 'wa', job: r })
+    // WHATSAPP-FUTURE: was setDlg({ t: 'wa', job: r }), the "tell the customer it is ready" WhatsApp dialog
+    else if (r.status === 'ready') setMsg({ ok: true, text: `${r.no} is ready for pickup.` })
     else setMsg({ ok: true, text: `${r.no} handed over.` })
   }
 
@@ -107,7 +108,7 @@ export function Alterations(_props: { user: StaffPublic }) {
                         <div className="sub">{a.tailorName} · due {altDue(a.dueAt)}{a.late && <> <span className="chip bad">Late</span></>}</div>
                         <div className="row" style={{ marginTop: 12, alignItems: 'center' }}>
                           <button className="btn sm" onClick={() => setDlg({ t: 'tag', jobs: [a] })}>Tag</button>
-                          {a.status === 'ready' && <button className="btn sm" onClick={() => setDlg({ t: 'wa', job: a })}>WhatsApp</button>}
+                          {/* WHATSAPP-FUTURE: {a.status === 'ready' && <button className="btn sm" onClick={() => setDlg({ t: 'wa', job: a })}>WhatsApp</button>} */}
                           <span className="grow" />
                           {ALT_NEXT[a.status] && (
                             <button className="btn p" disabled={due && !ctx?.canCollect} title={due && !ctx?.canCollect ? 'The cashier collects the charge' : undefined} onClick={() => void next(a)}>
@@ -144,7 +145,7 @@ export function Alterations(_props: { user: StaffPublic }) {
                       </button>
                     )}
                     <button className="btn sm" onClick={() => setDlg({ t: 'tag', jobs: [a] })}>Tag</button>
-                    {a.status === 'ready' && <button className="btn sm" onClick={() => setDlg({ t: 'wa', job: a })}>WhatsApp</button>}
+                    {/* WHATSAPP-FUTURE: {a.status === 'ready' && <button className="btn sm" onClick={() => setDlg({ t: 'wa', job: a })}>WhatsApp</button>} */}
                   </div></td>
                 </tr>
               )
@@ -155,7 +156,7 @@ export function Alterations(_props: { user: StaffPublic }) {
 
       {dlg?.t === 'new' && ctx && <NewAlteration ctx={ctx} onClose={() => setDlg(null)} onSaved={(j) => { setDlg({ t: 'tag', jobs: [j] }); void load(); void loadCtx() }} />}
       {dlg?.t === 'tag' && ctx && <TagModal jobs={dlg.jobs} ctx={ctx} onClose={() => setDlg(null)} />}
-      {dlg?.t === 'wa' && ctx && <WaModal job={dlg.job} ctx={ctx} onClose={() => setDlg(null)} />}
+      {/* WHATSAPP-FUTURE: {dlg?.t === 'wa' && ctx && <WaModal job={dlg.job} ctx={ctx} onClose={() => setDlg(null)} />} */}
       {dlg?.t === 'pay' && (
         <PayModal job={dlg.job} onClose={() => setDlg(null)}
           onDone={(job, bill, bctx) => { setDlg(bill && bctx ? { t: 'receipt', bill, ctx: bctx } : null); void load(); announce(); setMsg({ ok: true, text: `${job.no} paid and handed over.` }) }}
@@ -170,6 +171,7 @@ export function Alterations(_props: { user: StaffPublic }) {
 
 /* ---------- dialogs ---------- */
 
+/* WHATSAPP-FUTURE: the "Tell the customer it is ready" dialog (opens WhatsApp with the message ready; staff press Send)
 function WaModal({ job, ctx, onClose }: { job: AltJobDto; ctx: AltContext; onClose: () => void }) {
   const text = readyMessage(job, ctx.shop)
   return (
@@ -183,7 +185,7 @@ function WaModal({ job, ctx, onClose }: { job: AltJobDto; ctx: AltContext; onClo
     </Modal>
   )
 }
-
+*/
 function PayModal({ job, onClose, onDone, onNoDay: _onNoDay }: {
   job: AltJobDto; onClose: () => void; onNoDay: () => void
   onDone: (job: AltJobDto, bill: BillDto | null, ctx: BillingContext | null) => void

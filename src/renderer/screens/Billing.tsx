@@ -3,7 +3,7 @@ import { calc } from '@shared/calc'
 import { coinPaise, maxCoinsFor } from '@shared/coins'
 import { cleanAmountInput, formatRupees, toPaise } from '@shared/money'
 import { sizesText, type CustomerListRow } from '@shared/customers'
-import { receiptText, whatsappText } from '@shared/receipt'
+import { receiptText /* WHATSAPP-FUTURE: , whatsappText */ } from '@shared/receipt'
 import type { BillDto, BillingContext, BillLineInput, CustomerDto, HeldBillDto, PayMode, SellableVariant } from '@shared/billing'
 import type { CreditNoteDto } from '@shared/returns'
 import type { AltContext, AltJobDto } from '@shared/alterations'
@@ -12,7 +12,7 @@ import type { StaffPublic } from '@shared/types'
 import { CustomerForm } from './Customers'
 import { CustomerBox } from '../CustomerBox'
 import { removeScannedPiece } from '@shared/serials'
-import { cleanMobile, isIndianMobile } from '@shared/mobile'
+import { /* WHATSAPP-FUTURE: cleanMobile, */ isIndianMobile } from '@shared/mobile'
 import { fmtDate, Modal, useMsg, useScanFocus } from '../ui'
 import { BrowseItems, Categories } from './BrowseItems'
 import { Icon } from '../components/Icon'
@@ -480,7 +480,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
             onPick={(cu) => { setMobile(cu.mobile); setMiss(false); void findCustomer(cu.mobile).then((ok) => { if (ok) setDlg(null) }) }} />
           {miss && <div className="row" style={{ alignItems: 'center' }}><span className="sub grow">No customer with this number.</span><button className="btn sm p" onClick={() => setDlg({ t: 'customer' })}>Add customer</button></div>}
           {!mobile.trim() && <CustomerList onPick={(m) => { setMobile(m); setMiss(false); void findCustomer(m).then((ok) => { if (ok) setDlg(null) }) }} />}
-          <div className="hint">Walk-in? Leave it empty. The mobile is needed only for an alteration, coins, a credit note or WhatsApp.{ctx?.coins.on ? ' Add it to earn coins.' : ''}</div>
+          <div className="hint">Walk-in? Leave it empty. The mobile is needed only for an alteration, coins, a credit note.{ctx?.coins.on ? ' Add it to earn coins.' : ''}</div>
           <div className="mfoot">
             <button className="btn" onClick={() => { dropCustomer(); setDlg(null) }}>Walk-in customer</button>
             <button className="btn p" onClick={() => setDlg({ t: 'customer' })}>+ New customer</button>
@@ -699,19 +699,21 @@ export function ReceiptModal({ bill, ctx, onNew }: { bill: BillDto; ctx: Billing
       setTags({ jobs, actx })
     } catch { /* the receipt stays open */ }
   }
+/* WHATSAPP-FUTURE: send the bill on WhatsApp (a walk-in has no number on the bill: ask for it here)
   // A walk-in has no number on the bill: ask for it here, only when the shop wants to send the bill on WhatsApp.
   const [typed, setTyped] = useState('')
   const mobile = bill.customer?.mobile ?? (isIndianMobile(typed) ? typed : null)
   const noConsent = !!bill.customer && bill.customer.waConsent === false // they have not agreed to WhatsApp bills
   const wa = mobile && !noConsent ? `https://wa.me/91${mobile}?text=${encodeURIComponent(whatsappText(bill, ctx.shop))}` : null
+*/
   return (
     <Modal title="Receipt" wide onClose={onNew}>
       <PaidHeader bill={bill} />
       <div className="receipt" aria-label="Receipt">{receiptText(bill, ctx.shop, ctx.gstScheme)}</div>
       {printMsg}
       <div className="mfoot">
-        {!bill.customer?.mobile && bill.type === 'sale' && <input aria-label="Customer mobile for WhatsApp" inputMode="numeric" maxLength={10} placeholder="Mobile to send on WhatsApp" style={{ width: 190 }} value={typed} onChange={(e) => setTyped(cleanMobile(e.target.value))} />}
-        {wa ? <a className="btn" href={wa} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a> : <button className="btn" disabled title={noConsent ? 'This customer has not agreed to WhatsApp bills. Edit the customer to record their consent.' : "Type the customer's 10-digit mobile to send the bill on WhatsApp"}>Send on WhatsApp</button>}
+        {/* WHATSAPP-FUTURE: {!bill.customer?.mobile && bill.type === 'sale' && <input aria-label="Customer mobile for WhatsApp" inputMode="numeric" maxLength={10} placeholder="Mobile to send on WhatsApp" style={{ width: 190 }} value={typed} onChange={(e) => setTyped(cleanMobile(e.target.value))} />} */}
+        {/* WHATSAPP-FUTURE: {wa ? <a className="btn" href={wa} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a> : <button className="btn" disabled title={noConsent ? 'This customer has not agreed to WhatsApp bills. Edit the customer to record their consent.' : "Type the customer's 10-digit mobile to send the bill on WhatsApp"}>Send on WhatsApp</button>} */}
         <button className="btn" onClick={() => void runP(() => window.api.print.receipt(bill.id), 'Sent to the receipt printer.')}>Print receipt</button>
         {bill.alterations?.length ? <button className="btn" onClick={() => void showTags()}>Print tailor tag</button> : null}
         <button className="btn p" autoFocus onClick={onNew}>New bill</button>

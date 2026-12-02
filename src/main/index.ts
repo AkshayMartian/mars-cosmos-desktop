@@ -1,4 +1,4 @@
-import { app, BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow /* WHATSAPP-FUTURE: , shell */ } from 'electron'
 import { startLogoSync, storedIcon } from './logo'
 import icon from '../../build/icon.ico?asset'
 import { join } from 'node:path'
@@ -29,8 +29,8 @@ function createWindow(): void {
     }
   })
   win.once('ready-to-show', () => win.show())
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://wa.me/')) void shell.openExternal(url) // WhatsApp click-to-chat only
+  win.webContents.setWindowOpenHandler(() => { // WHATSAPP-FUTURE: ({ url }) when wa.me links are opened again
+    // WHATSAPP-FUTURE: if (url.startsWith('https://wa.me/')) void shell.openExternal(url) // WhatsApp click-to-chat only
     return { action: 'deny' }
   })
 

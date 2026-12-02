@@ -9,7 +9,7 @@ import { cleanMobile } from '@shared/mobile'
 import { MobileHint, Modal, useMsg } from '../ui'
 import type { CSSProperties } from 'react'
 import { Icon } from '../components/Icon'
-import { Avatar, Thumb, Toggle } from '../components/Parts'
+import { Avatar, Thumb /* WHATSAPP-FUTURE: , Toggle */ } from '../components/Parts'
 import type { BillDto } from '@shared/billing'
 
 type Dlg = { t: 'form'; editing: CustomerProfile | null } | { t: 'delete' } | null
@@ -54,8 +54,10 @@ export function Customers({ user, go }: { user: StaffPublic; go?: (v: MenuId, in
     void window.api.customers.get(selId).then(setProfile, () => { setSelId(null); setProfile(null) })
   }, [selId, tick])
 
+/* WHATSAPP-FUTURE: birthday / anniversary wish message on WhatsApp
   const wish = (c: CelebrationDto) =>
     `https://wa.me/91${c.mobile}?text=${encodeURIComponent(`Dear ${c.name}, happy ${c.kind === 'birthday' ? 'birthday' : 'anniversary'} from all of us at ${shop}! Visit us this week for a special surprise.`)}`
+*/
 
   async function remove() {
     if (!profile) return
@@ -73,9 +75,11 @@ export function Customers({ user, go }: { user: StaffPublic; go?: (v: MenuId, in
           {today.map((c) => (
             <div key={c.id + c.kind} className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
               <span><b>{c.name}</b> · {c.kind === 'birthday' ? 'Birthday' : 'Anniversary'} · {spaced(c.mobile)}</span>
+              {/* WHATSAPP-FUTURE: Send wish on WhatsApp (needs offersConsent)
               {c.offersConsent
                 ? <a className="btn sm" href={wish(c)} target="_blank" rel="noopener noreferrer">Send wish on WhatsApp</a>
                 : <button className="btn sm" disabled title="This customer has not agreed to offers and wishes">No consent to send wishes</button>}
+              */}
             </div>
           ))}
         </div>
@@ -161,19 +165,21 @@ function usePhotos(names: string[]): Record<string, string> {
   return photos
 }
 
-function Detail({ p, shop, canDelete, onBill, onEdit, onDelete, onSaved }: { p: CustomerProfile; shop: string; canDelete: boolean; onBill?: () => void; onEdit: () => void; onDelete: () => void; onSaved: () => void }) {
+// WHATSAPP-FUTURE: `shop` and `onSaved` are used again by the WhatsApp offer and the offers switch
+function Detail({ p, canDelete, onBill, onEdit, onDelete }: { p: CustomerProfile; shop?: string; canDelete: boolean; onBill?: () => void; onEdit: () => void; onDelete: () => void; onSaved?: () => void }) {
   const sizes = sizesText(p.sizes)
   const bought = useBought(p.mobile)
   const photos = usePhotos((bought ?? []).map((x) => x.name))
-  const [busy, setBusy] = useState(false)
+  // WHATSAPP-FUTURE: const [busy, setBusy] = useState(false)
   const dates = [
     ...(p.birthday ? [{ kind: 'Birthday', when: showBirthDate(p.birthday) }] : []),
     ...(p.anniversary ? [{ kind: 'Anniversary', when: showBirthDate(p.anniversary) }] : [])
   ]
+/* WHATSAPP-FUTURE: WhatsApp offer link and the offers switch on Upcoming (the same as the "offers and wishes" consent in Edit)
   const offer = p.offersConsent
     ? `https://wa.me/91${p.mobile}?text=${encodeURIComponent(`Dear ${p.name}, a special offer for you at ${shop}! Visit us this week.`)}`
     : null
-  /** The switch on a birthday / anniversary is the customer's "offers and wishes on WhatsApp" choice (the same as in Edit). */
+  // The switch on a birthday / anniversary is the customer's offers and wishes on WhatsApp choice (the same as in Edit).
   async function setOffers(on: boolean) {
     setBusy(true)
     try {
@@ -182,9 +188,12 @@ function Detail({ p, shop, canDelete, onBill, onEdit, onDelete, onSaved }: { p: 
         sizes: p.sizes, notes: p.notes, gstin: p.gstin, waConsent: p.waConsent, offersConsent: on
       })
       onSaved()
-    } catch { /* unchanged; Edit shows the reason */ }
+    } catch {
+      // unchanged; Edit shows the reason
+    }
     setBusy(false)
   }
+*/
   return (
     <>
       <div className="row" style={{ alignItems: 'center', gap: 16, flexWrap: 'nowrap' }}>
@@ -193,9 +202,11 @@ function Detail({ p, shop, canDelete, onBill, onEdit, onDelete, onSaved }: { p: 
           <h2 className="cname">{p.name}</h2>
           <div className="muted csub">{spaced(p.mobile)}{dates[0] ? ` · ${dates[0].kind} ${dates[0].when}` : ''}</div>
         </div>
+        {/* WHATSAPP-FUTURE: WhatsApp offer
         {offer
           ? <a className="btn" href={offer} target="_blank" rel="noopener noreferrer"><Icon name="wa" />WhatsApp offer</a>
           : <button className="btn" disabled title="This customer has not agreed to offers"><Icon name="wa" />WhatsApp offer</button>}
+        */}
         {onBill && <button className="btn p" onClick={onBill}>Start bill</button>}
       </div>
       <div className="stat3">
@@ -223,8 +234,8 @@ function Detail({ p, shop, canDelete, onBill, onEdit, onDelete, onSaved }: { p: 
           {dates.map((d) => (
             <div key={d.kind} className="upc">
               <span className="upc-i"><Icon name="gift" size={24} /></span>
-              <div className="grow"><b>{d.kind} {d.when}</b><small>Greeting + offer on WhatsApp{p.offersConsent ? '' : ' (off: customer has not agreed)'}</small></div>
-              <Toggle on={p.offersConsent} label={`Greeting and offers on WhatsApp for ${p.name}`} onChange={(on) => { if (!busy) void setOffers(on) }} />
+              <div className="grow"><b>{d.kind} {d.when}</b>{/* WHATSAPP-FUTURE: <small>Greeting + offer on WhatsApp{p.offersConsent ? '' : ' (off: customer has not agreed)'}</small> */}</div>
+              {/* WHATSAPP-FUTURE: <Toggle on={p.offersConsent} label={`Greeting and offers on WhatsApp for ${p.name}`} onChange={(on) => { if (!busy) void setOffers(on) }} /> */}
             </div>
           ))}
         </div>
@@ -290,10 +301,12 @@ export function CustomerForm({ editing, mobile, onClose, onSaved }: { editing: C
         {f.anniversary.length >= 5 && problem('anniversary') && <div className="sub" role="alert" style={{ color: 'var(--bad)', fontWeight: 600 }}>{problem('anniversary')}</div>}
       </div>
       <details className="cmore" open={!!editing}>
-        <summary>More details · WhatsApp consent, notes, GSTIN</summary>
+        <summary>More details · notes, GSTIN</summary>
+        {/* WHATSAPP-FUTURE: consent to WhatsApp bills, offers and wishes
         <label className="check"><input type="checkbox" checked={f.waConsent} onChange={(e) => setF({ ...f, waConsent: e.target.checked })} /> Send my bill on WhatsApp</label>
         <label className="check"><input type="checkbox" checked={f.offersConsent} onChange={(e) => setF({ ...f, offersConsent: e.target.checked })} /> Send me offers and birthday wishes</label>
         <span className="hint">Ask the customer and tick only if they agree. Saved with today's date and your name.</span>
+        */}
         <div className="row">
           <div className="f"><label htmlFor="cu-no">Notes</label><input id="cu-no" value={f.notes} onChange={text('notes')} /></div>
           <div className="f"><label htmlFor="cu-g">GSTIN (business bills only)</label><input id="cu-g" maxLength={15} value={f.gstin} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} /></div>

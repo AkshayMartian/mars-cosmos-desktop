@@ -11,8 +11,8 @@ export interface TourStep {
 
 const MENU_TEXT: Partial<Record<MenuId, { title: string; text: string }>> = {
   dashboard: { title: 'Dashboard', text: 'Your shop at a glance: sales, bills, best sellers, payment mix, low stock and the bills of today. Pick Today, 7 days or 30 days.' },
-  billing: { title: 'Billing', text: 'Scan a sticker or search an item, pick the customer, take payment, print or WhatsApp the bill. Press F1 from any screen to jump here.' },
-  bills: { title: 'Bills', text: 'Find any past bill, reprint it, send it on WhatsApp, or cancel it (cancelling needs permission).' },
+  billing: { title: 'Billing', text: 'Scan a sticker or search an item, pick the customer, take payment and print the bill. Press F1 from any screen to jump here.' },
+  bills: { title: 'Bills', text: 'Find any past bill, reprint it, or cancel it (cancelling needs permission).' },
   returns: { title: 'Return / exchange', text: 'Search the old bill by number, name or mobile, pick what is coming back, and swap it or issue a credit note. Stock is corrected by itself.' },
   alterations: { title: 'Alterations', text: 'Book a tailoring job against a bill, print the tag, and track it from received to delivered.' },
   products: { title: 'Products', text: 'Add a product once with all its sizes and colours. Every size and colour gets its own barcode. You can also import from Excel.' },
@@ -23,7 +23,7 @@ const MENU_TEXT: Partial<Record<MenuId, { title: string; text: string }>> = {
   customers: { title: 'Customers', text: 'Customer profiles, sizes, birthdays and coins. Add the mobile number at billing to build this list.' },
   reports: { title: 'Reports', text: 'Sales, GST summary, dead stock and staff commission. Export to Excel or PDF for your CA.' },
   dayend: { title: 'Day end', text: 'Count the cash, enter expenses and close the day. A backup is taken when you close.' },
-  settings: { title: 'Settings', text: 'Shop details, GST, receipt, printers, staff PINs, WhatsApp, backup and the licence. Only the owner can open this.' }
+  settings: { title: 'Settings', text: 'Shop details, GST, receipt, printers, staff PINs, backup and the licence. Only the owner can open this.' }
 }
 
 /** `visible` = the menu ids this person actually sees (from menuFor), so the tour never points at something missing. */
