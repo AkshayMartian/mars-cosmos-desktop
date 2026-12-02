@@ -128,7 +128,11 @@ export function Returns({ onOpenBill }: { onOpenBill?: (billId: string) => void 
 
   return (
     <>
-      <div className="head"><div><h1>Return / exchange</h1><div className="sub">Find the bill, choose what comes back, optionally add new items.</div></div></div>
+      <div className="head">
+        <div><h1>Return / exchange</h1><div className="sub">Find the bill, choose what comes back, optionally add new items.</div></div>
+        {/* from the bill back to the search, or from the search results back to the start */}
+        {(bill || found !== null) && <button className="btn" onClick={back}>← Back{bill ? ' to search' : ''}</button>}
+      </div>
       {node}
       {!bill ? (
         <div className="panel">
@@ -174,7 +178,7 @@ export function Returns({ onOpenBill }: { onOpenBill?: (billId: string) => void 
         <div className="cols">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div className="panel">
-              <div className="head"><h2>Items coming back · <span className="mono">{bill.no}</span></h2><button className="btn sm" onClick={back}>Other bill</button></div>
+              <div className="head"><h2>Items coming back · <span className="mono">{bill.no}</span></h2></div>
               <div className="sub">{fmtDay(bill.at)} · {bill.customerName ?? 'Walk-in'} · {formatRupees(bill.grand)}</div>
               {bill.overWindow && (
                 <div className="banner">
