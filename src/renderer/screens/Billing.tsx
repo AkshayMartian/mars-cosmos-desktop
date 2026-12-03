@@ -71,7 +71,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
   const [heldCount, setHeldCount] = useState(0)
   const [cat, setCat] = useState('') // Browse items: category
   /** The mode the Payment dialog starts with (Cash / UPI / Card under the bill); split payments are still made there. */
-  const [payFirst, setPayFirst] = useState<PayMode>('cash')
+  const payFirst: PayMode = 'cash' // the payment window opens on Cash; the mode (and any split) is chosen there
   const [notes, setNotes] = useState<CreditNoteDto[]>([])
   const [altCtx, setAltCtx] = useState<AltContext | null>(null)
   const [alts, setAlts] = useState<Record<string, AltDraft>>(saved?.alts ?? {})
@@ -185,7 +185,8 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
   function setQty(i: number, d: number) {
     const l = cart[i]
     if (!l || l.serials) return // a piece you have scanned stays: to change it, remove the whole row and scan again
-    const next = Math.max(1, l.qty + d)
+    if (l.qty + d < 1) return remove(i) // − on the last piece takes the item off the bill (a scanned piece comes off with Scan to remove)
+    const next = l.qty + d
     if (next > l.v.stock) return setMsg({ ok: false, text: `Only ${l.v.stock} of ${l.v.label} in stock.` })
     setMsg(null)
     setCart((c) => c.map((x, j) => (j === i ? { ...x, qty: next, disc: cleanAmountInput(x.disc, (x.v.price * next) / 100) } : x)))
@@ -407,6 +408,10 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
               </button>
             </div>
           )}
+          <div className="scanbar" role="group" aria-label="Scan mode">
+            <button className={`btn sm${scanMode === 'add' ? ' p' : ''}`} aria-pressed={scanMode === 'add'} onClick={() => pickMode(scanMode === 'add' ? 'normal' : 'add')}>Scan to add</button>
+            <button className={`btn sm${removing ? ' p' : ''}`} aria-pressed={removing} onClick={() => pickMode(removing ? 'normal' : 'remove')}>Scan to remove</button>
+          </div>
           {ctx && ctx.salespeople.length > 1 && (
             <div className="row bsold" style={{ alignItems: 'center' }}>
               <label htmlFor="salesBy" className="sub">Sold by</label>
@@ -419,30 +424,29 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
           <div className="lines">
             {cart.length ? totals.lines.slice(0, cart.length).map((l, i) => {
               const line = cart[i]!
+              const alt = alts[line.v.id]
+              const disc = toPaise(line.disc)
               return (
-                <div className="line" key={line.key}>
-                  <Thumb src={photos[line.v.id] ?? null} />
-                  <div className="grow">
-                    <div className="row" style={{ alignItems: 'flex-start', gap: 6, flexWrap: 'nowrap' }}>
-                      <b className="grow">{line.v.name}</b>
+                <div className="line cl" key={line.key}>
+                  <Thumb src={photos[line.v.id] ?? null} size={38} />
+                  <div className="cmain">
+                    <div className="ctop">
+                      <b className="cname" title={line.v.name}>{line.v.name}</b>
                       <b className="num">{formatRupees(l.total)}</b>
                     </div>
-                    <small>{line.v.colour} · {line.v.size} · <span className="mono">{line.bunch ?? line.v.barcode}</span>{line.bunch ? ` · bunch of ${line.qty}` : ''} · {line.v.stock} in stock · GST {l.rate}%</small>
-                    {line.serials && <small className="mono" aria-label="Serial numbers">Serial {line.serials.join(', ')}</small>}
-                    <div className="lact">
+                    <div className="cbot">
+                      <small className="cdet" title={`${line.v.colour} · ${line.v.size} · ${line.bunch ?? line.v.barcode} · ${line.v.stock} in stock · GST ${l.rate}%`}>
+                        {line.v.colour} · {line.v.size} · <span className="mono">{line.bunch ?? line.v.barcode}</span>{line.bunch ? ` · bunch of ${line.qty}` : ''}{line.serials ? <> · Serial {line.serials.join(', ')}</> : null}
+                        {disc > 0 && <span className="ctag good"> · Disc −{formatRupees(disc)}</span>}
+                        {alt && <span className="ctag good"> · ✂ Alteration</span>}
+                      </small>
                       {line.serials
-                        ? <span className="num"><b>× {line.qty}</b></span>
-                        : <span className="qty"><button aria-label="Less" onClick={() => setQty(i, -1)}>−</button><span className="num">{line.qty}</span><button aria-label="More" onClick={() => setQty(i, 1)}>+</button></span>}
-                      <span className="muted num" style={{ fontSize: 11 }}>× {formatRupees(line.v.price)}</span>
-                      <input className="ldisc" type="text" inputMode="decimal" autoComplete="off" placeholder="Disc ₹" aria-label="Line discount" title="Discount on this item, in ₹" value={line.disc} onChange={(e) => setLineDisc(i, e.target.value)} />
-                      <button className="btn sm" aria-label="Remove" title="Remove the whole row" onClick={() => remove(i)}>✕</button>
+                        ? <span className="num cqty"><b>× {line.qty}</b></span>
+                        : <span className="qty cqty"><button aria-label="Less" onClick={() => setQty(i, -1)}>−</button><span className="num">{line.qty}</span><button aria-label="More" onClick={() => setQty(i, 1)}>+</button></span>}
                     </div>
                     <div className="lact">
-                      {line.serials && <button className="btn sm" onClick={() => pickMode('add')}>Scan to add</button>}
-                      {line.serials && <button className="btn sm" onClick={() => pickMode('remove')}>Scan to remove</button>}
-                      {alts[line.v.id]
-                        ? <button className="chip good" style={{ border: 0, cursor: 'pointer' }} onClick={() => openAlt(line.v.id)}>✂ Alteration: {alts[line.v.id]!.form.work.join(', ')}</button>
-                        : <button className="btn sm" onClick={() => openAlt(line.v.id)}>✂ Alteration</button>}
+                      <input className="ldisc" type="text" inputMode="decimal" autoComplete="off" placeholder="Disc ₹" aria-label="Line discount" title="Discount on this item, in ₹" value={line.disc} onChange={(e) => setLineDisc(i, e.target.value)} />
+                      <button className="btn sm" title="Alteration on this item" onClick={() => openAlt(line.v.id)}>✂ Alteration</button>
                     </div>
                   </div>
                 </div>
@@ -460,9 +464,6 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
 
           <BillPreview amountsOnly cart={cart} charges={charges} totals={totals} scheme={scheme} gstTotal={gstTotal} coinsN={coinsN} customer={null} label="Total" />
           {approval.current && <span className="chip good">Approved by {ctx?.approvers.find((a) => a.id === approval.current?.staffId)?.name}</span>}
-          <div className="pay" role="group" aria-label="Payment mode">
-            {MODES.map((m) => <button key={m.k} type="button" className={`btn${payFirst === m.k ? ' on' : ''}`} aria-pressed={payFirst === m.k} onClick={() => setPayFirst(m.k)}>{m.label}</button>)}
-          </div>
           <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
             <button className="btn grow" onClick={() => void hold()}>Hold</button>
             <button className="btn grow" onClick={() => setDlg({ t: 'disc' })}>Discount{totals.billDisc > 0 || coinsN > 0 ? ' ✓' : ''}</button>
