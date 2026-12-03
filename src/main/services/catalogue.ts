@@ -24,7 +24,7 @@ export function listProducts(q = '', categoryId = '', archived = false): Product
   const rows = getDb()
     .prepare(
       `SELECT p.id,p.name,p.brand,p.category_id AS categoryId,c.name AS categoryName,
-              v.size,v.colour,v.mrp,v.cost,COALESCE(s.qty,0) AS stock
+              v.size,v.colour,v.mrp,v.cost,v.min_stock AS minStock,COALESCE(s.qty,0) AS stock
        FROM products p
        JOIN categories c ON c.id=p.category_id
        JOIN variants v ON v.product_id=p.id
@@ -36,7 +36,7 @@ export function listProducts(q = '', categoryId = '', archived = false): Product
     )
     .all(archived ? 0 : 1, categoryId, categoryId, ...m.args, exact, exact) as {
     id: string; name: string; brand: string; categoryId: string; categoryName: string
-    size: string; colour: string; mrp: number; cost: number; stock: number
+    size: string; colour: string; mrp: number; cost: number; minStock: number; stock: number
   }[]
   const role = (() => { try { return current().role } catch { return null } })()
   const seeCost = role === 'owner' || role === 'manager' // what the shop paid is not for the counter
@@ -45,11 +45,12 @@ export function listProducts(q = '', categoryId = '', archived = false): Product
   for (const r of rows) {
     let p = out.get(r.id)
     if (!p) {
-      p = { id: r.id, name: r.name, brand: r.brand, categoryId: r.categoryId, categoryName: r.categoryName, sizes: [], colours: [], stock: 0, mrp: r.mrp, cost: seeCost ? r.cost : null, costMax: seeCost ? r.cost : null }
+      p = { id: r.id, name: r.name, brand: r.brand, categoryId: r.categoryId, categoryName: r.categoryName, sizes: [], colours: [], stock: 0, mrp: r.mrp, cost: seeCost ? r.cost : null, costMax: seeCost ? r.cost : null, variants: [] }
       out.set(r.id, p)
     }
     if (!p.sizes.includes(r.size)) p.sizes.push(r.size)
     if (!p.colours.includes(r.colour)) p.colours.push(r.colour)
+    p.variants.push({ size: r.size, colour: r.colour, stock: r.stock, minStock: r.minStock })
     p.stock += r.stock
     if (seeCost) { p.cost = Math.min(p.cost!, r.cost); p.costMax = Math.max(p.costMax!, r.cost) }
   }

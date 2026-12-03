@@ -21,6 +21,8 @@ export interface ProductListRow {
   /** Lowest and highest cost of its items; null when the signed-in user may not see costs (only owner and manager can). */
   cost: Paise | null
   costMax: Paise | null
+  /** One entry per size and colour, for the stock matrix on the product card. */
+  variants: { size: string; colour: string; stock: number; minStock: number }[]
 }
 
 export interface VariantDto {
