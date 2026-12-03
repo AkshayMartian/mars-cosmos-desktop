@@ -205,7 +205,6 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
   const [cats, setCats] = useState<CategoryDto[]>([])
   const [head, setHead] = useState({ name: '', brand: '', categoryId: '' })
   const [prices, setPrices] = useState<Record<string, { mrp: string; sale: string }>>({})
-  const [codes, setCodes] = useState<Record<string, string>>({})
   const [photoByColour, setPhotoByColour] = useState<Record<string, ProductPhotoDto>>({})
   const [confirmArchive, setConfirmArchive] = useState(false)
   const [bought, setBought] = useState<ProductPurchaseRow[]>([]) // read-only: where this product was bought (each stock-in has its own supplier)
@@ -219,7 +218,6 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
     setP(d)
     setHead({ name: d.name, brand: d.brand, categoryId: d.categoryId })
     setPrices(Object.fromEntries(d.variants.map((v) => [v.id, { mrp: String(v.mrp / 100), sale: String(v.salePrice / 100) }])))
-    setCodes(Object.fromEntries(d.variants.map((v) => [v.id, v.brandBarcode ?? ''])))
     const list = await window.api.catalogue.photos(id).catch(() => [] as ProductPhotoDto[])
     setPhotoByColour(Object.fromEntries(list.map((p) => [p.colour, p])))
     setBought(await window.api.stock.productPurchases(id).catch(() => [] as ProductPurchaseRow[]))
@@ -299,15 +297,11 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
           <div className="hint" style={{ marginBottom: 8 }}>Every piece has its own serial number. Stickers carry the barcode and the serial, and Billing scans each piece.</div>
           <div className="tw">
             <table>
-              <thead><tr><th>Colour</th><th>Size</th><th>Barcode</th><th>Brand barcode</th><th className="r">Stock</th><th>MRP ₹</th><th>Sale ₹</th></tr></thead>
+              <thead><tr><th>Colour</th><th>Size</th><th>Barcode</th><th className="r">Stock</th><th>MRP ₹</th><th>Sale ₹</th></tr></thead>
               <tbody>
                 {p.variants.map((v) => (
                   <tr key={v.id}>
                     <td>{v.colour}</td><td>{v.size}</td><td className="mono">{v.barcode}</td>
-                    <td>
-                      <input style={{ width: 150 }} aria-label="Brand barcode" disabled={!canEdit} value={codes[v.id] ?? ''} onChange={(e) => setCodes({ ...codes, [v.id]: e.target.value })}
-                        onBlur={() => (codes[v.id] ?? '') !== (v.brandBarcode ?? '') && void run(() => window.api.catalogue.brandBarcode(v.id, codes[v.id] ?? ''), 'Brand barcode saved').then(load)} />
-                    </td>
                     <td className="r num">{v.stock}</td>
                     <td><input type="number" style={{ width: 110 }} aria-label="MRP" disabled={!canEdit} value={prices[v.id]?.mrp ?? ''} onChange={(e) => setPrices({ ...prices, [v.id]: { ...prices[v.id]!, mrp: e.target.value } })} /></td>
                     <td><input type="number" style={{ width: 110 }} aria-label="Sale price" disabled={!canEdit} value={prices[v.id]?.sale ?? ''} onChange={(e) => setPrices({ ...prices, [v.id]: { ...prices[v.id]!, sale: e.target.value } })} /></td>
