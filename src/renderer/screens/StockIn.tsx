@@ -155,7 +155,7 @@ export function StockIn({ onNewProduct, canAddProduct, onStickers }: { onNewProd
   )
 }
 
-function SupplierModal({ onClose, onSaved }: { onClose: () => void; onSaved: (s: SupplierDto) => void }) {
+export function SupplierModal({ onClose, onSaved }: { onClose: () => void; onSaved: (s: SupplierDto) => void }) {
   const [f, setF] = useState({ name: '', mobile: '', gstin: '' })
   const { run, node } = useMsg()
   const save = async () => { const s = await run(() => window.api.stock.addSupplier(f)); if (s) onSaved(s) }

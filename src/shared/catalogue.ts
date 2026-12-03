@@ -63,6 +63,9 @@ export interface NewProductInput {
   gstRate?: number | null
   /** pieces per bunch (2 or more): the opening stock is packed into bunches of this size, each with ONE barcode; any rest stays single pieces */
   bunchSize?: number | null
+  /** optional: who the opening stock was bought from (and their bill no). With a supplier, the opening stock is also recorded as a purchase from them, so Stock in history and the product's "Bought from" show it */
+  supplierId?: string | null
+  supplierBillNo?: string
   /** opening stock keyed "colour|size" */
   opening: Record<string, number>
   /** photo per colour: { colour: file name returned by the photo chooser }. Optional; every colour may have its own */
@@ -121,6 +124,17 @@ export interface StockInInput {
 
 /** Start of the refusal when a supplier bill number was entered before; the screen asks "save anyway?" */
 export const DUPLICATE_PURCHASE = 'Duplicate purchase:'
+
+/** One stock-in line of a product: who it was bought from, when, how many (cost only for the owner and manager). */
+export interface ProductPurchaseRow {
+  at: string
+  supplier: string | null
+  billNo: string | null
+  colour: string
+  size: string
+  qty: number
+  cost: Paise | null
+}
 
 export interface PurchaseRow {
   id: string

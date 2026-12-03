@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { gstRate } from '@shared/calc'
-import { toPaise } from '@shared/money'
-import type { CategoryDto, ProductDetail, ProductPhotoDto } from '@shared/catalogue'
-import { Modal, num, pickPhoto, useMsg } from '../ui'
+import { formatRupees, toPaise } from '@shared/money'
+import type { CategoryDto, ProductDetail, ProductPhotoDto, ProductPurchaseRow, SupplierDto } from '@shared/catalogue'
+import { SupplierModal } from './StockIn'
+import { fmtDay, Modal, num, pickPhoto, useMsg } from '../ui'
 
 
 /** One colour's photo: shown in its row on the right-hand panel. */
@@ -57,11 +58,18 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
   const [bunchIn, setBunchIn] = useState('')
   /** GST switch: on = the rate box can be edited; off = no GST on this product (0%) and the box is locked */
   const [gstOn, setGstOn] = useState(true)
+  /** optional: who the opening stock came from; with one chosen, the opening stock is saved as a purchase from them */
+  const [suppliers, setSuppliers] = useState<SupplierDto[]>([])
+  const [supplierId, setSupplierId] = useState('')
+  const [supplierBill, setSupplierBill] = useState('')
+  const [supDlg, setSupDlg] = useState(false)
   const { run, node } = useMsg()
 
   useEffect(() => {
     void run(() => window.api.catalogue.categories()).then((c) => { if (c) { setCats(c); setF((x) => ({ ...x, categoryId: x.categoryId || c[0]?.id || '' })) } })
   }, [run])
+  const loadSuppliers = useCallback(() => window.api.stock.suppliers().then(setSuppliers).catch(() => undefined), [])
+  useEffect(() => { void loadSuppliers() }, [loadSuppliers])
 
   const sizes = split(f.sizes)
   const colours = split(f.colours)
@@ -91,6 +99,7 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
     const r = await run(() => window.api.catalogue.create({
       name: f.name, brand: f.brand, categoryId: f.categoryId, mrp: toPaise(f.mrp), salePrice: toPaise(f.sale || f.mrp),
       cost: toPaise(f.cost), sizes, colours, opening, trackSerials: true, gstRate: gstOverride(), bunchSize: bunchSize >= 2 ? bunchSize : null,
+      ...(supplierId ? { supplierId, supplierBillNo: supplierBill } : {}),
       photos: Object.fromEntries(colours.filter((c) => photos[c]).map((c) => [c, photos[c]!.file]))
     }))
     setBusy(false)
@@ -104,6 +113,7 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
         <button className="btn" onClick={() => onDone()}>{backLabel}</button>
       </div>
       {node}
+      {supDlg && <SupplierModal onClose={() => setSupDlg(false)} onSaved={async (s) => { setSupDlg(false); await loadSuppliers(); setSupplierId(s.id) }} />}
       <div className="cols">
         <div className="panel">
           <div className="row">
@@ -158,6 +168,16 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
                   </tbody>
                 </table>
               </div>
+              <div className="row" style={{ alignItems: 'flex-end', marginTop: 8 }}>
+                <div className="f"><label htmlFor="e-sup">Supplier (optional)</label>
+                  <select id="e-sup" value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
+                    <option value="">No supplier</option>
+                    {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </select></div>
+                <button className="btn" type="button" onClick={() => setSupDlg(true)}>+ Supplier</button>
+                <div className="f"><label htmlFor="e-supbill">Supplier bill no</label><input id="e-supbill" disabled={!supplierId} value={supplierBill} onChange={(e) => setSupplierBill(e.target.value)} /></div>
+              </div>
+              <div className="hint">{supplierId ? 'The opening stock is saved as a purchase from this supplier. It shows under Bought from on the product.' : 'Pick the supplier these pieces came from, if you know it. You can leave it empty.'}</div>
               <div className="hint">{sizes.length * colours.length} items will be created. Pieces in opening stock: <b>{colours.reduce((sum, c) => sum + sizes.reduce((n, s) => n + (Number(grid[`${c}|${s}`]) || 0), 0), 0)}</b>.</div>
               <div className="f" style={{ maxWidth: 320, marginTop: 8 }}>
                 <label htmlFor="e-bunch">Pieces per bunch (optional)</label>
@@ -188,6 +208,7 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
   const [codes, setCodes] = useState<Record<string, string>>({})
   const [photoByColour, setPhotoByColour] = useState<Record<string, ProductPhotoDto>>({})
   const [confirmArchive, setConfirmArchive] = useState(false)
+  const [bought, setBought] = useState<ProductPurchaseRow[]>([]) // read-only: where this product was bought (each stock-in has its own supplier)
   const topRef = useRef<HTMLDivElement>(null)
   const { run, attempt, setMsg, node } = useMsg()
 
@@ -201,6 +222,7 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
     setCodes(Object.fromEntries(d.variants.map((v) => [v.id, v.brandBarcode ?? ''])))
     const list = await window.api.catalogue.photos(id).catch(() => [] as ProductPhotoDto[])
     setPhotoByColour(Object.fromEntries(list.map((p) => [p.colour, p])))
+    setBought(await window.api.stock.productPurchases(id).catch(() => [] as ProductPurchaseRow[]))
   }, [id, setMsg])
 
   useEffect(() => { void load(); void run(() => window.api.catalogue.categories()).then((c) => c && setCats(c)) }, [load, run])
@@ -293,6 +315,30 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
                 ))}
               </tbody>
             </table>
+          </div>
+          <div style={{ marginTop: 14 }} aria-label="Bought from">
+            <h3 style={{ margin: '0 0 6px', fontSize: 14 }}>Bought from</h3>
+            {bought.length === 0
+              ? <div className="hint">Not bought yet. Add stock in Stock in, and the supplier shows here.</div>
+              : (
+                <>
+                  <div className="sub" style={{ marginBottom: 6 }}>Last supplier: <b>{bought[0]!.supplier ?? 'No supplier'}</b> · {fmtDay(bought[0]!.at)}</div>
+                  <div className="tw" style={{ maxHeight: 220, overflow: 'auto' }}>
+                    <table>
+                      <thead><tr><th>Date</th><th>Supplier</th><th>Bill no</th><th>Colour · size</th><th className="r">Pieces</th>{bought[0]!.cost !== null && <th className="r">Cost ₹</th>}</tr></thead>
+                      <tbody>
+                        {bought.map((b, i) => (
+                          <tr key={i}>
+                            <td>{fmtDay(b.at)}</td><td>{b.supplier ?? <span className="muted">No supplier</span>}</td><td>{b.billNo ?? '—'}</td>
+                            <td>{b.colour} · {b.size}</td><td className="r num">{b.qty}</td>
+                            {b.cost !== null && <td className="r num">{formatRupees(b.cost)}</td>}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
           </div>
         </div>
         {canEdit ? (

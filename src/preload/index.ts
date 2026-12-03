@@ -16,7 +16,7 @@ import type {
   BillDto, BillingContext, BunchScan, CustomerDto, HeldBillDto, HeldPayload, NewBillInput, NewCustomerInput, ScannedPiece, SellableVariant
 } from '@shared/billing'
 import type {
-  CategoryDto, ImportPreview, ImportResult, MoveRow, NewCategoryInput, NewProductInput, PieceScan, ProductPhotoDto, ProductDetail, ProductListRow, PurchaseRow,
+  CategoryDto, ImportPreview, ImportResult, MoveRow, NewCategoryInput, NewProductInput, PieceScan, ProductPhotoDto, ProductDetail, ProductListRow, ProductPurchaseRow, PurchaseRow,
   StockInInput, StockRow, SupplierDto, VariantSearchRow
 } from '@shared/catalogue'
 
@@ -180,6 +180,7 @@ const api = {
     addSupplier: (s: { name: string; mobile?: string; gstin?: string }) => call<SupplierDto>('stock:addSupplier', s),
     in: (input: StockInInput) => call<{ purchaseId: string; qty: number }>('stock:in', input),
     recent: () => call<PurchaseRow[]>('stock:recent'),
+    productPurchases: (productId: string) => call<ProductPurchaseRow[]>('stock:productPurchases', productId),
     out: (input: StockOutInput) => call<{ id: string; qty: number }>('stock:out', input),
     adjust: (input: AdjustInput) => call<{ stock: number; newSerials?: string[] }>('stock:adjust', input),
     pieceHistory: (code: string) => call<PieceHistoryDto>('serials:history', code),

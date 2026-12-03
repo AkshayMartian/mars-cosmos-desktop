@@ -3,14 +3,14 @@ import { randomUUID } from 'node:crypto'
 import { getDb } from '../db'
 import {
   DUPLICATE_PURCHASE, variantLabel,
-  type MoveRow, type PieceScan, type PurchaseRow, type StockInInput, type StockRow, type SupplierDto, type VariantSearchRow
+  type MoveRow, type PieceScan, type ProductPurchaseRow, type PurchaseRow, type StockInInput, type StockRow, type SupplierDto, type VariantSearchRow
 } from '@shared/catalogue'
 import type {
   AdjustInput, AdjustReason, ApprovalInput, CountDto, CountLineDto, MoveFullRow, OutType, StockOutInput
 } from '@shared/stockops'
 import { checkApprover, isManager } from './approval'
 import { audit } from './auth'
-import { requireRole } from './session'
+import { requireRole, current } from './session'
 import { checkMobile } from '@shared/mobile'
 import { createPieces, findBunch, bunchSerials, findPiece, isTracked, movePieces, pieceProblem, receiveBunches, resolveSticker, takeFree } from './serials'
 import { SERIAL_MSG, type PieceStatus } from '@shared/serials'
@@ -154,6 +154,21 @@ export function stockIn(input: StockInInput): { purchaseId: string; qty: number 
     audit(actor.id, 'stock_in', { id, qty, total })
   })()
   return { purchaseId: id, qty }
+}
+
+/** Where a product was bought: its stock-ins, newest first (read-only; the supplier belongs to each purchase, not to the product). */
+export function productPurchases(productId: string, limit = 50): ProductPurchaseRow[] {
+  const role = (() => { try { return current().role } catch { return null } })()
+  const seeCost = role === 'owner' || role === 'manager' // what the shop paid is not for the counter
+  const rows = getDb()
+    .prepare(
+      `SELECT p.at,s.name AS supplier,p.bill_no AS billNo,v.colour,v.size,l.qty,l.cost
+       FROM purchase_lines l JOIN purchases p ON p.id=l.purchase_id JOIN variants v ON v.id=l.variant_id
+       LEFT JOIN suppliers s ON s.id=p.supplier_id
+       WHERE v.product_id=? ORDER BY p.at DESC, p.rowid DESC LIMIT ?`
+    )
+    .all(productId, limit) as ProductPurchaseRow[]
+  return rows.map((r) => ({ ...r, cost: seeCost ? r.cost : null }))
 }
 
 export function recentPurchases(limit = 5): PurchaseRow[] {

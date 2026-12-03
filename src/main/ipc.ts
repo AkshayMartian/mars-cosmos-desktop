@@ -180,6 +180,7 @@ export function registerIpc(): void {
   h('stock:addSupplier', stock.createSupplier)
   h('stock:in', stock.stockIn)
   h('stock:recent', stock.recentPurchases)
+  h('stock:productPurchases', stock.productPurchases)
   h('stock:out', stock.stockOut)
   h('stock:adjust', stock.adjustStock)
   h('stock:moves', stock.recentMoves)

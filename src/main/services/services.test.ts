@@ -3,7 +3,7 @@ import { getDb, openDb } from '../db'
 import { changePin, login } from './auth'
 import { archiveProduct, createProduct, getProduct, listCategories, listProducts, restoreProduct, setBrandBarcode, updatePrices } from './catalogue'
 import { setCurrent } from './session'
-import { createSupplier, recentPurchases, searchVariants, stockHistory, stockIn, stockLevels } from './stock'
+import { createSupplier, productPurchases, recentPurchases, searchVariants, stockHistory, stockIn, stockLevels } from './stock'
 
 const staffId = (role: string) => (getDb().prepare('SELECT id FROM staff WHERE role=?').get(role) as { id: string }).id
 const as = (role: string) => setCurrent(staffId(role))
@@ -119,6 +119,33 @@ describe('stock in', () => {
     expect(r).toHaveLength(2)
     expect(r[0]).toMatchObject({ supplier: null, billNo: null, qty: 2, total: 120_000 })
     expect(r[1]).toMatchObject({ supplier: 'Om Accessories', billNo: 'OM/1', qty: 4, total: 200_000 })
+  })
+  it('a product shows where it was bought: supplier, bill, pieces, newest first; cost only for the owner and manager', () => {
+    as('owner')
+    const v = getProduct(createProduct(shirt()).id).variants[0]!
+    as('store')
+    const sup = createSupplier({ name: 'Om Accessories' })
+    stockIn({ supplierId: sup.id, billNo: 'OM/1', billDate: '', lines: [{ variantId: v.id, qty: 4, cost: 50_000 }] })
+    stockIn({ supplierId: null, billNo: '', billDate: '', lines: [{ variantId: v.id, qty: 2, cost: 60_000 }] })
+    as('owner')
+    const r = productPurchases(v.productId)
+    expect(r).toHaveLength(2)
+    expect(r[0]).toMatchObject({ supplier: null, qty: 2, cost: 60_000 })
+    expect(r[1]).toMatchObject({ supplier: 'Om Accessories', billNo: 'OM/1', qty: 4, cost: 50_000 })
+    as('cashier')
+    expect(productPurchases(v.productId)[1]).toMatchObject({ supplier: 'Om Accessories', cost: null })
+  })
+  it('opening stock with a supplier is saved as a purchase from them and shows under Bought from', () => {
+    as('store')
+    const sup = createSupplier({ name: 'Om Accessories' })
+    as('owner')
+    const made = createProduct({ ...shirt(), supplierId: sup.id, supplierBillNo: 'OM/9', opening: { 'Blue|M': 3 } })
+    const r = productPurchases(made.id)
+    expect(r).toHaveLength(1)
+    expect(r[0]).toMatchObject({ supplier: 'Om Accessories', billNo: 'OM/9', qty: 3 })
+    const none = createProduct({ ...shirt(), name: 'Plain tee', opening: { 'Blue|M': 2 } })
+    expect(productPurchases(none.id)).toHaveLength(0) // no supplier chosen: as before
+    expect(() => createProduct({ ...shirt(), name: 'Bad sup', supplierId: 'nope' })).toThrow('Supplier not found.')
   })
   it('product list: cost (lowest to highest) is for the owner and manager, hidden from the cashier', () => {
     as('owner')

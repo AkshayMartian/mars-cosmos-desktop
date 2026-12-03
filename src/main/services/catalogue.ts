@@ -93,13 +93,19 @@ export function insertProduct(
   actorId: string,
   p: { name: string; brand: string; categoryId: string; trackSerials?: boolean; gstRate?: number | null; bunchSize?: number | null },
   variants: VariantSpec[],
-  source: 'product' | 'import' = 'product'
+  source: 'product' | 'import' = 'product',
+  bought?: { supplierId: string; billNo: string }
 ): { id: string; variantIds: string[] } {
   const db = getDb()
   const at = new Date().toISOString()
   const pid = randomUUID()
   const variantIds: string[] = []
+  const purchaseId = bought && variants.some((v) => v.qty > 0) ? randomUUID() : null
   db.transaction(() => {
+    if (purchaseId && bought) {
+      const total = variants.reduce((a, v) => a + v.qty * v.cost, 0)
+      db.prepare('INSERT INTO purchases (id,supplier_id,bill_no,bill_date,total,staff_id,at) VALUES (?,?,?,?,?,?,?)').run(purchaseId, bought.supplierId, bought.billNo || null, null, total, actorId, at)
+    }
     db.prepare('INSERT INTO products (id,name,brand,category_id,active,created_at,track_serials,gst_rate) VALUES (?,?,?,?,1,?,?,?)').run(pid, p.name.trim(), p.brand.trim(), p.categoryId, at, p.trackSerials ? 1 : 0, p.gstRate ?? null)
     const ins = db.prepare('INSERT INTO variants (id,product_id,size,colour,barcode,mrp,sale_price,cost) VALUES (?,?,?,?,?,?,?,?)')
     for (const v of variants) {
@@ -108,7 +114,8 @@ export function insertProduct(
       variantIds.push(vid)
       if (v.qty > 0) {
         addMove({ variantId: vid, qty: v.qty, type: 'opening', ref: source, reason: source === 'import' ? 'Excel import' : 'Opening stock', staffId: actorId, at })
-        receiveBunches(vid, v.qty, p.bunchSize, { staffId: actorId, ref: 'opening stock', at })
+        if (purchaseId) db.prepare('INSERT INTO purchase_lines (purchase_id,variant_id,qty,cost) VALUES (?,?,?,?)').run(purchaseId, vid, v.qty, v.cost)
+        receiveBunches(vid, v.qty, p.bunchSize, { staffId: actorId, ref: 'opening stock', ...(purchaseId ? { purchaseId } : {}), at })
       }
     }
     audit(actorId, source === 'import' ? 'product_import' : 'product_create', { id: pid, variants: variantIds.length })
@@ -133,6 +140,8 @@ export function createProduct(input: NewProductInput): { id: string; variantIds:
   const gstRate = input.gstRate ?? null
   if (gstRate !== null && !(Number.isInteger(gstRate) && gstRate >= 0 && gstRate <= 28)) throw new Error('GST must be a whole number from 0 to 28.')
   if (productNameTaken(name)) throw new Error('A product with this name already exists. Use a different name.')
+  const supplierId = input.supplierId || null
+  if (supplierId && !db.prepare('SELECT 1 FROM suppliers WHERE id=?').get(supplierId)) throw new Error('Supplier not found.')
   // photos: one per colour, optional. Checked first so a bad photo never leaves a half-saved product.
   const photos = Object.entries(input.photos ?? {}).filter(([, file]) => file)
   for (const [colour, file] of photos) {
@@ -144,7 +153,7 @@ export function createProduct(input: NewProductInput): { id: string; variantIds:
   for (const colour of colours)
     for (const size of sizes)
       variants.push({ size, colour, mrp: input.mrp, salePrice: input.salePrice, cost: input.cost, qty: Math.max(0, Math.floor(Number(input.opening[`${colour}|${size}`] ?? 0))) })
-  const made = insertProduct(actor.id, { name, brand: input.brand, categoryId: input.categoryId, trackSerials: !!input.trackSerials, gstRate, bunchSize }, variants)
+  const made = insertProduct(actor.id, { name, brand: input.brand, categoryId: input.categoryId, trackSerials: !!input.trackSerials, gstRate, bunchSize }, variants, 'product', supplierId ? { supplierId, billNo: (input.supplierBillNo ?? '').trim() } : undefined)
   for (const [colour, file] of photos) attachPhoto(made.id, colour, file)
   return made
 }
