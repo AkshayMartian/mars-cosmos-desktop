@@ -71,6 +71,9 @@ export function registerIpc(): void {
 
   h('cat:categories', cat.listCategories)
   h('cat:addCategory', cat.createCategory)
+  h('cat:setCategoryIcon', cat.setCategoryIcon)
+  h('cat:deleteProduct', cat.deleteProduct)
+  h('cat:deleteCategory', cat.deleteCategory)
   h('cat:products', cat.listProducts)
   h('cat:product', cat.getProduct)
   h('cat:create', cat.createProduct)

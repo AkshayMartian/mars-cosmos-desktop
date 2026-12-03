@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { gstRate } from '@shared/calc'
 import { formatRupees, toPaise } from '@shared/money'
 import type { CategoryDto, ProductDetail, ProductPhotoDto, ProductPurchaseRow, SupplierDto } from '@shared/catalogue'
-import { SupplierModal } from './StockIn'
+import { SupplierModal } from './SupplierModal'
+import { Garment } from '../components/Garment'
 import { fmtDay, Modal, num, pickPhoto, useMsg } from '../ui'
 
 
@@ -13,17 +14,17 @@ interface ColourPhoto { colour: string; dataUrl: string | null; fileName: string
  * Right-hand panel: one photo row per colour (rows come from the Colours field), then the action buttons.
  * Each row: thumbnail, colour, file name, Add photo (Change once there is one) and ✕ to remove. All sizes of a colour share its photo.
  */
-function PhotosPanel({ rows, editable, onAdd, onRemove, children }: {
-  rows: ColourPhoto[]; editable: boolean; onAdd: (colour: string) => void; onRemove: (colour: string) => void; children?: React.ReactNode
+function PhotosPanel({ rows, editable, onAdd, onRemove, children, bare, kind }: {
+  rows: ColourPhoto[]; editable: boolean; onAdd: (colour: string) => void; onRemove: (colour: string) => void; children?: React.ReactNode; bare?: boolean; kind?: string
 }) {
   return (
-    <div className="panel">
-      <h2>Photos</h2>
+    <div className={bare ? 'photos-bare' : 'panel'}>
+      {bare ? <label className="qlab">Photos <span className="muted">· optional, one per colour, you can add them later</span></label> : <h2>Photos</h2>}
       {rows.length ? (
         <div className="photo-rows">
           {rows.map((r) => (
             <div className="photo-row" key={r.colour}>
-              <div className="thumb">{r.dataUrl ? <img src={r.dataUrl} alt={`${r.colour} photo`} /> : null}</div>
+              <div className="thumb">{r.dataUrl ? <img src={r.dataUrl} alt={`${r.colour} photo`} /> : kind ? <Garment kind={kind} size={34} /> : null}</div>
               <div className="photo-name">
                 <b>{r.colour}</b>
                 <div className="sub" title={r.fileName ?? undefined}>{r.fileName ?? 'No photo'}</div>
@@ -108,14 +109,10 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
 
   return (
     <>
-      <div className="head">
-        <div><h1>Add product</h1><div className="sub">Each size × colour becomes its own item with its own barcode.</div></div>
-        <button className="btn" onClick={() => onDone()}>{backLabel}</button>
-      </div>
-      {node}
-      {supDlg && <SupplierModal onClose={() => setSupDlg(false)} onSaved={async (s) => { setSupDlg(false); await loadSuppliers(); setSupplierId(s.id) }} />}
-      <div className="cols">
-        <div className="panel">
+      <Modal title="Add product" wide onClose={() => onDone()}>
+        <div className="sub" style={{ marginTop: -6 }}>Each size × colour becomes its own item with its own barcode.</div>
+        {node}
+        <div className="addp">
           <div className="row">
             <div className="f"><label htmlFor="e-name">Product name</label><input id="e-name" autoFocus value={f.name} onChange={set('name')} /></div>
             <div className="f"><label htmlFor="e-brand">Brand</label><input id="e-brand" value={f.brand} onChange={set('brand')} /></div>
@@ -188,14 +185,17 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
               </div>
             </>
           ) : <div className="hint">Enter sizes and colours to see the grid.</div>}
+          <PhotosPanel bare kind={cat?.icon} rows={photoRows} editable
+            onAdd={(colour) => void run(() => pickPhoto()).then((p) => p && setPhotos((x) => ({ ...x, [colour]: p })))}
+            onRemove={(colour) => setPhotos((x) => { const { [colour]: _gone, ...rest } = x; return rest })} />
         </div>
-        <PhotosPanel rows={photoRows} editable
-          onAdd={(colour) => void run(() => pickPhoto()).then((p) => p && setPhotos((x) => ({ ...x, [colour]: p })))}
-          onRemove={(colour) => setPhotos((x) => { const { [colour]: _gone, ...rest } = x; return rest })}>
+        <div className="mfoot">
+          <button className="btn" onClick={() => onDone()}>{backLabel}</button>
           <button className="btn" disabled={busy} onClick={() => void save(false)}>Save</button>
           <button className="btn p" disabled={busy} onClick={() => void save(true)}>Save & print stickers</button>
-        </PhotosPanel>
-      </div>
+        </div>
+      </Modal>
+      {supDlg && <SupplierModal onClose={() => setSupDlg(false)} onSaved={async (s) => { setSupDlg(false); await loadSuppliers(); setSupplierId(s.id) }} />}
     </>
   )
 }
@@ -207,6 +207,7 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
   const [prices, setPrices] = useState<Record<string, { mrp: string; sale: string }>>({})
   const [photoByColour, setPhotoByColour] = useState<Record<string, ProductPhotoDto>>({})
   const [confirmArchive, setConfirmArchive] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [bought, setBought] = useState<ProductPurchaseRow[]>([]) // read-only: where this product was bought (each stock-in has its own supplier)
   const topRef = useRef<HTMLDivElement>(null)
   const { run, attempt, setMsg, node } = useMsg()
@@ -246,6 +247,12 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
     if (done) onDone('Product archived. Find it under Products → Show archived.')
   }
 
+  async function remove() {
+    const done = await attempt(() => window.api.catalogue.deleteProduct(id))
+    setConfirmDelete(false) // a refusal (the product has bills or stock records) shows its message on the screen
+    if (done) onDone('Product deleted.')
+  }
+
   async function restore() {
     if (await attempt(() => window.api.catalogue.restore(id))) onDone('Product restored. It is back in the product list.')
   }
@@ -278,6 +285,15 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
           <div className="mfoot">
             <button className="btn" onClick={() => setConfirmArchive(false)}>Keep</button>
             <button className="btn danger" onClick={() => void archive()}>Archive</button>
+          </div>
+        </Modal>
+      )}
+      {confirmDelete && (
+        <Modal title="Delete this product?" onClose={() => setConfirmDelete(false)}>
+          <p style={{ margin: 0 }}>{p.name} will be deleted for good, with its stock and photos. This works only for a product with no bills or stock records. If it has any, archive it instead.</p>
+          <div className="mfoot">
+            <button className="btn" onClick={() => setConfirmDelete(false)}>Keep</button>
+            <button className="btn danger" onClick={() => void remove()}>Delete</button>
           </div>
         </Modal>
       )}
@@ -336,15 +352,16 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
           </div>
         </div>
         {canEdit ? (
-          <PhotosPanel rows={photoRows} editable onAdd={(c) => void addPhoto(c)} onRemove={(c) => void removePhoto(c)}>
+          <PhotosPanel kind={cats.find((c) => c.id === head.categoryId)?.icon} rows={photoRows} editable onAdd={(c) => void addPhoto(c)} onRemove={(c) => void removePhoto(c)}>
             <button className="btn p" onClick={() => void saveChanges()}>Save changes</button>
             <button className="btn" onClick={() => onDone(undefined, p.variants.map((v) => v.id))}>Print stickers</button>
             {p.active
               ? <button className="btn danger" onClick={() => setConfirmArchive(true)}>Archive</button>
               : <button className="btn p" onClick={() => void restore()}>Restore</button>}
+            <button className="btn danger" onClick={() => setConfirmDelete(true)}>Delete</button>
           </PhotosPanel>
         ) : (
-          <PhotosPanel rows={photoRows} editable={false} onAdd={() => undefined} onRemove={() => undefined} />
+          <PhotosPanel kind={cats.find((c) => c.id === head.categoryId)?.icon} rows={photoRows} editable={false} onAdd={() => undefined} onRemove={() => undefined} />
         )}
       </div>
     </>

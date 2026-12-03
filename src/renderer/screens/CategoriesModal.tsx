@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import type { CategoryDto } from '@shared/catalogue'
+import { GARMENTS, garmentFor } from '@shared/garments'
+import { Garment } from '../components/Garment'
 import { Modal, useMsg } from '../ui'
 
 const gstText = (c: CategoryDto): string =>
@@ -11,14 +13,24 @@ export function CategoriesPanel() {
   const [name, setName] = useState('')
   const [hsn, setHsn] = useState('')
   const [gst, setGst] = useState('auto')
-  const { run, node } = useMsg()
+  /** the picture for items without a photo; '' = not chosen yet, so it follows the name */
+  const [icon, setIcon] = useState('')
+  const shownIcon = icon || garmentFor(name)
+  /** the category whose picture is being changed (its tile row is open under it) */
+  const [editing, setEditing] = useState<string | null>(null)
+  const { run, attempt, node } = useMsg()
 
   const load = () => run(() => window.api.catalogue.categories()).then((c) => c && setCats(c))
   useEffect(() => { void load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
+  async function remove(c: CategoryDto) {
+    if (!window.confirm(`Delete the category "${c.name}"? This cannot be undone.`)) return
+    if (await attempt(() => window.api.catalogue.deleteCategory(c.id), `${c.name} deleted`)) { setEditing(null); await load() }
+  }
+
   async function add() {
-    const c = await run(() => window.api.catalogue.addCategory({ name, hsn, gst: gst === 'auto' ? 'auto' : (Number(gst) as 5 | 12 | 18) }), 'Category added')
-    if (c) { setName(''); setHsn(''); setGst('auto'); await load() }
+    const c = await run(() => window.api.catalogue.addCategory({ name, hsn, gst: gst === 'auto' ? 'auto' : (Number(gst) as 5 | 12 | 18), icon: shownIcon }), 'Category added')
+    if (c) { setName(''); setHsn(''); setGst('auto'); setIcon(''); await load() }
   }
 
   return (
@@ -26,8 +38,35 @@ export function CategoriesPanel() {
       {node}
       <div className="tw">
         <table>
-          <thead><tr><th>Name</th><th>HSN</th><th>GST</th></tr></thead>
-          <tbody>{cats.map((c) => <tr key={c.id}><td>{c.name}</td><td className="mono">{c.hsn}</td><td>{gstText(c)}</td></tr>)}</tbody>
+          <thead><tr><th>Name</th><th>Picture</th><th>HSN</th><th>GST</th><th /></tr></thead>
+          <tbody>{cats.map((c) => (
+            <Fragment key={c.id}>
+              <tr>
+                <td>{c.name}</td>
+                <td>
+                  <button type="button" className="btn sm" aria-expanded={editing === c.id} title="Change the picture" aria-label={`Change the picture for ${c.name}`} onClick={() => setEditing(editing === c.id ? null : c.id)}>
+                    <Garment kind={c.icon} size={26} />{GARMENTS.find((g) => g.key === c.icon)?.label ?? 'Other'} ✎
+                  </button>
+                </td>
+                <td className="mono">{c.hsn}</td><td>{gstText(c)}</td>
+                <td className="r"><button type="button" className="btn sm danger" aria-label={`Delete ${c.name}`} onClick={() => void remove(c)}>Delete</button></td>
+              </tr>
+              {editing === c.id && (
+                <tr>
+                  <td colSpan={5}>
+                    <div className="tt" role="group" aria-label={`Type of item for ${c.name}`}>
+                      {GARMENTS.map((g) => (
+                        <button key={g.key} type="button" aria-pressed={c.icon === g.key}
+                          onClick={() => void run(() => window.api.catalogue.setCategoryIcon(c.id, g.key), 'Picture changed').then(() => { setEditing(null); return load() })}>
+                          <span><Garment kind={g.key} size={34} /></span>{g.label}
+                        </button>
+                      ))}
+                    </div>
+                  </td>
+                </tr>
+              )}
+            </Fragment>
+          ))}</tbody>
         </table>
       </div>
       <div className="row">
@@ -39,6 +78,16 @@ export function CategoriesPanel() {
           </select>
         </div>
         <button className="btn" onClick={() => void add()}>Add</button>
+      </div>
+      <div className="f">
+        <label>Type of item <span className="muted">· the picture shown when a product has no photo</span></label>
+        <div className="tt" role="group" aria-label="Type of item">
+          {GARMENTS.map((g) => (
+            <button key={g.key} type="button" aria-pressed={shownIcon === g.key} onClick={() => setIcon(g.key)}>
+              <span><Garment kind={g.key} size={34} /></span>{g.label}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="hint">Ask your CA to confirm the HSN code and GST rate before you start selling.</div>
     </>

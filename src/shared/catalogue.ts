@@ -6,6 +6,8 @@ export interface CategoryDto extends GstRule {
   id: string
   name: string
   hsn: string
+  /** the "type of item" picture for items without a photo: a key of GARMENTS (never empty: guessed from the name when none was chosen) */
+  icon: string
 }
 
 export interface ProductListRow {
@@ -14,6 +16,8 @@ export interface ProductListRow {
   brand: string
   categoryId: string
   categoryName: string
+  /** the category's "type of item" picture, shown when the product has no photo */
+  categoryIcon: string
   sizes: string[]
   colours: string[]
   stock: number
@@ -160,6 +164,8 @@ export interface NewCategoryInput {
   hsn: string
   /** 'auto' = clothing (5% up to Rs 2,500 per piece, else 18%); otherwise a fixed rate */
   gst: 'auto' | 5 | 12 | 18
+  /** "type of item" picture (a key of GARMENTS); left out = guessed from the name */
+  icon?: string
 }
 
 export interface ImportRowDto {

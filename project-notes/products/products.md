@@ -27,7 +27,9 @@
 
 **Edit product:** *Product name*, *Brand*, *Category*, a table with Colour, Size, Barcode, **Brand barcode** (type to set; saved when you leave the box), Stock, **MRP ₹**, **Sale ₹**; the same **Photos panel** with a row for each colour of the product (**Add photo** / **Change** / **✕** save at once), **Save changes**, **Print stickers** (message only), **Archive** (asks first) or, for an archived product, **Restore** and a banner "This product is archived…". Non-owners/managers see the photo rows without buttons.
 
-**Categories dialog:** list of Name / HSN / GST; fields *New category*, *HSN*, *GST* (Clothing auto, 5%, 12%, 18% fixed), **Add**, **Done**.
+**Categories dialog:** list of Name / Picture (the "type of item" drawing, changed with its drop-down) / HSN / GST; fields *New category*, *HSN*, *GST* (Clothing auto, 5%, 12%, 18% fixed), **Type of item** tiles (Shirt, T-Shirt, Jeans, Trouser, Shorts, Kurta, Jacket, Shoes, Belt, Wallet, Watch, Goggles, Other; follows the typed name until one is clicked), **Add**, **Done**. The picture of the category is what Billing tiles, the bill lines, Products, Stock and the Photos rows show for an item that has no photo (migration 9).
+
+**Add product** opens as a popup over the Products list (or the screen it was opened from). **Edit product** has a read-only **Bought from** list (supplier, bill no, colour · size, pieces, cost for owner/manager; `stock:productPurchases`). In Add product, *Supplier* and *Supplier bill no* next to the opening stock record the opening stock as a purchase from that supplier.
 
 **Import dialog:** **Download template**, **Choose file**, a preview table (Row, Product, Size, Colour, Qty, Status OK / reason), **Cancel/Close**, **Import N good rows**.
 
@@ -53,8 +55,23 @@ IPC result `{ ok:true, data }` / `{ ok:false, error:"message" }`. Roles listed p
 
 ### `window.api.catalogue.categories()` · `cat:categories`
 - **Called from:** Products filter, Add/Edit product, Categories dialog. **Roles:** no check.
-- **Response:** `[{ "id":"c2f1…","name":"Shirts","hsn":"6205","mode":"auto","rate":0 }, { "id":"a7e0…","name":"Belts","hsn":"4203","mode":"fixed","rate":18 }]` (service categories excluded, sorted by name).
+- **Response:** `[{ "id":"c2f1…","name":"Shirts","hsn":"6205","mode":"auto","rate":0,"icon":"shirt" }, { "id":"a7e0…","name":"Belts","hsn":"4203","mode":"fixed","rate":18,"icon":"belt" }]` (service categories excluded, sorted by name). `icon` is never empty: the stored choice, or a guess from the name (`src/shared/garments.ts`).
 - **Tables read:** `categories`.
+
+### `window.api.catalogue.deleteProduct(id)` · `cat:deleteProduct`
+- **Called from:** Edit product → Delete (asks first) · **Roles:** owner, manager. **Request:** `"9c1e…"`. **Response:** nothing.
+- **Allowed only for a product made by mistake:** nothing recorded against it but its opening stock (and the supplier purchase made with it in Add product). A bill line, a stock-in, stock-out, count, return, or a piece sold or moved makes it refused with `Slim Shirt has bills or stock records, so it cannot be deleted without breaking your history. Archive it instead…`.
+- **Errors:** that message · `Product not found.` · `You are not allowed to do this.`
+- **Tables written:** `piece_events`, `pieces`, `bunches`, `stock_moves`, `purchase_lines`, `purchases` (the opening-stock one), `product_photos` (+ the photo files), `variants`, `products`, `audit_log` (`product_delete`).
+
+### `window.api.catalogue.deleteCategory(id)` · `cat:deleteCategory`
+- **Called from:** Categories dialog → Delete (asks first) · **Roles:** owner, manager. **Request:** `"5d09…"`. **Response:** nothing.
+- **Errors:** `3 products are in Shirts. Move them to another category first…` (archived products count too) · `This category is used by the alteration charges and cannot be deleted.` · `Category not found.` · `You are not allowed to do this.`
+- **Tables written:** `customer_sizes` (that category's rows removed), `categories`, `audit_log` (`category_delete`).
+
+### `window.api.catalogue.setCategoryIcon(id, icon)` · `cat:setCategoryIcon`
+- **Called from:** Categories dialog, the Picture column · **Roles:** owner, manager. **Request:** `("5d09…", "kurta")`. **Response:** nothing.
+- **Errors:** `Choose one of the pictures.` · `Category not found.` · `You are not allowed to do this.` **Tables written:** `categories.icon`, `audit_log` (`category_icon`).
 
 ### `window.api.catalogue.addCategory(input)` · `cat:addCategory`
 - **Called from:** Categories → Add · **Roles:** owner, manager.
@@ -65,8 +82,9 @@ IPC result `{ ok:true, data }` / `{ ok:false, error:"message" }`. Roles listed p
 | name | string | yes | not blank; unique ignoring case |
 | hsn | string | no | trimmed text |
 | gst | `"auto"` or 5, 12, 18 | yes | `auto` = clothing rule |
+| icon | a key of `GARMENTS` (shirt, tee, jeans, trouser, shorts, kurta, jacket, shoe, belt, wallet, watch, goggles, other) | no | left out or unknown = guessed from the name |
 
-- **Response:** `{ "id":"5d09…","name":"Skirt","hsn":"2331","mode":"auto","rate":0 }`
+- **Response:** `{ "id":"5d09…","name":"Skirt","hsn":"2331","mode":"auto","rate":0,"icon":"other" }`
 - **Errors:** `Enter the category name.` · `A category with this name already exists.` · `You are not allowed to do this.`
 - **Tables written:** `categories`, `audit_log` (`category_create`).
 

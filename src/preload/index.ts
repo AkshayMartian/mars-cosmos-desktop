@@ -58,12 +58,15 @@ const api = {
     removePhoto: (productId: string, colour: string) => call<void>('cat:removePhoto', productId, colour),
     savePhoto: (jpeg: Uint8Array) => call<{ file: string; dataUrl: string }>('photo:save', jpeg),
     addCategory: (input: NewCategoryInput) => call<CategoryDto>('cat:addCategory', input),
+    setCategoryIcon: (id: string, icon: string) => call<void>('cat:setCategoryIcon', id, icon),
+    deleteCategory: (id: string) => call<void>('cat:deleteCategory', id),
     create: (input: NewProductInput) => call<{ id: string; variantIds: string[] }>('cat:create', input),
     update: (id: string, patch: { name: string; brand: string; categoryId: string }) => call<void>('cat:update', id, patch),
     prices: (variantId: string, mrp: number, salePrice: number) => call<void>('cat:prices', variantId, mrp, salePrice),
     brandBarcode: (variantId: string, code: string) => call<void>('cat:brandBarcode', variantId, code),
     trackSerials: (id: string, on: boolean) => call<{ newSerials: number }>('cat:trackSerials', id, on),
     archive: (id: string) => call<void>('cat:archive', id),
+    deleteProduct: (id: string) => call<void>('cat:deleteProduct', id),
     restore: (id: string) => call<void>('cat:restore', id)
   },
   billing: {

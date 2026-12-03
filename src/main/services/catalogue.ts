@@ -1,3 +1,4 @@
+import { garmentFor, garmentOf, isGarment } from '@shared/garments'
 import { likeAll } from './search'
 import { randomUUID } from 'node:crypto'
 import { getDb } from '../db'
@@ -10,11 +11,12 @@ import { addMove } from './stock'
 import { receiveBunches, syncPieces } from './serials'
 
 export function listCategories(): CategoryDto[] {
-  return getDb()
+  return (getDb()
     .prepare(
-      `SELECT id,name,hsn,gst_mode AS mode,gst_rate AS rate FROM categories WHERE is_service=0 ORDER BY name`
+      `SELECT id,name,hsn,gst_mode AS mode,gst_rate AS rate,icon FROM categories WHERE is_service=0 ORDER BY name`
     )
-    .all() as CategoryDto[]
+    .all() as CategoryDto[])
+    .map((c) => ({ ...c, icon: garmentOf(c.icon, c.name) }))
 }
 
 /** `archived` = show only archived products (hidden from the normal list, billing and stock). */
@@ -23,7 +25,7 @@ export function listProducts(q = '', categoryId = '', archived = false): Product
   const exact = q.trim()
   const rows = getDb()
     .prepare(
-      `SELECT p.id,p.name,p.brand,p.category_id AS categoryId,c.name AS categoryName,
+      `SELECT p.id,p.name,p.brand,p.category_id AS categoryId,c.name AS categoryName,c.icon AS categoryIcon,
               v.size,v.colour,v.mrp,v.cost,v.min_stock AS minStock,COALESCE(s.qty,0) AS stock
        FROM products p
        JOIN categories c ON c.id=p.category_id
@@ -35,7 +37,7 @@ export function listProducts(q = '', categoryId = '', archived = false): Product
        ORDER BY p.name, v.rowid`
     )
     .all(archived ? 0 : 1, categoryId, categoryId, ...m.args, exact, exact) as {
-    id: string; name: string; brand: string; categoryId: string; categoryName: string
+    id: string; name: string; brand: string; categoryId: string; categoryName: string; categoryIcon: string
     size: string; colour: string; mrp: number; cost: number; minStock: number; stock: number
   }[]
   const role = (() => { try { return current().role } catch { return null } })()
@@ -45,7 +47,7 @@ export function listProducts(q = '', categoryId = '', archived = false): Product
   for (const r of rows) {
     let p = out.get(r.id)
     if (!p) {
-      p = { id: r.id, name: r.name, brand: r.brand, categoryId: r.categoryId, categoryName: r.categoryName, sizes: [], colours: [], stock: 0, mrp: r.mrp, cost: seeCost ? r.cost : null, costMax: seeCost ? r.cost : null, variants: [] }
+      p = { id: r.id, name: r.name, brand: r.brand, categoryId: r.categoryId, categoryName: r.categoryName, categoryIcon: garmentOf(r.categoryIcon, r.categoryName), sizes: [], colours: [], stock: 0, mrp: r.mrp, cost: seeCost ? r.cost : null, costMax: seeCost ? r.cost : null, variants: [] }
       out.set(r.id, p)
     }
     if (!p.sizes.includes(r.size)) p.sizes.push(r.size)
@@ -238,13 +240,42 @@ export function createCategory(input: NewCategoryInput): CategoryDto {
   const name = input.name.trim()
   if (!name) throw new Error('Enter the category name.')
   if (getDb().prepare('SELECT 1 FROM categories WHERE lower(name)=lower(?)').get(name)) throw new Error('A category with this name already exists.')
+  const icon = input.icon && isGarment(input.icon) ? input.icon : garmentFor(name)
   const c: CategoryDto = {
-    id: randomUUID(), name, hsn: input.hsn.trim(),
+    id: randomUUID(), name, hsn: input.hsn.trim(), icon,
     mode: input.gst === 'auto' ? 'auto' : 'fixed', rate: input.gst === 'auto' ? 0 : input.gst
   }
-  getDb().prepare('INSERT INTO categories (id,name,hsn,gst_mode,gst_rate,is_service) VALUES (?,?,?,?,?,0)').run(c.id, c.name, c.hsn, c.mode, c.rate)
+  getDb().prepare('INSERT INTO categories (id,name,hsn,gst_mode,gst_rate,is_service,icon) VALUES (?,?,?,?,?,0,?)').run(c.id, c.name, c.hsn, c.mode, c.rate, c.icon)
   audit(actor.id, 'category_create', { id: c.id })
   return c
+}
+
+/**
+ * Delete a category. Refused while any product (archived ones too) is in it: move those products to another category first
+ * (their bills and stock keep the category they were sold under). Customers' remembered sizes for the category go with it.
+ */
+export function deleteCategory(id: string): void {
+  const actor = requireRole('owner', 'manager')
+  const db = getDb()
+  const c = db.prepare('SELECT name,is_service AS service FROM categories WHERE id=?').get(id) as { name: string; service: number } | undefined
+  if (!c) throw new Error('Category not found.')
+  if (c.service) throw new Error('This category is used by the alteration charges and cannot be deleted.')
+  const n = (db.prepare('SELECT COUNT(*) AS n FROM products WHERE category_id=?').get(id) as { n: number }).n
+  if (n) throw new Error(`${n} product${n === 1 ? ' is' : 's are'} in ${c.name}. Move ${n === 1 ? 'it' : 'them'} to another category first (Products → open the product → Category), then delete.`)
+  db.transaction(() => {
+    db.prepare('DELETE FROM customer_sizes WHERE category_id=?').run(id)
+    db.prepare('DELETE FROM categories WHERE id=?').run(id)
+  })()
+  audit(actor.id, 'category_delete', { id, name: c.name })
+}
+
+/** Change the "type of item" picture of a category. */
+export function setCategoryIcon(id: string, icon: string): void {
+  const actor = requireRole('owner', 'manager')
+  if (!isGarment(icon)) throw new Error('Choose one of the pictures.')
+  const r = getDb().prepare('UPDATE categories SET icon=? WHERE id=? AND is_service=0').run(icon, id)
+  if (!r.changes) throw new Error('Category not found.')
+  audit(actor.id, 'category_icon', { id, icon })
 }
 
 export function updateProduct(id: string, patch: { name: string; brand: string; categoryId: string }): void {
@@ -283,6 +314,48 @@ export function archiveProduct(id: string): void {
   const actor = requireRole('owner', 'manager')
   getDb().prepare('UPDATE products SET active=0 WHERE id=?').run(id)
   audit(actor.id, 'product_archive', { id })
+}
+
+/**
+ * Delete a product for good: only one made by mistake, with nothing recorded against it but its opening stock (no bill, no
+ * return, no stock-out or count, no stock-in other than the supplier purchase made with the opening stock, no piece sold or moved).
+ * Anything with history is refused: archive it instead, so bills and reports stay complete.
+ */
+export function deleteProduct(id: string): void {
+  const actor = requireRole('owner', 'manager')
+  const db = getDb()
+  const p = db.prepare('SELECT name FROM products WHERE id=?').get(id) as { name: string } | undefined
+  if (!p) throw new Error('Product not found.')
+  const vids = (db.prepare('SELECT id FROM variants WHERE product_id=?').all(id) as { id: string }[]).map((v) => v.id)
+  const inV = vids.length ? vids.map(() => '?').join(',') : "''"
+  const count = (sql: string): number => (db.prepare(sql).get(...vids) as { n: number }).n
+  // a stock-in that holds only this product's lines is the opening-stock purchase made in Add product: it goes with the product
+  const purchases = (db.prepare(`SELECT DISTINCT purchase_id AS id FROM purchase_lines WHERE variant_id IN (${inV})`).all(...vids) as { id: string }[]).map((r) => r.id)
+  const shared = purchases.some((pid) => (db.prepare(`SELECT COUNT(*) AS n FROM purchase_lines WHERE purchase_id=? AND variant_id NOT IN (${inV})`).get(pid, ...vids) as { n: number }).n > 0)
+  const history =
+    count(`SELECT COUNT(*) AS n FROM bill_lines WHERE variant_id IN (${inV})`) > 0 ||
+    count(`SELECT COUNT(*) AS n FROM stock_out_lines WHERE variant_id IN (${inV})`) > 0 ||
+    count(`SELECT COUNT(*) AS n FROM stock_count_lines WHERE variant_id IN (${inV})`) > 0 ||
+    count(`SELECT COUNT(*) AS n FROM stock_moves WHERE variant_id IN (${inV}) AND type<>'opening'`) > 0 ||
+    count(`SELECT COUNT(*) AS n FROM pieces WHERE variant_id IN (${inV}) AND status<>'in_stock'`) > 0 ||
+    shared
+  if (history) throw new Error(`${p.name} has bills or stock records, so it cannot be deleted without breaking your history. Archive it instead: it is hidden from billing and stock.`)
+  const files = (db.prepare('SELECT file_path AS f FROM product_photos WHERE product_id=?').all(id) as { f: string }[]).map((r) => r.f)
+  db.transaction(() => {
+    if (vids.length) {
+      db.prepare(`DELETE FROM piece_events WHERE piece_id IN (SELECT id FROM pieces WHERE variant_id IN (${inV}))`).run(...vids)
+      db.prepare(`DELETE FROM pieces WHERE variant_id IN (${inV})`).run(...vids)
+      db.prepare(`DELETE FROM bunches WHERE variant_id IN (${inV})`).run(...vids)
+      db.prepare(`DELETE FROM stock_moves WHERE variant_id IN (${inV})`).run(...vids)
+      db.prepare(`DELETE FROM purchase_lines WHERE variant_id IN (${inV})`).run(...vids)
+      for (const pid of purchases) db.prepare('DELETE FROM purchases WHERE id=?').run(pid)
+    }
+    db.prepare('DELETE FROM product_photos WHERE product_id=?').run(id)
+    db.prepare('DELETE FROM variants WHERE product_id=?').run(id)
+    db.prepare('DELETE FROM products WHERE id=?').run(id)
+  })()
+  for (const f of files) if (!fileStillUsed(f)) removeFile(f)
+  audit(actor.id, 'product_delete', { id, name: p.name })
 }
 
 export function restoreProduct(id: string): void {

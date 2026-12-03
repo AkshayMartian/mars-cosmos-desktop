@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { getDb, openDb } from '../db'
 import { changePin, login } from './auth'
-import { archiveProduct, createProduct, getProduct, listCategories, listProducts, restoreProduct, setBrandBarcode, updatePrices } from './catalogue'
+import { archiveProduct, createCategory, createProduct, deleteCategory, deleteProduct, getProduct, listCategories, listProducts, restoreProduct, setBrandBarcode, setCategoryIcon, updatePrices } from './catalogue'
 import { setCurrent } from './session'
+import { sellableByIds } from './billing'
 import { createSupplier, productPurchases, recentPurchases, searchVariants, stockHistory, stockIn, stockLevels } from './stock'
 
 const staffId = (role: string) => (getDb().prepare('SELECT id FROM staff WHERE role=?').get(role) as { id: string }).id
@@ -146,6 +147,50 @@ describe('stock in', () => {
     const none = createProduct({ ...shirt(), name: 'Plain tee', opening: { 'Blue|M': 2 } })
     expect(productPurchases(none.id)).toHaveLength(0) // no supplier chosen: as before
     expect(() => createProduct({ ...shirt(), name: 'Bad sup', supplierId: 'nope' })).toThrow('Supplier not found.')
+  })
+  it('categories have a "type of item" picture: chosen, guessed from the name, changeable; products and bill items carry it', () => {
+    as('owner')
+    const names = Object.fromEntries(listCategories().map((c) => [c.name, c.icon]))
+    expect(names['Shirts']).toBe('shirt'); expect(names['T-Shirts']).toBe('tee'); expect(names['Jeans']).toBe('jeans'); expect(names['Watches']).toBe('watch')
+    expect(createCategory({ name: 'Kurta Sets', hsn: '6211', gst: 'auto' }).icon).toBe('kurta') // guessed
+    expect(createCategory({ name: 'Mystery', hsn: '', gst: 'auto', icon: 'jacket' }).icon).toBe('jacket') // chosen
+    expect(createCategory({ name: 'Gift cards', hsn: '', gst: 'auto' }).icon).toBe('other')
+    const shirts = listCategories().find((c) => c.name === 'Shirts')!
+    const made = createProduct(shirt())
+    expect(listProducts('Slim')[0]!.categoryIcon).toBe('shirt')
+    expect(sellableByIds([getProduct(made.id).variants[0]!.id])[0]!.icon).toBe('shirt')
+    setCategoryIcon(shirts.id, 'tee')
+    // delete: refused while products are in it, allowed when empty, never the service category
+    expect(() => deleteCategory(shirts.id)).toThrow('1 product is in Shirts')
+    const empty = createCategory({ name: 'Empty one', hsn: '', gst: 'auto' })
+    deleteCategory(empty.id)
+    expect(listCategories().some((c) => c.id === empty.id)).toBe(false)
+    const svc = (getDb().prepare('SELECT id FROM categories WHERE is_service=1').get() as { id: string }).id
+    expect(() => deleteCategory(svc)).toThrow('cannot be deleted')
+    expect(() => deleteCategory('nope')).toThrow('Category not found.')
+    expect(listProducts('Slim')[0]!.categoryIcon).toBe('tee')
+    expect(() => setCategoryIcon(shirts.id, 'nope')).toThrow('Choose one of the pictures.')
+    as('cashier')
+    expect(() => setCategoryIcon(shirts.id, 'jeans')).toThrow('not allowed')
+  })
+  it('delete product: only a mistake (nothing but opening stock) goes; anything with history must be archived', () => {
+    as('owner')
+    const sup = (as('store'), createSupplier({ name: 'Om' })); as('owner')
+    const mistake = createProduct({ ...shirt(), name: 'Mistake tee', supplierId: sup.id, supplierBillNo: 'OM/1' })
+    expect(listProducts('Mistake')).toHaveLength(1)
+    deleteProduct(mistake.id)
+    expect(listProducts('Mistake')).toHaveLength(0)
+    expect(getDb().prepare('SELECT COUNT(*) AS n FROM purchases').get()).toEqual({ n: 0 }) // the opening-stock purchase went with it
+    expect(getDb().prepare('SELECT COUNT(*) AS n FROM pieces').get()).toEqual({ n: 0 })
+    // a real stock-in is history: archive instead
+    const kept = createProduct({ ...shirt(), name: 'Real tee' })
+    const v = getProduct(kept.id).variants[0]!
+    as('store'); stockIn({ supplierId: null, billNo: '', billDate: '', lines: [{ variantId: v.id, qty: 2, cost: 50_000 }] }); as('owner')
+    expect(() => deleteProduct(kept.id)).toThrow('Archive it instead')
+    expect(listProducts('Real')).toHaveLength(1)
+    expect(() => deleteProduct('nope')).toThrow('Product not found.')
+    as('cashier')
+    expect(() => deleteProduct(kept.id)).toThrow('not allowed')
   })
   it('product list: cost (lowest to highest) is for the owner and manager, hidden from the cashier', () => {
     as('owner')

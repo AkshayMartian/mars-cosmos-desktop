@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatRupees, toPaise } from '@shared/money'
 import { DUPLICATE_PURCHASE, type PurchaseRow, type SupplierDto, type VariantSearchRow } from '@shared/catalogue'
-import { cleanMobile } from '@shared/mobile'
-import { fmtDay, MobileHint, Modal, num, useMsg, useScanFocus } from '../ui'
+import { fmtDay, num, useMsg, useScanFocus } from '../ui'
+import { SupplierModal } from './SupplierModal'
 
 interface Line { v: VariantSearchRow; qty: string; cost: string; bunch?: string }
 const today = (): string => {
@@ -152,22 +152,5 @@ export function StockIn({ onNewProduct, canAddProduct, onStickers }: { onNewProd
         </div>
       </div>
     </>
-  )
-}
-
-export function SupplierModal({ onClose, onSaved }: { onClose: () => void; onSaved: (s: SupplierDto) => void }) {
-  const [f, setF] = useState({ name: '', mobile: '', gstin: '' })
-  const { run, node } = useMsg()
-  const save = async () => { const s = await run(() => window.api.stock.addSupplier(f)); if (s) onSaved(s) }
-  return (
-    <Modal title="Add supplier" onClose={onClose}>
-      {node}
-      <div className="f"><label htmlFor="su-n">Name</label><input id="su-n" autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && void save()} /></div>
-      <div className="row">
-        <div className="f"><label htmlFor="su-m">Mobile</label><input id="su-m" inputMode="numeric" maxLength={10} placeholder="10 digits (optional)" value={f.mobile} onChange={(e) => setF({ ...f, mobile: cleanMobile(e.target.value) })} /><MobileHint value={f.mobile} /></div>
-        <div className="f"><label htmlFor="su-g">GSTIN</label><input id="su-g" maxLength={15} value={f.gstin} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} /></div>
-      </div>
-      <div className="mfoot"><button className="btn" onClick={onClose}>Cancel</button><button className="btn p" onClick={() => void save()}>Save</button></div>
-    </Modal>
   )
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { motionOff } from '../appearance'
+import { Garment } from './Garment'
 import { Icon } from './Icon'
 
 export const initials = (name: string): string => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?'
@@ -52,8 +53,8 @@ export function Avatar({ name, size }: { name: string; size?: number }) {
 }
 
 /** Product picture (or a neutral garment icon when there is no photo). */
-export function Thumb({ src, size = 44 }: { src?: string | null; size?: number }) {
-  return <div className="th" style={size !== 44 ? { width: size, height: size } : undefined}>{src ? <img src={src} alt="" /> : <Icon name="shirt" size={Math.round(size * 0.5)} />}</div>
+export function Thumb({ src, size = 44, kind }: { src?: string | null; size?: number; kind?: string | null }) {
+  return <div className="th" style={size !== 44 ? { width: size, height: size } : undefined}>{src ? <img src={src} alt="" /> : kind ? <Garment kind={kind} size={Math.round(size * 0.8)} /> : <Icon name="shirt" size={Math.round(size * 0.5)} />}</div>
 }
 
 /** Grey placeholder blocks while a screen loads. */

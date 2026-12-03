@@ -428,7 +428,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
               const disc = toPaise(line.disc)
               return (
                 <div className="line cl" key={line.key}>
-                  <Thumb src={photos[line.v.id] ?? null} size={38} />
+                  <Thumb src={photos[line.v.id] ?? null} size={38} kind={line.v.icon} />
                   <div className="cmain">
                     <div className="ctop">
                       <b className="cname" title={line.v.name}>{line.v.name}</b>

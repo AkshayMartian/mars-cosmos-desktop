@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { Garment } from '../components/Garment'
 import { Icon } from '../components/Icon'
 import { Kpi } from '../components/Parts'
 import { TopTabs } from '../components/TopTabs'
@@ -145,7 +146,7 @@ function StockCard({ g, i, product, canPhoto, onMsg, onHistory, onAdjust }: {
   const n = g.colours.filter(Boolean).length
   return (
     <div className="card sc lift" style={{ '--i': i } as CSSProperties}>
-      <div className="ph">{photo ? <img src={photo} alt="" /> : <Icon name="shirt" size={64} />}</div>
+      <div className="ph">{photo ? <img src={photo} alt="" /> : <Garment kind={product?.categoryIcon} size={96} />}</div>
       <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
         <div className="grow"><b className="scn">{g.name}</b><div className="muted" style={{ fontSize: 12 }}>{sizes[0]?.barcode && g.rows.length === 1 ? sizes[0].barcode + ' · ' : ''}{pcs} pcs{g.rows.some((r) => r.tracked) ? ' · serials' : ''}</div></div>
         <b className="num">{product ? formatRupees(product.mrp) : formatRupees(g.rows.reduce((a, r) => a + r.costValue, 0))}</b>

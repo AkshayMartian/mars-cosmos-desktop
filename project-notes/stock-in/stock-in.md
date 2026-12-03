@@ -95,6 +95,11 @@ IPC result `{ ok:true, data }` / `{ ok:false, error:"message" }`.
 - **Steps:** validate every line → one transaction: purchase header (total = Σ qty × cost) → for each line: purchase line, update cost, stock move → audit. A bad line anywhere = **nothing saved**.
 - **Example:** supplier Shree Textiles, bill ST/2190, 6 × ₹800 + 6 × ₹800 → 12 pieces, total ₹9,600 (`960000` paise); stock +6 on each item; each item's cost becomes `80000`.
 
+### `window.api.stock.productPurchases(productId)` · `stock:productPurchases`
+- **Called from:** Edit product → Bought from · **Roles:** no check; the cost is `null` unless the user is owner or manager.
+- **Response:** `[{ "at":"2026-11-12T11:30:00.000Z","supplier":"Shree Textiles","billNo":"ST/2190","colour":"Blue","size":"M","qty":6,"cost":80000 }]` (newest first, at most 50; supplier/billNo can be `null`).
+- **Query:** `purchase_lines` joined to `purchases`, `variants`, `suppliers` for the product's variants.
+
 ### `window.api.stock.recent()` · `stock:recent`
 - **Roles:** no check · **Response:** `[{ "id":"7a30…","supplier":"Shree Textiles","billNo":"ST/2190","at":"2026-11-12T11:30:00.000Z","qty":12,"total":960000 }]` (last 5, newest first; supplier/billNo can be `null`).
 - **Query:** `SELECT p.id,s.name AS supplier,p.bill_no AS billNo,p.at,p.total,(SELECT COALESCE(SUM(qty),0) FROM purchase_lines WHERE purchase_id=p.id) AS qty FROM purchases p LEFT JOIN suppliers s ON s.id=p.supplier_id ORDER BY p.at DESC, p.rowid DESC LIMIT ?`

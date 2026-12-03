@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
+import { garmentFor } from '@shared/garments'
 import { hashPin } from '../services/pin'
 
 /**
@@ -20,7 +21,8 @@ export function seedIfEmpty(db: Database.Database): void {
     `INSERT INTO staff (id,name,role,pin_hash,must_change_pin,max_discount_pct,commission_pct,can_cancel,can_change_price)
      VALUES (?,?,?,?,${FORCE_PIN_CHANGE ? 1 : 0},?,?,?,?)`
   )
-  const cat = db.prepare('INSERT INTO categories (id,name,hsn,gst_mode,gst_rate,is_service) VALUES (?,?,?,?,?,?)')
+  const cat0 = db.prepare('INSERT INTO categories (id,name,hsn,gst_mode,gst_rate,is_service,icon) VALUES (?,?,?,?,?,?,?)')
+  const cat = { run: (id: string, name: string | undefined, hsn: string | undefined, mode: string, rate: number, service: number) => cat0.run(id, name, hsn, mode, rate, service, service ? '' : garmentFor(name ?? '')) }
 
   db.transaction(() => {
     staff.run(randomUUID(), 'Owner', 'owner', hashPin('1111'), 100, 0, 1, 1)

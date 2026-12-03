@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { formatRupees } from '@shared/money'
 import type { CategoryDto, ProductListRow } from '@shared/catalogue'
 import type { StaffPublic } from '@shared/types'
+import { Garment } from '../components/Garment'
 import { Icon } from '../components/Icon'
 import { Kpi } from '../components/Parts'
 import { TopTabs } from '../components/TopTabs'
@@ -27,9 +28,10 @@ export function Products({ user, intent, back: returnTo, onStickers }: { user: S
     setNotice(text ?? null); setMode({ k: 'list' })
   }
 
-  if (mode.k === 'new') return <NewProduct onDone={back} backLabel={returning && returnTo ? 'Back to ' + returnTo.label : undefined} />
+  // Add product is a popup over the list (or over the screen it was opened from: Back / the × return there)
+  if (mode.k === 'new') return <><ProductList key="behind" canEdit={canEdit} notice={notice} onNew={() => undefined} onOpen={() => undefined} onStickers={onStickers} /><NewProduct onDone={back} backLabel={returning && returnTo ? 'Back to ' + returnTo.label : undefined} /></>
   if (mode.k === 'edit') return <EditProduct id={mode.id} canEdit={canEdit} onDone={back} />
-  return <ProductList canEdit={canEdit} notice={notice} onNew={() => { setReturning(false); setMode({ k: 'new' }) }} onOpen={(id) => setMode({ k: 'edit', id })} onStickers={onStickers} />
+  return <ProductList key="list" canEdit={canEdit} notice={notice} onNew={() => { setReturning(false); setMode({ k: 'new' }) }} onOpen={(id) => setMode({ k: 'edit', id })} onStickers={onStickers} />
 }
 
 type Show = 'active' | 'archived'
@@ -114,7 +116,7 @@ function ProductCard({ p, i, canEdit, onOpen }: { p: ProductListRow; i: number; 
   return (
     <div className={`card sc lift${canEdit ? ' click' : ''}`} style={{ '--i': i } as CSSProperties} role={canEdit ? 'button' : undefined} tabIndex={canEdit ? 0 : undefined}
       onClick={open} onKeyDown={open ? (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open() } } : undefined}>
-      <div className="ph">{photo ? <img src={photo} alt="" /> : <Icon name="shirt" size={64} />}</div>
+      <div className="ph">{photo ? <img src={photo} alt="" /> : <Garment kind={p.categoryIcon} size={96} />}</div>
       <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
         <div className="grow"><b className="scn">{p.name}</b><div className="muted" style={{ fontSize: 12 }}>{[p.brand, p.categoryName].filter(Boolean).join(' · ')} · {p.stock} pcs</div></div>
         <b className="num">{formatRupees(p.mrp)}</b>

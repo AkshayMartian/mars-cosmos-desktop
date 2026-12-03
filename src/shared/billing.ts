@@ -20,6 +20,8 @@ export interface SellableVariant {
   gst: GstRule
   /** serial numbers are on for this product: every piece is scanned by its own sticker */
   tracked: boolean
+  /** the category's "type of item" picture, shown when the item has no photo */
+  icon: string
 }
 
 /** A piece found by scanning its sticker. */

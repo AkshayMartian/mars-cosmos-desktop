@@ -243,5 +243,12 @@ ALTER TABLE products ADD COLUMN gst_rate INTEGER;
     sql: /* sql */ `
 ALTER TABLE bill_lines ADD COLUMN item_disc INTEGER;
 `
+  },
+  {
+    // categories.icon: the "type of item" picture shown for items without a photo ('' = guess it from the category name).
+    version: 9,
+    sql: /* sql */ `
+ALTER TABLE categories ADD COLUMN icon TEXT NOT NULL DEFAULT '';
+`
   }
 ]

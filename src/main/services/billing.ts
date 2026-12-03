@@ -20,20 +20,21 @@ import { SERIAL_MSG } from '@shared/serials'
 import { assertCanSell } from './licence'
 import { coinCfg, coinBalance, liveBalance, recordSale } from './coins'
 import { coinPaise, maxCoinsFor } from '@shared/coins'
+import { garmentOf } from '@shared/garments'
 
 const SELLERS = ['owner', 'manager', 'cashier'] as const
 
 /* ---------- items ---------- */
 
 const SELL = `SELECT v.id,p.name,v.colour,v.size,v.barcode,v.mrp,v.sale_price AS price,COALESCE(s.qty,0) AS stock,
-              CASE WHEN p.gst_rate IS NOT NULL THEN 'fixed' ELSE c.gst_mode END AS mode,COALESCE(p.gst_rate,c.gst_rate) AS rate,c.hsn,p.track_serials AS tracked
+              CASE WHEN p.gst_rate IS NOT NULL THEN 'fixed' ELSE c.gst_mode END AS mode,COALESCE(p.gst_rate,c.gst_rate) AS rate,c.hsn,p.track_serials AS tracked,c.icon AS icon,c.name AS catName
   FROM variants v JOIN products p ON p.id=v.product_id JOIN categories c ON c.id=p.category_id
   LEFT JOIN v_stock s ON s.variant_id=v.id WHERE p.active=1 AND c.is_service=0`
 
-interface SellRow { id: string; name: string; colour: string; size: string; barcode: string; mrp: number; price: number; stock: number; mode: 'auto' | 'fixed' | 'exempt'; rate: number; hsn: string; tracked: number }
+interface SellRow { id: string; name: string; colour: string; size: string; barcode: string; mrp: number; price: number; stock: number; mode: 'auto' | 'fixed' | 'exempt'; rate: number; hsn: string; tracked: number; icon: string; catName: string }
 const toSellable = (r: SellRow): SellableVariant => ({
   id: r.id, name: r.name, colour: r.colour, size: r.size, label: variantLabel(r.name, r.colour, r.size), barcode: r.barcode,
-  mrp: r.mrp, price: r.price, stock: r.stock, gst: { mode: r.mode, rate: r.rate }, tracked: !!r.tracked
+  mrp: r.mrp, price: r.price, stock: r.stock, gst: { mode: r.mode, rate: r.rate }, tracked: !!r.tracked, icon: garmentOf(r.icon, r.catName)
 })
 
 /**
