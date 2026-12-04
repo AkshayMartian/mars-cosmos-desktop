@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { createHash, createPublicKey, verify } from 'node:crypto'
+import { existsSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { hostname, networkInterfaces, platform } from 'node:os'
 import { getDb } from '../db'
 import { checkMobile } from '@shared/mobile'
@@ -149,6 +151,18 @@ function saveToken(token: string, via: Saved['via']): LicenceInfo {
   put('licence', { token: token.trim().replace(/\s+/g, ''), via, at: prev?.at ?? now, checkedAt: via === 'online' ? now : null } satisfies Saved)
   audit(null, 'licence_activated', { key: p.key, expires: p.expires, via, kind: p.kind })
   return licenceStatus()
+}
+
+/** Written by the uninstaller (build/installer.nsh) on a real uninstall, never on an update. */
+export const REACTIVATE_FLAG = 'reactivate.flag'
+
+/** First start after a reinstall: forget the activation so the key is asked for again. All shop data stays. */
+export function deactivateIfReinstalled(userData: string): boolean {
+  const flag = join(userData, REACTIVATE_FLAG)
+  if (!existsSync(flag)) return false
+  getDb().prepare("DELETE FROM settings WHERE key='licence'").run()
+  rmSync(flag, { force: true }) // only after the licence is gone, so a failure is retried at the next start
+  return true
 }
 
 /* ---------- offline: request code -> response code ---------- */

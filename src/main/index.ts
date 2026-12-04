@@ -4,7 +4,7 @@ import { startLogoSync, storedIcon } from './logo'
 import icon from '../../build/icon.ico?asset'
 import { join } from 'node:path'
 import { resolveDbPath, resolveLicenceServer } from './config'
-import { refreshLicence, setLicenceServer } from './services/licence'
+import { deactivateIfReinstalled, refreshLicence, setLicenceServer } from './services/licence'
 import { syncShopProfile } from './services/shopSync'
 import { openDb } from './db'
 import { registerIpc } from './ipc'
@@ -59,6 +59,7 @@ app.whenReady().then(() => {
   const dbPath = resolveDbPath(app.getPath('userData'))
   console.log(`[mars-pos] database: ${dbPath}`)
   openDb(dbPath)
+  deactivateIfReinstalled(app.getPath('userData')) // uninstalled and installed again: ask for the activation key
   enableSerialsEverywhere() // every product has serial numbers; stock already in the shop gets its serials once
   setPhotoDir(join(app.getPath('userData'), 'photos'))
   purgeTemp(24 * 60 * 60 * 1000) // photos chosen but never saved

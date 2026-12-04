@@ -43,9 +43,16 @@
   Delete "$DESKTOP\DB Browser for SQLite.lnk"
   Delete "$SMPROGRAMS\DB Browser for SQLite.lnk"
   DeleteRegKey HKCU "${DBB_KEY}"
+  ; a real uninstall (not an update) leaves reactivate.flag, so a reinstall asks for the activation key again; the data stays
+  ${ifNot} ${isUpdated}
+    IfFileExists "$APPDATA\mars-pos\*.*" 0 marsNoData
+      FileOpen $0 "$APPDATA\mars-pos\reactivate.flag" w
+      FileClose $0
+    marsNoData:
+  ${endIf}
   ${ifNot} ${isUpdated}
   ${andIfNot} ${Silent}
-    MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Also delete all shop data?$\r$\n$\r$\nThis deletes sales, bills, products, stock, customers, staff, settings, the activation and the backups on this PC.$\r$\n$\r$\nChoose No to keep the data (for example to reinstall later)." IDNO marsKeepData
+    MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Also delete all shop data?$\r$\n$\r$\nThis deletes sales, bills, products, stock, customers, staff, settings and the backups on this PC.$\r$\n$\r$\nChoose No to keep the data (for example to reinstall later). The activation key is asked for again after reinstalling." IDNO marsKeepData
     MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "Are you sure? Deleted shop data cannot be recovered.$\r$\n$\r$\nA copy saved to the MARS cloud is not deleted." IDNO marsKeepData
       ; the app deletes the database wherever it is (config.json can point elsewhere) and its backup files, then exits
       System::Call 'Kernel32::SetEnvironmentVariable(t "MARS_UNINSTALL_WIPE", t "1")'
