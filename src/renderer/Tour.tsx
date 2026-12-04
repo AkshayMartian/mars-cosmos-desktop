@@ -20,6 +20,7 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: () => voi
   const measure = useCallback(() => {
     const el = step.target ? document.querySelector<HTMLElement>(`[data-tour="${step.target}"]`) : null
     if (!el) return setBox(null)
+    el.scrollIntoView({ block: 'nearest', inline: 'nearest' }) // the side menu scrolls on short screens: bring the item into view first
     const r = el.getBoundingClientRect()
     setBox({ top: r.top - PAD, left: r.left - PAD, width: r.width + PAD * 2, height: r.height + PAD * 2 })
   }, [step.target])
