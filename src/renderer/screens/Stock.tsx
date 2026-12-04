@@ -34,6 +34,7 @@ function Levels({ user, onStockIn }: { user: StaffPublic; onStockIn?: () => void
   const [tick, setTick] = useState(0)
   const [hist, setHist] = useState<StockRow | null>(null)
   const [adj, setAdj] = useState<StockRow | null>(null)
+  const [zoom, setZoom] = useState<{ src: string; title: string } | null>(null) // a photo opened full size
   const [atPrice, setAtPrice] = useState<number | null>(null)
   const { run, setMsg, node } = useMsg()
   // the products, for each card's price, colours and photos (matched by name; a name used twice shows none)
@@ -76,9 +77,14 @@ function Levels({ user, onStockIn }: { user: StaffPublic; onStockIn?: () => void
       </div>
       {shown.length ? (
         <div className="sgrid">
-          {shown.map((g, k) => <StockCard key={g.name} g={g} i={Math.min(k, 10)} product={products.get(g.name) ?? undefined} canPhoto={owner} onMsg={setMsg} onHistory={setHist} onAdjust={setAdj} />)}
+          {shown.map((g, k) => <StockCard key={g.name} g={g} i={Math.min(k, 10)} product={products.get(g.name) ?? undefined} canPhoto={owner} onMsg={setMsg} onHistory={setHist} onAdjust={setAdj} onZoom={setZoom} />)}
         </div>
       ) : <div className="empty">{show === 'low' ? 'Nothing is low. Good.' : show === 'out' ? 'Nothing is out of stock.' : 'No items yet.'}</div>}
+      {zoom && (
+        <Modal title={zoom.title} wide onClose={() => setZoom(null)}>
+          <img className="zoomph" src={zoom.src} alt={zoom.title} />
+        </Modal>
+      )}
       {hist && <HistoryModal row={hist} onClose={() => setHist(null)} />}
       {adj && <AdjustModal row={adj} user={user} onClose={() => setAdj(null)} onDone={(text) => { setAdj(null); setTick((t) => t + 1); setMsg({ ok: true, text }) }} />}
     </>
@@ -109,9 +115,10 @@ function groupStock(rows: StockRow[]): StockGroup[] {
  * One product: the photo of the chosen colour, price, pieces, a dot per colour, and a tile per size of that colour.
  * A click on a size shows History and Adjust for it.
  */
-function StockCard({ g, i, product, canPhoto, onMsg, onHistory, onAdjust }: {
+function StockCard({ g, i, product, canPhoto, onMsg, onHistory, onAdjust, onZoom }: {
   g: StockGroup; i: number; product?: ProductListRow; canPhoto: boolean; onMsg: (m: { ok: boolean; text: string }) => void
   onHistory: (r: StockRow) => void; onAdjust: (r: StockRow) => void
+  onZoom: (photo: { src: string; title: string }) => void
 }) {
   const [colour, setColour] = useState(g.colours[0] ?? '')
   const [pick, setPick] = useState<string | null>(null) // variant id of the size picked
@@ -146,7 +153,9 @@ function StockCard({ g, i, product, canPhoto, onMsg, onHistory, onAdjust }: {
   const n = g.colours.filter(Boolean).length
   return (
     <div className="card sc lift" style={{ '--i': i } as CSSProperties}>
-      <div className="ph">{photo ? <img src={photo} alt="" /> : <Garment kind={product?.categoryIcon} size={96} />}</div>
+      <div className="ph">{photo
+        ? <button type="button" className="phzoom" title="Show full photo" aria-label={`Show full photo of ${g.name}`} onClick={() => onZoom({ src: photo, title: colour ? `${g.name} · ${colour}` : g.name })}><img src={photo} alt="" /></button>
+        : <Garment kind={product?.categoryIcon} size={96} />}</div>
       <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
         <div className="grow"><b className="scn">{g.name}</b><div className="muted" style={{ fontSize: 12 }}>{sizes[0]?.barcode && g.rows.length === 1 ? sizes[0].barcode + ' · ' : ''}{pcs} pcs{g.rows.some((r) => r.tracked) ? ' · serials' : ''}</div></div>
         <b className="num">{product ? formatRupees(product.mrp) : formatRupees(g.rows.reduce((a, r) => a + r.costValue, 0))}</b>
