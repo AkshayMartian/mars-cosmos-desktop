@@ -353,7 +353,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
               <Icon name="srch" />
               <input id="scan" ref={scanRef} onFocus={(e) => e.target.select()} autoFocus autoComplete="off"
                 aria-label={removing ? 'Scan the piece to remove' : scanMode === 'add' ? 'Scan the piece to add' : 'Scan barcode or type item name (F2)'}
-                placeholder={removing ? 'Scan the piece to remove…' : scanMode === 'add' ? 'Scan the piece to add…' : 'Search item or SKU…'} value={q}
+                placeholder={removing ? 'Scan the piece to remove…' : scanMode === 'add' ? 'Scan the piece to add…' : 'Search item or scan barcode…'} value={q}
                 onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void scanEnter(e.currentTarget.value) } }} />
             </label>
             <button className="btn" title="Scan a barcode or sticker (F2)" onClick={() => scanRef.current?.focus()}><Icon name="scan" />Scan barcode</button>
