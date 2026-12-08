@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { formatRupees, mrpOffer, offerText } from '@shared/money'
+import { formatRupees, mrpOffer, offerText, toPaise } from '@shared/money'
 import { discountParts, receiptText /* WHATSAPP-FUTURE: , whatsappText */ } from '@shared/receipt'
 import type { BillDetail, BillListRow, BillPeriod, BillStatusFilter } from '@shared/bills'
 import type { BillDto, BillingContext } from '@shared/billing'
@@ -12,7 +12,7 @@ const modeName = (m: string): string => m.replace('_', ' ').toUpperCase()
 /** Tell the top bar ("My sales today") that a bill changed. */
 const announce = () => window.dispatchEvent(new Event('mars:sale-saved'))
 
-type Dlg = { t: 'receipt' } | { t: 'cancel'; error?: string } | { t: 'approval'; reason: string; error?: string } | null
+type Dlg = { t: 'collect'; error?: string } | { t: 'receipt' } | { t: 'cancel'; error?: string } | { t: 'approval'; reason: string; error?: string } | null
 
 const Row = ({ label, value }: { label: string; value: string }) => <><span>{label}</span><span className="num">{value}</span></>
 
@@ -51,6 +51,7 @@ export function Bills({ intent }: { user: StaffPublic; intent?: string }) {
   const [ctx, setCtx] = useState<BillingContext | null>(null)
   const [dlg, setDlg] = useState<Dlg>(null)
   const [reason, setReason] = useState('')
+  const [got, setGot] = useState<{ amount: string; mode: 'cash' | 'upi' | 'card' }>({ amount: '', mode: 'cash' })
   const approval = useRef<{ staffId: string; pin: string } | undefined>(undefined)
   const { run, setMsg, node } = useMsg()
   const { run: runP, node: printMsg } = useMsg()
@@ -69,6 +70,16 @@ export function Bills({ intent }: { user: StaffPublic; intent?: string }) {
     const d = await run(() => window.api.bills.detail(id))
     if (d) setDetail(d)
   }, [run])
+
+  async function collect() {
+    if (!detail) return
+    try {
+      const d = await window.api.bills.collect({ billId: detail.bill.id, mode: got.mode, amount: toPaise(got.amount) })
+      setDetail(d); setDlg(null)
+      setMsg({ ok: true, text: d.bill.due > 0 ? `Payment saved. ${formatRupees(d.bill.due)} is still unpaid.` : `Bill ${d.bill.no} is fully paid.` })
+      announce(); load()
+    } catch (e) { setDlg({ t: 'collect', error: e instanceof Error ? e.message : 'Something went wrong.' }) }
+  }
 
   async function cancel() {
     if (!detail) return
@@ -108,8 +119,8 @@ export function Bills({ intent }: { user: StaffPublic; intent?: string }) {
                 <option value="today">Today</option><option value="7">Last 7 days</option><option value="all">All</option>
               </select></div>
             <div className="f" style={{ maxWidth: 170 }}><label htmlFor="bs">Status</label>
-              <select id="bs" value={status} onChange={(e) => setStatus(e.target.value as BillStatusFilter)}>
-                <option value="all">All</option><option value="paid">Paid</option><option value="cancelled">Cancelled</option><option value="return">Return</option>
+              <select id="bs" value={status} onChange={(e) => { const v = e.target.value as BillStatusFilter; setStatus(v); if (v === 'unpaid') setPeriod('all') }}>
+                <option value="all">All</option><option value="paid">Paid</option><option value="unpaid">Unpaid</option><option value="cancelled">Cancelled</option><option value="return">Return</option>
               </select></div>
           </div>
           {rows?.length ? (
@@ -119,7 +130,7 @@ export function Bills({ intent }: { user: StaffPublic; intent?: string }) {
                 <tr key={r.id} className={`click${selId === r.id ? ' sel' : ''}`} onClick={() => void open(r.id)}>
                   <td className="mono">{r.no}</td><td>{fmtDate(r.at)}</td><td>{r.customerName ?? 'Walk-in'}</td>
                   <td className="r num">{formatRupees(r.grand)}</td><td>{r.modes.map(modeName).join(' + ')}</td>
-                  <td>{r.type === 'return' ? <span className="chip warn">Return</span> : r.status === 'cancelled' ? <span className="chip bad">Cancelled</span> : <span className="chip good">Paid</span>}</td>
+                  <td>{r.type === 'return' ? <span className="chip warn">Return</span> : r.status === 'cancelled' ? <span className="chip bad">Cancelled</span> : r.due > 0 ? <span className="chip bad">Unpaid {formatRupees(r.due)}</span> : <span className="chip good">Paid</span>}</td>
                 </tr>
               ))}</tbody>
             </table></div>
@@ -149,11 +160,13 @@ export function Bills({ intent }: { user: StaffPublic; intent?: string }) {
               <BillTotals b={b} />
               <div className="tot">
                 {b.payments.length ? b.payments.map((p, i) => <Row key={i} label={`Paid by ${modeName(p.mode)}`} value={formatRupees(p.amount)} />) : <Row label="Paid" value="—" />}
+                {b.due > 0 && <><span className="g">Unpaid</span><span className="g" style={{ color: 'var(--bad-ink)' }}>{formatRupees(b.due)}</span></>}
                 {!!b.coinsEarned && <Row label="Coins earned" value={String(b.coinsEarned)} />}
                 {b.alterations?.map((a) => <Row key={a.id} label={`Alteration ${a.no}`} value={`${a.work.join(', ')} · ready ${fmtDate(a.dueAt)}`} />)}
                 {detail.cancelReason && <Row label="Cancelled" value={`${detail.cancelReason}${detail.cancelledBy ? ` (by ${detail.cancelledBy})` : ''}`} />}
               </div>
               <div className="row">
+                {b.due > 0 && <button className="btn p" onClick={() => { setGot({ amount: String(b.due / 100), mode: 'cash' }); setDlg({ t: 'collect' }) }}>Receive payment</button>}
                 <button className="btn" onClick={() => setDlg({ t: 'receipt' })}>Reprint</button>
                 {/* WHATSAPP-FUTURE: {wa ? <a className="btn" href={wa} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a> : <button className="btn" disabled title={b.type === 'return' ? 'Not for return bills' : noConsent ? 'This customer has not agreed to WhatsApp bills. Edit the customer to record their consent.' : 'This bill has no customer mobile'}>Send on WhatsApp</button>} */}
                 {detail.cancellable && <button className="btn danger" onClick={() => { setReason(''); setDlg({ t: 'cancel' }) }}>Cancel bill</button>}
@@ -169,6 +182,18 @@ export function Bills({ intent }: { user: StaffPublic; intent?: string }) {
           <div className="receipt" aria-label="Receipt">{receiptText(b, ctx.shop, ctx.gstScheme, true)}</div>
           {printMsg}
           <div className="mfoot"><button className="btn" onClick={() => void runP(() => window.api.print.receipt(b.id, true), 'Sent to the receipt printer.')}>Print</button><button className="btn p" autoFocus onClick={() => setDlg(null)}>Close</button></div>
+        </Modal>
+      )}
+      {dlg?.t === 'collect' && b && (
+        <Modal title="Receive payment" onClose={() => setDlg(null)}>
+          <p style={{ margin: 0 }}>Bill {b.no}{b.customer ? ` · ${b.customer.name}` : ''}: <b>{formatRupees(b.due)}</b> is unpaid.</p>
+          <div className="row">
+            <div className="f"><label htmlFor="rc-a">Amount received ₹</label><input id="rc-a" type="number" min="0" autoFocus value={got.amount} onChange={(e) => setGot({ ...got, amount: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && void collect()} /></div>
+            <div className="f"><label htmlFor="rc-m">Paid by</label>
+              <select id="rc-m" value={got.mode} onChange={(e) => setGot({ ...got, mode: e.target.value as 'cash' | 'upi' | 'card' })}><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option></select></div>
+          </div>
+          <div className="err" role="alert">{dlg.error ?? ''}</div>
+          <div className="mfoot"><button className="btn" onClick={() => setDlg(null)}>Cancel</button><button className="btn p" onClick={() => void collect()}>Save payment</button></div>
         </Modal>
       )}
       {dlg?.t === 'cancel' && b && (

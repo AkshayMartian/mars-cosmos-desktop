@@ -40,6 +40,16 @@
 - **Errors:** "Unknown period." · not logged in / role not allowed.
 - **Tables read:** `bills`, `customers`, `payments`.
 
+### `window.api.bills.collect(input)` · `bills:collect`
+- **Called from:** an unpaid bill → **Receive payment**. **Roles:** owner, manager, cashier. **Request:** `{ "billId":"…","mode":"cash","amount":50000 }` · **Response:** the `BillDetail`. **Errors:** "Start the day first: enter the opening cash." · "Nothing is due on this bill." · "Enter an amount up to what is due." **Tables written:** `payments` (with today's day and time), `audit_log` (`due_collect`).
+
+### Unpaid bills
+- **Unpaid** in the Payment dialog saves the bill with that part still to collect (a customer is needed). Unpaid = bill total − its payments (`services/dues.ts`); nothing else is stored.
+- Shown as **Unpaid** on Bills (filter Status: Unpaid), the Dashboard, the receipt, the Billing customer card and the customer's profile.
+- Money collected later counts in **that day's** Day end cash and payment-mode report. The sale itself stays on the day it was billed.
+- A return takes the value off the unpaid amount first; only what is left is refunded, made a credit note or used for new items.
+- Coins, salesperson commission and sales figures count the whole bill on the day of sale.
+
 ### `window.api.bills.detail(id)` · channel `bills:detail`
 - **Serial numbers (2026-12-08, owner only):** `lineSerials` lists the serials sold on each line (from `piece_events`), marked `back` once the piece is no longer on this bill. The bill panel shows them under each item, so a piece can be recognised on a return without its sticker. Not on the printed receipt.
 
@@ -102,3 +112,4 @@
 | 2026-11-16 | Cancelling gives back the coins used and takes back the coins earned (see [Coins](../coins/coins.md)) | uncommitted |
 | 2026-11-17 | Cancel rule tightened: a cashier always needs a manager or owner PIN (the old "can cancel" flag no longer skips it; the checkbox is gone from Settings → Staff); a reason is required; stock and coins come back; the bill stays Cancelled and its number is never reused (tests added) | uncommitted |
 | 2026-12-08 | The open bill shows all its billing details: for each item the price, MRP discount, item discount and GST %; Subtotal, discounts, coins, CGST, SGST and Total; each payment, coins earned and alterations | uncommitted |
+| 2026-12-08 | Unpaid bills: pay later at billing, receive payment from the bill (migration 15) | uncommitted |

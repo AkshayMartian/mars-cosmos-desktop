@@ -1,6 +1,7 @@
 import { likeAll } from './search'
 import { getDb } from '../db'
-import type { BillDetail, BillListRow, BillPeriod, BillStatusFilter, CancelInput } from '@shared/bills'
+import type { BillDetail, BillListRow, BillPeriod, BillStatusFilter, CancelInput, CollectInput } from '@shared/bills'
+import { DUE, dueOf } from './dues'
 import { audit } from './auth'
 import { checkApprover, isManager } from './approval'
 import { getBill, openSessionRow } from './billing'
@@ -25,7 +26,8 @@ export function listBills(period: BillPeriod, q: string, status: BillStatusFilte
     where.push('b.at>=?')
     args.push(new Date(Date.now() - 7 * 864e5).toISOString())
   } else if (period !== 'all') throw new Error('Unknown period.')
-  if (status === 'paid') where.push("b.type='sale' AND b.status='completed'")
+  if (status === 'paid') where.push(`b.type='sale' AND b.status='completed' AND ${DUE}<=0`)
+  else if (status === 'unpaid') where.push(`${DUE}>0`)
   else if (status === 'cancelled') where.push("b.type='sale' AND b.status='cancelled'")
   else if (status === 'return') where.push("b.type='return'")
   else if (status !== 'all') throw new Error('Unknown status.')
@@ -33,13 +35,31 @@ export function listBills(period: BillPeriod, q: string, status: BillStatusFilte
   if (m.args.length) { where.push(m.sql); args.push(...m.args) }
   const rows = getDb()
     .prepare(
-      `SELECT b.id,b.no,b.type,b.status,b.at,c.name AS customerName,b.grand,
+      `SELECT b.id,b.no,b.type,b.status,b.at,c.name AS customerName,b.grand,${DUE} AS due,
               (SELECT group_concat(DISTINCT mode) FROM payments WHERE bill_id=b.id) AS modes
        FROM bills b LEFT JOIN customers c ON c.id=b.customer_id
        ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY b.at DESC, b.rowid DESC LIMIT 80`
     )
     .all(...args) as (Omit<BillListRow, 'modes'> & { modes: string | null })[]
   return rows.map((r) => ({ ...r, modes: r.modes ? r.modes.split(',') : [] }))
+}
+
+/** Money received later on an unpaid bill: it goes into today's open day (cash counts in Day end). */
+export function collectDue(input: CollectInput): BillDetail {
+  const actor = requireRole(...WHO)
+  const db = getDb()
+  const session = openSessionRow()
+  if (!session) throw new Error('Start the day first: enter the opening cash.')
+  if (!['cash', 'upi', 'card'].includes(input.mode)) throw new Error('Choose how the money was received.')
+  const bill = getBill(input.billId)
+  db.transaction(() => {
+    const due = dueOf(input.billId)
+    if (due <= 0) throw new Error('Nothing is due on this bill.')
+    if (!Number.isInteger(input.amount) || input.amount <= 0 || input.amount > due) throw new Error('Enter an amount up to what is due.')
+    db.prepare('INSERT INTO payments (bill_id,mode,amount,session_id,at) VALUES (?,?,?,?,?)').run(input.billId, input.mode, input.amount, session.id, new Date().toISOString())
+    audit(actor.id, 'due_collect', { bill: bill.no, mode: input.mode, amount: input.amount, left: due - input.amount })
+  })()
+  return billDetail(input.billId)
 }
 
 /** Why a bill cannot be cancelled, or null when it can. Old bills go through Return / exchange instead. */

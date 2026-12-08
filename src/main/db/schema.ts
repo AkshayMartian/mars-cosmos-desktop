@@ -299,5 +299,13 @@ UPDATE bill_lines SET offer_percent=COALESCE((
   WHERE v.id=bill_lines.variant_id AND p.disc_kind='percent' AND ROUND(bill_lines.mrp*(100-p.disc_value)/100.0)=bill_lines.price
 ),0) WHERE mrp>price AND price>0;
 `
+  },
+  {
+    // money collected later on an unpaid bill is a payment with its own day and time (empty = taken with the bill)
+    version: 15,
+    sql: /* sql */ `
+ALTER TABLE payments ADD COLUMN session_id TEXT;
+ALTER TABLE payments ADD COLUMN at TEXT;
+`
   }
 ]

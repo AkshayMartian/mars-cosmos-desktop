@@ -57,6 +57,8 @@ export interface CustomerProfile {
   /** coins the customer can spend now, and the unused credit note balance */
   coins: number
   creditNotes: Paise
+  /** still to be collected on this customer's unpaid bills */
+  due: Paise
   recentBills: { no: string; at: string; grand: Paise }[]
 }
 

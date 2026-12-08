@@ -55,7 +55,9 @@ export function Returns({ onOpenBill }: { onOpenBill?: (billId: string) => void 
     () => calc(scheme, newLines.map((n) => ({ variantId: n.v.id, qty: n.qty, price: n.v.price, gst: n.v.gst })), 0),
     [scheme, newLines]
   )
-  const diff = newLines.length ? exchange.grand - returnValue : -returnValue // > 0 customer pays, < 0 customer is owed
+  const cleared = Math.min(returnValue, bill?.due ?? 0) // comes off what is still unpaid on this bill
+  const credit = returnValue - cleared
+  const diff = newLines.length ? exchange.grand - credit : -credit // > 0 customer pays, < 0 customer is owed
   const walkIn = bill ? !bill.customerId : false
   const effectiveSettle = walkIn ? 'cash' : settle
 
@@ -248,6 +250,7 @@ export function Returns({ onOpenBill }: { onOpenBill?: (billId: string) => void 
             <h2>Settle</h2>
             <div className="tot">
               <span>Return value</span><span className="num">{formatRupees(returnValue)}</span>
+              {cleared > 0 && <><span>Taken off the unpaid amount</span><span className="num">−{formatRupees(cleared)}</span></>}
               <span>New items</span><span className="num">{formatRupees(newLines.length ? exchange.grand : 0)}</span>
               <span className="g">{diff > 0 ? 'Customer pays' : diff < 0 ? 'Give back' : 'Difference'}</span><span className="g">{formatRupees(Math.abs(diff))}</span>
             </div>
@@ -288,6 +291,7 @@ export function Returns({ onOpenBill }: { onOpenBill?: (billId: string) => void 
 function DoneModal({ r, ctx, onClose }: { r: ReturnResult; ctx: BillingContext; onClose: () => void }) {
   const { run: runP, node: printMsg } = useMsg()
   const lines: string[] = []
+  if (r.dueCleared) lines.push(`${formatRupees(r.dueCleared)} taken off the unpaid amount.`)
   if (r.creditNote) lines.push(`Credit note ${formatRupees(r.creditNote.amount)} issued, valid till ${fmtDay(r.creditNote.expiresAt)}.`)
   if (r.cashRefund) lines.push(`Refund ${formatRupees(r.cashRefund)} in cash from the drawer.`)
   if (r.customerPaid) lines.push(`Customer paid ${formatRupees(r.customerPaid)}.`)

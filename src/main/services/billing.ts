@@ -1,4 +1,5 @@
 import { mrpOffer } from '@shared/money'
+import { dueOf } from './dues'
 import { likeAll } from './search'
 import { randomUUID } from 'node:crypto'
 import { getDb } from '../db'
@@ -318,7 +319,10 @@ export function createBill(input: NewBillInput, internals: BillInternals = {}): 
       paid += n.amount
     }
   }
-  if (paid !== c.grand) throw new Error('The payments must add up to the bill total.')
+  const unpaid = input.unpaid ?? 0
+  if (!Number.isInteger(unpaid) || unpaid < 0) throw new Error('Check the unpaid amount.')
+  if (unpaid > 0 && !input.customerId) throw new Error('Choose the customer who will pay later.')
+  if (paid + unpaid !== c.grand) throw new Error('The payments must add up to the bill total.')
 
   const id = randomUUID()
   let no = ''
@@ -387,7 +391,7 @@ export function getBill(id: string): BillDto {
               s.name AS staffName,c.name AS cName,c.mobile AS cMobile,c.gstin AS cGstin,c.wa_consent AS cWa
        FROM bills b JOIN staff s ON s.id=b.staff_id LEFT JOIN customers c ON c.id=b.customer_id WHERE b.id=?`
     )
-    .get(id) as (Omit<BillDto, 'customer' | 'lines' | 'payments' | 'alterations' | 'coinValue' | 'coinBalance'> & { custId: string | null; cWa: number | null; cName: string | null; cMobile: string | null; cGstin: string | null }) | undefined
+    .get(id) as (Omit<BillDto, 'customer' | 'due' | 'lines' | 'payments' | 'alterations' | 'coinValue' | 'coinBalance'> & { custId: string | null; cWa: number | null; cName: string | null; cMobile: string | null; cGstin: string | null }) | undefined
   if (!b) throw new Error('Bill not found.')
   const { cName, cMobile, cGstin, cWa, custId, ...rest } = b
   return {
@@ -398,6 +402,7 @@ export function getBill(id: string): BillDto {
     customer: cName ? { name: cName, mobile: cMobile, gstin: cGstin, waConsent: !!cWa } : null,
     lines: db.prepare('SELECT name,colour,size,qty,mrp,price,gst_rate AS rate,total,hsn,item_disc AS itemDisc,offer_percent AS offerPercent FROM bill_lines WHERE bill_id=? ORDER BY id').all(id) as BillDto['lines'],
     payments: db.prepare('SELECT mode,amount FROM payments WHERE bill_id=? ORDER BY id').all(id) as BillDto['payments'],
+    due: dueOf(id),
     alterations: (db.prepare('SELECT id,no,work,due_at AS dueAt FROM alterations WHERE bill_id=? ORDER BY rowid').all(id) as { id: string; no: string; work: string; dueAt: string }[]).map((a) => ({ ...a, work: a.work.split(', ') }))
   }
 }

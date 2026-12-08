@@ -62,6 +62,8 @@ export interface BillForReturn {
   customerId: string | null
   customerName: string | null
   grand: Paise
+  /** still unpaid on this bill: returned goods come off this first */
+  due: Paise
   lines: ReturnLine[]
 }
 
@@ -85,6 +87,8 @@ export interface ReturnResult {
   creditNote: { amount: Paise; expiresAt: string } | null
   cashRefund: Paise
   customerPaid: Paise
+  /** how much of the returned value came off the unpaid amount of the original bill */
+  dueCleared: Paise
 }
 
 export interface CreditNoteDto {

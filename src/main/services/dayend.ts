@@ -15,7 +15,7 @@ function totals(sessionId: string, opening: number) {
   const cash = db
     .prepare(
       `SELECT COALESCE(SUM(CASE WHEN p.amount>0 THEN p.amount END),0) AS cin, COALESCE(-SUM(CASE WHEN p.amount<0 THEN p.amount END),0) AS cout
-       FROM payments p JOIN bills b ON b.id=p.bill_id WHERE b.session_id=? AND b.status='completed' AND p.mode='cash'`
+       FROM payments p JOIN bills b ON b.id=p.bill_id WHERE COALESCE(p.session_id,b.session_id)=? AND b.status='completed' AND p.mode='cash'`
     )
     .get(sessionId) as { cin: number; cout: number }
   const count = db.prepare("SELECT COUNT(*) AS n FROM bills WHERE session_id=? AND type='sale' AND status='completed'").get(sessionId) as { n: number }

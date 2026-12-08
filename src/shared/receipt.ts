@@ -64,6 +64,7 @@ export function receiptText(b: BillDto, shop: ShopInfo, scheme: GstScheme, copy 
   if (first && b.discount > 0) out.push(center('You saved Rs ' + formatPlain(b.discount) + '!'))
   out.push(line)
   for (const p of b.payments) out.push(lr('Paid ' + p.mode.replace('_', ' ').toUpperCase(), formatPlain(p.amount)))
+  if (b.due > 0) out.push(lr('UNPAID (to pay)', 'Rs ' + formatPlain(b.due)))
   out.push(line)
   if (b.customer && b.type === 'sale' && (b.coinsEarned || b.coinsUsed || b.coinBalance)) {
     out.push(lr('Coins earned', String(b.coinsEarned ?? 0)), lr('Coin balance', String(b.coinBalance ?? 0)), line)

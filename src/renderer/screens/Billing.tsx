@@ -272,7 +272,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
     setDlg({ t: 'pay' })
   }
 
-  async function saveBill(payments: { mode: PayMode; amount: number }[], creditAmount = 0) {
+  async function saveBill(payments: { mode: PayMode; amount: number }[], creditAmount = 0, unpaid = 0) {
     // spend the notes that expire first
     let rest = creditAmount
     const creditNotes: { id: string; amount: number }[] = []
@@ -280,7 +280,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
     try {
       const bill = await window.api.billing.create({
         lines: cart.map((l) => lineInput(l, toPaise(l.disc))),
-        customerId: customer?.id ?? null, billDisc: toPaise(billDisc), coinsUsed: coinsN, salesBy, payments, creditNotes, approval: approval.current,
+        customerId: customer?.id ?? null, billDisc: toPaise(billDisc), coinsUsed: coinsN, salesBy, payments, creditNotes, unpaid, approval: approval.current,
         alterations: Object.entries(alts).map(([vid, a]) => billAlteration(vid, a.form, a.mode))
       })
       setMsg(null); announceSale()
@@ -394,6 +394,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
                 <span className="grow">
                   <b>{customer.name}</b>
                   <span className="muted"> · {customer.mobile}{ctx?.coins.on ? ` · ${customer.coins} coins` : ''}</span>
+                  {customer.due > 0 && <span className="chip bad" style={{ marginLeft: 6 }}>Unpaid {formatRupees(customer.due)}</span>}
                   {sizesText(customer.sizes) && <span className="sub" aria-label="Usual sizes">{sizesText(customer.sizes)}</span>}
                   {customer.gstin && <span className="sub">GSTIN {customer.gstin} (business bill)</span>}
                   {notes.length > 0 && <span className="sub">Credit notes: <b>{formatRupees(notes.reduce((a, n) => a + n.balance, 0))}</b></span>}
@@ -572,19 +573,26 @@ export function ApprovalModal({ reasons, error, approvers, onCancel, onApprove }
 
 const MODES: { k: PayMode; label: string }[] = [{ k: 'cash', label: 'Cash' }, { k: 'upi', label: 'UPI' }, { k: 'card', label: 'Card' }]
 
-function PayModal({ first = 'cash', preview, grand, creditBalance, error, onBack, onSave }: { first?: PayMode; preview?: ReactNode; grand: number; creditBalance: number; error?: string; onBack: () => void; onSave: (p: { mode: PayMode; amount: number }[], credit: number) => Promise<void> }) {
+function PayModal({ first = 'cash', preview, grand, creditBalance, error, onBack, onSave }: { first?: PayMode; preview?: ReactNode; grand: number; creditBalance: number; error?: string; onBack: () => void; onSave: (p: { mode: PayMode; amount: number }[], credit: number, unpaid: number) => Promise<void> }) {
   const [amt, setAmt] = useState<Record<PayMode, string>>({ cash: '', upi: '', card: '', [first]: String(grand / 100) })
   const [recv, setRecv] = useState('')
   const [busy, setBusy] = useState(false)
   const [cn, setCn] = useState('')
+  /** the part the customer will pay later */
+  const [later, setLater] = useState('')
   const paid = MODES.reduce((a, m) => a + toPaise(amt[m.k]), 0) + toPaise(cn)
-  const left = grand - paid
+  const left = grand - paid - toPaise(later)
+  // Unpaid "Full": the rest of the bill; when nothing is left (Cash is filled in already) the whole bill is unpaid
+  const allLater = () => {
+    if (grand - paid > 0) return setLater(String((grand - paid) / 100))
+    setAmt({ cash: '', upi: '', card: '' }); setCn(''); setRecv(''); setLater(String(grand / 100))
+  }
   const change = toPaise(recv) - toPaise(amt.cash)
   const full = (k: PayMode) => setAmt({ ...amt, [k]: String(Math.max(0, grand - toPaise(cn) - MODES.filter((m) => m.k !== k).reduce((a, m) => a + toPaise(amt[m.k]), 0)) / 100) })
   const fullCn = () => setCn(String(Math.max(0, Math.min(creditBalance, grand - MODES.reduce((a, m) => a + toPaise(amt[m.k]), 0))) / 100))
   const save = async () => {
     setBusy(true)
-    await onSave(MODES.filter((m) => toPaise(amt[m.k]) > 0).map((m) => ({ mode: m.k, amount: toPaise(amt[m.k]) })), toPaise(cn))
+    await onSave(MODES.filter((m) => toPaise(amt[m.k]) > 0).map((m) => ({ mode: m.k, amount: toPaise(amt[m.k]) })), toPaise(cn), toPaise(later))
     setBusy(false) // only matters when saving failed and this dialog stays open
   }
   return (
@@ -606,6 +614,11 @@ function PayModal({ first = 'cash', preview, grand, creditBalance, error, onBack
               <td><button className="btn sm" onClick={fullCn}>Full</button></td>
             </tr>
           )}
+          <tr>
+            <td><b>Unpaid</b><div className="sub">pays later</div></td>
+            <td><input type="number" min="0" aria-label="Unpaid amount" value={later} onChange={(e) => setLater(e.target.value)} /></td>
+            <td><button className="btn sm" onClick={allLater}>Full</button></td>
+          </tr>
         </tbody></table>
       </div>
       {toPaise(amt.cash) > 0 && (
@@ -616,7 +629,8 @@ function PayModal({ first = 'cash', preview, grand, creditBalance, error, onBack
       )}
       <div className="tot">
         <span>Paid</span><span className="num">{formatRupees(paid)}</span>
-        <span className="g">{left > 0 ? 'Still to pay' : left < 0 ? 'Too much' : 'Fully paid'}</span><span className="g">{formatRupees(Math.abs(left))}</span>
+        {toPaise(later) > 0 && <><span>Unpaid</span><span className="num">{formatRupees(toPaise(later))}</span></>}
+        <span className="g">{left > 0 ? 'Still to pay' : left < 0 ? 'Too much' : toPaise(later) > 0 ? 'To collect later' : 'Fully paid'}</span><span className="g">{formatRupees(left ? Math.abs(left) : toPaise(later))}</span>
       </div>
       <div className="err" role="alert">{error ?? ''}</div>
       <div className="mfoot"><button className="btn" onClick={onBack}>Back</button><button className="btn p lg" disabled={left !== 0 || busy} onClick={() => void save()}>Save bill</button></div>
@@ -691,8 +705,8 @@ function PaidHeader({ bill }: { bill: BillDto }) {
   return (
     <div className="paid">
       <svg className="tick" viewBox="0 0 80 80" aria-hidden="true"><circle pathLength={1} cx="40" cy="40" r="34" /><path pathLength={1} d="M25 41 l11 11 l20 -23" /></svg>
-      <h3>Payment received</h3>
-      <div className="sub">{formatRupees(bill.grand)}{modes ? ` · ${modes}` : ''}</div>
+      <h3>{bill.due > 0 ? 'Bill saved · not fully paid' : 'Payment received'}</h3>
+      <div className="sub">{formatRupees(bill.grand)}{modes ? ` · ${modes}` : ''}{bill.due > 0 ? ` · unpaid ${formatRupees(bill.due)}` : ''}</div>
       <div className="steps">{steps.map((t, i) => <div key={i} style={{ animationDelay: `${0.6 + i * 0.35}s` }}><i>✓</i>{t}</div>)}</div>
     </div>
   )

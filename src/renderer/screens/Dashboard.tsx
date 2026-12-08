@@ -234,7 +234,7 @@ export function Dashboard({ user, go }: { user: StaffPublic; go: (v: MenuId, int
                 <td className="num"><b>{formatRupees(b.grand)}</b></td>
                 <td>{b.modes.map(modeName).join(' + ')}</td>
                 <td className="muted">{isToday(b.at) ? new Date(b.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }).toUpperCase() : fmtDate(b.at)}</td>
-                <td>{b.type === 'return' ? <span className="chip warn">Refunded</span> : b.status === 'cancelled' ? <span className="chip bad">Cancelled</span> : <span className="chip good">Paid</span>}</td>
+                <td>{b.type === 'return' ? <span className="chip warn">Refunded</span> : b.status === 'cancelled' ? <span className="chip bad">Cancelled</span> : b.due > 0 ? <span className="chip bad">Unpaid</span> : <span className="chip good">Paid</span>}</td>
               </tr>
             ))}</tbody>
           </table></div>

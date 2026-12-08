@@ -157,6 +157,7 @@ export function registerIpc(): void {
   h('stickers:print', printStickers)
   h('bills:list', bills.listBills)
   h('bills:detail', bills.billDetail)
+  h('bills:collect', bills.collectDue)
   h('bills:cancel', bills.cancelBill)
   h('returns:find', returns.findBillsForReturn)
   h('returns:recent', returns.recentReturns)

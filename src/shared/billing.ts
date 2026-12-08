@@ -83,6 +83,8 @@ export interface CustomerDto {
   offersConsent: boolean
   /** coins the customer can spend now (expired ones already dropped) */
   coins: number
+  /** still to be collected from this customer on unpaid bills */
+  due: Paise
 }
 
 export interface NewCustomerInput {
@@ -103,6 +105,8 @@ export interface NewBillInput {
   /** who gets the commission; defaults to the person billing */
   salesBy: string | null
   payments: { mode: PayMode; amount: Paise }[]
+  /** the part the customer will pay later (needs a customer); payments + credit notes + this = the total */
+  unpaid?: Paise
   /** credit notes of this customer used as part payment; each is checked for owner, balance and expiry */
   creditNotes?: { id: string; amount: Paise }[]
   /** tailoring jobs for garments on this bill (needs a customer); a charge marked 'bill' becomes a line on the bill */
@@ -134,6 +138,8 @@ export interface BillDto {
   coinsEarned?: number
   coinBalance?: number
   payments: { mode: string; amount: Paise }[]
+  /** what is still to be collected on this sale (0 when fully paid) */
+  due: Paise
   /** alteration jobs made with this bill (printed on the receipt) */
   alterations?: { id: string; no: string; work: string[]; dueAt: string }[]
 }

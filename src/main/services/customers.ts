@@ -1,3 +1,4 @@
+import { customerDue } from './dues'
 import { likeAll } from './search'
 import { randomUUID } from 'node:crypto'
 import { getDb } from '../db'
@@ -12,7 +13,7 @@ import { requireRole } from './session'
 import { liveBalance } from './coins'
 
 interface Row { id: string; name: string; mobile: string; gstin: string | null; sizes: string | null; wa: number; offers: number }
-const toDto = (r: Row, coins = 0): CustomerDto => ({ id: r.id, name: r.name, mobile: r.mobile, gstin: r.gstin, sizes: parseSizes(r.sizes), waConsent: !!r.wa, offersConsent: !!r.offers, coins })
+const toDto = (r: Row, coins = 0): CustomerDto => ({ id: r.id, name: r.name, mobile: r.mobile, gstin: r.gstin, sizes: parseSizes(r.sizes), waConsent: !!r.wa, offersConsent: !!r.offers, coins, due: customerDue(r.id) })
 
 const SELECT = 'SELECT id,name,mobile,gstin,sizes,wa_consent AS wa,offers_consent AS offers FROM customers'
 
@@ -74,6 +75,7 @@ export function getCustomer(id: string): CustomerProfile {
     offersConsent: !!offers,
     sizes: parseSizes(sizesJson),
     coins: liveBalance(id),
+    due: customerDue(id),
     creditNotes: (db.prepare('SELECT COALESCE(SUM(balance),0) AS n FROM credit_notes WHERE customer_id=? AND balance>0 AND expires_at>?').get(id, new Date().toISOString()) as { n: number }).n,
     recentBills: db.prepare("SELECT no,at,grand FROM bills WHERE customer_id=? AND status='completed' ORDER BY at DESC, rowid DESC LIMIT 6").all(id) as CustomerProfile['recentBills']
   }
@@ -169,5 +171,5 @@ export function createCustomer(input: NewCustomerInput): CustomerDto {
     .prepare('INSERT INTO customers (id,mobile,name,sizes,wa_consent,offers_consent,consent_at,consent_by) VALUES (?,?,?,?,?,?,?,?)')
     .run(id, mobile, name, JSON.stringify(NO_SIZES), input.waConsent ? 1 : 0, input.offersConsent ? 1 : 0, consented ? new Date().toISOString() : null, consented ? actor.id : null)
   audit(actor.id, 'customer_create', { id })
-  return { id, name, mobile, gstin: null, sizes: { ...NO_SIZES }, waConsent: input.waConsent, offersConsent: input.offersConsent, coins: 0 }
+  return { id, name, mobile, gstin: null, sizes: { ...NO_SIZES }, waConsent: input.waConsent, offersConsent: input.offersConsent, coins: 0, due: 0 }
 }

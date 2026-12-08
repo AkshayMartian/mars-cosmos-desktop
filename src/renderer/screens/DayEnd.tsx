@@ -82,7 +82,7 @@ export function DayEnd() {
         <div className="panel">
           <div className="tot">
             <span>Opening cash</span><span className="num">{formatRupees(s.opening)}</span>
-            <span>Cash sales ({plural(s.salesCount, 'bill')})</span><span className="num">{formatRupees(s.cashIn)}</span>
+            <span>Cash received ({plural(s.salesCount, 'bill')})</span><span className="num">{formatRupees(s.cashIn)}</span>
             <span>Cash refunds</span><span className="num">−{formatRupees(s.cashOut)}</span>
             <span>Expenses</span><span className="num">−{formatRupees(s.expensesTotal)}</span>
             <span className="g">Expected in drawer</span><span className="g">{formatRupees(s.expected)}</span>

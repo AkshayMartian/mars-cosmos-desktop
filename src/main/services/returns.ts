@@ -1,3 +1,4 @@
+import { dueOf } from './dues'
 import { randomUUID } from 'node:crypto'
 import { getDb } from '../db'
 import { returnPart, type BillForReturn, type CreditNoteDto, type RecentReturnRow, type ReturnBillRow, type ReturnInput, type ReturnLine, type ReturnResult } from '@shared/returns'
@@ -99,7 +100,7 @@ export function getBillForReturn(billId: string): BillForReturn {
   const win = windowDays()
   return {
     id: b.id, no: b.no, at: b.at, ageDays: age, windowDays: win, overWindow: age > win, needsApproval: age > win && !isManager(actor),
-    customerId: c?.id ?? null, customerName: c?.name ?? null, grand: b.grand,
+    customerId: c?.id ?? null, customerName: c?.name ?? null, grand: b.grand, due: dueOf(b.id),
     lines: lines.map((l) => ({ ...l, service: !!l.service, altered: !!l.altered, returnable: l.service || l.altered ? 0 : l.qty - l.returned, pieces: l.service || l.altered ? [] : soldPieces(l.variantId) }))
   }
 }
@@ -206,6 +207,9 @@ export function doReturn(input: ReturnInput): ReturnResult {
     // The coins earned on what comes back are taken back (never more than the customer still has).
     const coinsTaken = orig.customer_id ? reverseForReturn(orig.customer_id, id, refund, at) : 0
 
+    // What is still unpaid on the original bill comes off first: money is not given back for goods not yet paid for.
+    const cleared = Math.min(refund, dueOf(orig.id))
+
     // Exchange: new items go on a normal sale bill; the returned value pays for them first.
     let sale: ReturnResult['saleBill'] = null
     let applied = 0
@@ -215,7 +219,7 @@ export function doReturn(input: ReturnInput): ReturnResult {
         { lines: input.newLines.map((l) => ({ variantId: l.variantId, qty: l.qty, disc: 0, ...(l.serials?.length ? { serials: l.serials } : {}) })), customerId: orig.customer_id, billDisc: 0, salesBy: null, payments: [] },
         {
           settle: (grand) => {
-            applied = Math.min(refund, grand)
+            applied = Math.min(refund - cleared, grand)
             customerPaid = grand - applied
             return { credit: applied, payments: customerPaid > 0 ? [{ mode: input.payMode, amount: customerPaid }] : [] }
           }
@@ -223,9 +227,13 @@ export function doReturn(input: ReturnInput): ReturnResult {
       )
     }
 
-    const left = refund - applied // owed to the customer
+    const left = refund - cleared - applied // owed to the customer
     const pay = db.prepare('INSERT INTO payments (bill_id,mode,amount,credit_note_id) VALUES (?,?,?,?)')
     if (applied > 0) pay.run(id, 'credit_note', -applied, null)
+    if (cleared > 0) {
+      pay.run(id, 'credit_note', -cleared, null)
+      db.prepare("INSERT INTO payments (bill_id,mode,amount,session_id,at) VALUES (?,'credit_note',?,?,?)").run(orig.id, cleared, session.id, at)
+    }
     let creditNote: ReturnResult['creditNote'] = null
     let cashRefund = 0
     if (left > 0) {
@@ -242,7 +250,7 @@ export function doReturn(input: ReturnInput): ReturnResult {
       }
     }
     audit(actor.id, 'return', { bill: orig.no, returnBill: no, value: refund, exchange: sale?.no ?? null, creditNote: creditNote?.amount ?? 0, cashRefund, coinsTaken, ...(approvedBy ? { approvedBy, ageDays: age } : {}) })
-    result = { returnBill: getBill(id), saleBill: sale, creditNote, cashRefund, customerPaid }
+    result = { returnBill: getBill(id), saleBill: sale, creditNote, cashRefund, customerPaid, dueCleared: cleared }
   })()
   return result
 }

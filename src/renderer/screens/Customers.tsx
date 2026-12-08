@@ -209,6 +209,7 @@ function Detail({ p, canDelete, onBill, onEdit, onDelete }: { p: CustomerProfile
         */}
         {onBill && <button className="btn p" onClick={onBill}>Start bill</button>}
       </div>
+      {p.due > 0 && <div className="banner">Unpaid: <b>{formatRupees(p.due)}</b>. Open the bill under Bills (Status: Unpaid) to receive it.</div>}
       <div className="stat3">
         <div><span className="muted">Total spent</span><b className="num">{formatRupees(p.spent)}</b></div>
         <div><span className="muted">Visits</span><b className="num">{p.visits}</b></div>

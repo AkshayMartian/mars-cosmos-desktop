@@ -1,3 +1,4 @@
+import { DUE } from './dues'
 import { getDb } from '../db'
 import { variantLabel } from '@shared/catalogue'
 import { localDate } from '@shared/dates'
@@ -54,7 +55,10 @@ function sales(from: string): Part {
   const returns = bills.filter((b) => b.type === 'return')
   const total = bills.reduce((a, b) => a + num(b.grand), 0)
   const saleSum = sale.reduce((a, b) => a + num(b.grand), 0)
-  const modes = all("SELECT p.mode,SUM(p.amount) AS amount FROM payments p JOIN bills b ON b.id=p.bill_id WHERE b.status='completed' AND b.at>=? GROUP BY p.mode ORDER BY amount DESC", from)
+  const modes = all("SELECT p.mode,SUM(p.amount) AS amount FROM payments p JOIN bills b ON b.id=p.bill_id WHERE b.status='completed' AND COALESCE(p.at,b.at)>=? GROUP BY p.mode ORDER BY amount DESC", from)
+  // sales of the period that are still waiting to be paid
+  const owed = num(all(`SELECT COALESCE(SUM(${DUE}),0) AS n FROM bills b WHERE b.at>=?`, from)[0]?.n)
+  if (owed > 0) modes.push({ mode: 'unpaid', amount: owed })
   const byDay = new Map<string, { n: number; v: number }>()
   for (const b of bills) {
     const k = localDate(new Date(String(b.at)))
