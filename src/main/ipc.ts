@@ -86,6 +86,8 @@ export function registerIpc(): void {
   h('cat:photos', cat.listProductPhotos)
   h('cat:setColourPhoto', cat.setColourPhoto)
   h('cat:removePhoto', cat.removeColourPhoto)
+  h('cat:colourShades', cat.colourShades)
+  h('cat:saveColourShade', cat.saveColourShade)
   h('photo:save', cat.savePhotoBytes)
 
   h('billing:context', billing.billingContext)

@@ -200,6 +200,12 @@ IPC result `{ ok:true, data }` / `{ ok:false, error:"message" }`. Roles listed p
 - **Tables written:** `product_photos` (insert, or update `file_path` and `updated_at` for that colour), `audit_log` (`product_photo`); the file is renamed to `<productId>-<colour>.jpg` (a name already owned by *another* colour gets `-2`, `-3`…); an old file that nobody uses any more is deleted.
 - **Example:** Blue photo changed at 11:00 → still one row and one file for Blue; `created_at` stays 10:00, `updated_at` becomes 11:00.
 
+### `window.api.catalogue.colourShades()` · `cat:colourShades`
+- **Called from:** after login (dots and drawings) and Add product. **Roles:** anyone signed in. **Response:** `{ "Peacock blue": "#11737A" }`. **Tables read:** `settings` (`colour_shades`).
+
+### `window.api.catalogue.saveColourShade(name, hex)` · `cat:saveColourShade`
+- **Called from:** Add product → **🎨 Palette** → **Add colour** (ready shades or any shade from the colour picker, with a name). **Roles:** owner, manager. **Response:** all shades. One shade per name (any capitals), used on every item with that name. **Errors:** "Give the colour a name." · "Choose a shade." **Tables written:** `settings` (`colour_shades`).
+
 ### `window.api.catalogue.removePhoto(productId, colour)` · `cat:removePhoto`
 - **Called from:** the **✕** on a colour row. **Roles:** owner, manager. **Request:** `{ "productId":"0123…","colour":"Blue" }` · **Response:** `null`.
 - **Errors:** `There is no photo for "Blue".` · role error. **Tables written:** `product_photos` (row deleted), `audit_log` (`product_photo_remove`); the file is deleted unless another colour still uses it.
@@ -309,3 +315,4 @@ INSERT INTO stock_moves (variant_id,qty,type,ref,reason,staff_id,at) VALUES (?,?
 | 2026-11-12 | Import template rebuilt: dropdown, number checks, shop categories, examples sheet; sample file script | n/a |
 | 2026-11-12 | Fixed a corrupted `₹` in the form labels (encoding) | n/a |
 | 2026-12-08 | Add product: Sizes and Colours are chips with a dropdown (`components/ChipSelect.tsx`); typing your own still works | uncommitted |
+| 2026-12-08 | Colour palette in Add product: choose the cloth shade and name it (`components/ColourPalette.tsx`); Esc now closes only the dialog on top | uncommitted |

@@ -1,13 +1,15 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 
 /**
  * Several values as chips, with a dropdown of ready choices. A value that is not in the list can be typed:
  * Enter or a comma adds it (so does leaving the box), Backspace on an empty box takes the last chip off.
  */
-export function ChipSelect({ id, label, value, options, onChange, placeholder, dot }: {
+export function ChipSelect({ id, label, value, options, onChange, placeholder, dot, action }: {
   id: string; label: string; value: string[]; options: string[]; onChange: (v: string[]) => void; placeholder?: string
   /** a CSS colour to show beside a value (for colour names) */
   dot?: (v: string) => string
+  /** a small button beside the label */
+  action?: ReactNode
 }) {
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
@@ -41,7 +43,7 @@ export function ChipSelect({ id, label, value, options, onChange, placeholder, d
 
   return (
     <div className="f chipsel">
-      <label htmlFor={id}>{label}</label>
+      <div className="chiphead"><label htmlFor={id}>{label}</label>{action}</div>
       <div className="chipbox" onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); document.getElementById(id)?.focus(); setOpen(true) } }}>
         {value.map((v) => (
           <span className="chip" key={v}>

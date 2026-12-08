@@ -1,15 +1,22 @@
-import { useCallback, useEffect, useState, type InputHTMLAttributes, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, type RefObject } from 'react'
 import { isIndianMobile, MOBILE_MSG } from '@shared/mobile'
 
 /** Dialog over the screen (design: blurred backdrop, pop-in card). Esc, the × and a click on the backdrop close it. */
 export function Modal({ title, wide, onClose, children }: { title: string; wide?: boolean; onClose: () => void; children: ReactNode }) {
+  const self = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      const open = document.querySelectorAll('.scrim')
+      if (open[open.length - 1] !== self.current) return // a dialog opened over this one takes the key
+      e.preventDefault()
+      onClose()
+    }
     window.addEventListener('keydown', k)
     return () => window.removeEventListener('keydown', k)
   }, [onClose])
   return (
-    <div className="scrim" role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+    <div ref={self} className="scrim" role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className={`modal${wide ? ' wide' : ''}`}>
         <h2>{title}<button type="button" className="x" aria-label="Close" onClick={onClose}>×</button></h2>
         {children}

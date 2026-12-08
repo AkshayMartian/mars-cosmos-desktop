@@ -5,7 +5,8 @@ import type { CategoryDto, ProductDetail, ProductPhotoDto, ProductPurchaseRow, S
 import { SupplierModal } from './SupplierModal'
 import { Garment } from '../components/Garment'
 import { ChipSelect } from '../components/ChipSelect'
-import { colourOf } from '../colourDot'
+import { colourOf, setShades } from '../colourDot'
+import { ColourPalette } from '../components/ColourPalette'
 import { BillFileField, type BillFile, fmtDay, Modal, num, pickPhoto, useMsg } from '../ui'
 import { SavedPopup } from '../components/SavedPopup'
 import { SupplierDetails } from '../components/SupplierDetails'
@@ -62,6 +63,10 @@ const split = (s: string): string[] => [...new Set(s.split(',').map((x) => x.tri
 export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone: (notice?: string, stickers?: string[]) => void; backLabel?: string }) {
   const [cats, setCats] = useState<CategoryDto[]>([])
   const [used, setUsed] = useState<{ sizes: string[]; colours: string[] }>({ sizes: [], colours: [] })
+  const [palette, setPalette] = useState(false)
+  const [shadeNames, setShadeNames] = useState<string[]>([])
+  const takeShades = useCallback((s: Record<string, string>) => { setShades(s); setShadeNames(Object.keys(s)) }, [])
+  useEffect(() => { void window.api.catalogue.colourShades().then(takeShades, () => undefined) }, [takeShades])
   useEffect(() => {
     void window.api.catalogue.products('').then((list) => setUsed({ sizes: list.flatMap((x) => x.sizes), colours: list.flatMap((x) => x.colours) }), () => undefined)
   }, [])
@@ -182,7 +187,8 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
             : discounted !== null && <div className="hint">{formatRupees(toPaise(f.mrp) - discounted)} off the MRP: it sells at <b>{formatRupees(discounted)}</b>.</div>}
           <div className="row" style={{ alignItems: 'flex-start' }}>
             <ChipSelect id="e-sizes" label="Sizes" placeholder="Choose or type a size" value={sizes} options={withUsed(SIZE_CHOICES, used.sizes)} onChange={(v) => setF((x) => ({ ...x, sizes: v.join(', ') }))} />
-            <ChipSelect id="e-cols" label="Colours" placeholder="Choose or type a colour" value={colours} options={withUsed(COLOUR_CHOICES, used.colours)} dot={colourOf} onChange={(v) => setF((x) => ({ ...x, colours: v.join(', ') }))} />
+            <ChipSelect id="e-cols" label="Colours" placeholder="Choose or type a colour" value={colours} options={withUsed(COLOUR_CHOICES, [...shadeNames, ...used.colours])} dot={colourOf}
+              action={<button type="button" className="btn sm" onClick={() => setPalette(true)}>🎨 Palette</button>} onChange={(v) => setF((x) => ({ ...x, colours: v.join(', ') }))} />
           </div>
           <div className="hint" style={{ marginTop: 4 }}>Every piece gets its own serial number. Stickers carry the barcode and the serial, so Billing scans each piece and a piece cannot be sold twice.</div>
           <h2>Opening stock</h2>
@@ -237,6 +243,14 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
         </div>
       </Modal>
       {saved && <SavedPopup text="Product saved" onClose={() => onDone(saved.notice, saved.stickers)} />}
+      {palette && <ColourPalette onClose={() => setPalette(false)} onAdd={(name, hex) => void run(() => window.api.catalogue.saveColourShade(name, hex)).then((s) => {
+        setPalette(false)
+        if (!s) return
+        takeShades(s)
+        const options = withUsed(COLOUR_CHOICES, used.colours)
+        const spelled = options.find((o) => o.toLowerCase() === name.toLowerCase()) ?? name
+        if (!colours.some((c) => c.toLowerCase() === name.toLowerCase())) setF((x) => ({ ...x, colours: [...split(x.colours), spelled].join(', ') }))
+      })} />}
       {supDlg && <SupplierModal onClose={() => setSupDlg(false)} onSaved={async (s) => { setSupDlg(false); await loadSuppliers(); setSupplierId(s.id) }} />}
     </>
   )

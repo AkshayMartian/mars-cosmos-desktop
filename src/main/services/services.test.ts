@@ -6,7 +6,7 @@ import { setPhotoDir } from '../photoStore'
 import { localPhotoFiles } from './cloudBackup'
 import { getDb, openDb } from '../db'
 import { login } from './auth'
-import { archiveProduct, createCategory, createProduct, deleteCategory, deleteProduct, getProduct, listCategories, listProducts, restoreProduct, setBrandBarcode, setCategoryIcon, updatePrices, updateProduct } from './catalogue'
+import { archiveProduct, colourShades, saveColourShade, createCategory, createProduct, deleteCategory, deleteProduct, getProduct, listCategories, listProducts, restoreProduct, setBrandBarcode, setCategoryIcon, updatePrices, updateProduct } from './catalogue'
 import { setCurrent } from './session'
 import { sellableByIds } from './billing'
 import { addBillFile, billFilePath, billImage, createSupplier, listSuppliers, supplierBills, updateSupplier, saveBillBytes, productPurchases, recentPurchases, searchVariants, stockHistory, stockIn, stockLevels } from './stock'
@@ -212,6 +212,17 @@ describe('stock in', () => {
     for (const q of [category, v.colour, 'rack-7a', 'slim ' + category]) expect(searchVariants(q).map((r) => r.id), q).toContain(v.id)
     for (const q of [v.barcode, v.barcode + '-1', v.barcode + '1']) expect(searchVariants(q).map((r) => r.id), q).toEqual([v.id])
     expect(stockLevels(category).length).toBeGreaterThan(0)
+  })
+  it('keeps one shade for each colour name the shop picks from the palette', () => {
+    as('owner')
+    expect(colourShades()).toEqual({})
+    saveColourShade('Peacock blue', '#11737a')
+    expect(saveColourShade(' peacock  BLUE ', '#0a6c70')).toEqual({ 'peacock BLUE': '#0A6C70' })
+    expect(() => saveColourShade(' ', '#000000')).toThrow('name')
+    expect(() => saveColourShade('Teal', 'teal')).toThrow('shade')
+    as('cashier')
+    expect(Object.keys(colourShades())).toHaveLength(1) // every screen needs them
+    expect(() => saveColourShade('Teal', '#11737A')).toThrow('not allowed')
   })
   it('the discount typed on a new product reaches billing', () => {
     as('owner')

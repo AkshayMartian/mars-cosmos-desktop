@@ -11,6 +11,25 @@ import { requireRole, current } from './session'
 import { addMove, attachBillFile } from './stock'
 import { receiveBunches, syncPieces } from './serials'
 
+/** The shades the shop picked for its colour names (Add product → Palette): name → #rrggbb. */
+export function colourShades(): Record<string, string> {
+  current()
+  const r = getDb().prepare("SELECT value FROM settings WHERE key='colour_shades'").get() as { value: string } | undefined
+  return r ? (JSON.parse(r.value) as Record<string, string>) : {}
+}
+
+export function saveColourShade(name: string, hex: string): Record<string, string> {
+  requireRole('owner', 'manager')
+  const n = String(name ?? '').replace(/,/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30)
+  if (!n) throw new Error('Give the colour a name.')
+  if (!/^#[0-9a-f]{6}$/i.test(String(hex))) throw new Error('Choose a shade.')
+  // one shade per name, however it is typed ("navy" and "Navy" are the same colour)
+  const next = Object.fromEntries(Object.entries(colourShades()).filter(([k]) => k.toLowerCase() !== n.toLowerCase()))
+  next[n] = hex.toUpperCase()
+  getDb().prepare("INSERT INTO settings (key,value) VALUES ('colour_shades',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(JSON.stringify(next))
+  return next
+}
+
 export function listCategories(): CategoryDto[] {
   return (getDb()
     .prepare(

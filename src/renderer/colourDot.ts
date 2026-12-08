@@ -1,6 +1,6 @@
 /**
  * The colour to paint for a colour name typed on a product ("Navy", "Sky", "Off white"…), for the small colour dots.
- * Common shop names first, then any colour name the browser knows; anything else gets a neutral grey (the name is still
+ * A shade the shop picked for the name comes first, then common shop names, then any colour name the browser knows; anything else gets a neutral grey (the name is still
  * shown as the dot's tooltip).
  */
 const NAMED: Record<string, string> = {
@@ -18,11 +18,19 @@ const NAMED: Record<string, string> = {
 
 const cache = new Map<string, string>()
 
+/** The shades the shop chose for its own colour names; they come before the ready ones. */
+let shades: Record<string, string> = {}
+const keyOf = (name: string): string => name.trim().toLowerCase().replace(/\s+/g, ' ')
+export function setShades(chosen: Record<string, string>): void {
+  shades = Object.fromEntries(Object.entries(chosen).map(([k, v]) => [keyOf(k), v]))
+  cache.clear()
+}
+
 export function colourOf(name: string): string {
   const key = name.trim().toLowerCase()
   const hit = cache.get(key)
   if (hit) return hit
-  let c = NAMED[key] ?? NAMED[key.replace(/\s+/g, ' ')]
+  let c = shades[keyOf(name)] ?? NAMED[key] ?? NAMED[keyOf(name)]
   if (!c) {
     const plain = key.replace(/\s+/g, '')
     c = typeof CSS !== 'undefined' && CSS.supports?.('color', plain) ? plain : '#B5B8BF'

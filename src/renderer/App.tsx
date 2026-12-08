@@ -26,6 +26,7 @@ import { StockOut } from './screens/StockOut'
 import { Dashboard } from './screens/Dashboard'
 import { Shell, type Alert } from './shell/Shell'
 import { ToastHost, toast } from './components/Toast'
+import { setShades } from './colourDot'
 
 /** Screens are registered here as they are built. Anything missing falls back to Placeholder. */
 interface ScreenProps {
@@ -118,6 +119,9 @@ export function App() {
   }, [])
   // a fresh look after every login: the backup warning and the setup flag change while the app stays open
   useEffect(() => { if (user) void window.api.app.info().then(setInfo) }, [user])
+  // the shop's own colour shades, for the dots and drawings on every screen (the new number redraws them once read)
+  const [, setShadesRead] = useState(0)
+  useEffect(() => { if (user) void window.api.catalogue.colourShades().then((s) => { setShades(s); setShadesRead((n) => n + 1) }, () => undefined) }, [user])
   // The wizard stays until the owner finishes it: saving the shop name in step 1 already makes the shop count as set up.
   const [wizard, setWizard] = useState(false)
   // A PC activated in this session always starts with the setup wizard (Shop step first), even when the database already has data.
