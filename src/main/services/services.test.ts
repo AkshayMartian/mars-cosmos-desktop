@@ -193,6 +193,31 @@ describe('stock in', () => {
     expect(getProduct(plain.id).internalName).toBe('RACK-7A')
     expect(() => updateProduct(plain.id, { name: 'Slim Shirt', internalName: 'x'.repeat(61), brand: '', categoryId: getProduct(plain.id).categoryId })).toThrow('at most 60')
   })
+  it('the products search finds by name, internal name, category and colour, and lists the whole product', () => {
+    as('owner')
+    const made = createProduct({ ...shirt(), internalName: 'RACK-7A' })
+    const d = getProduct(made.id)
+    const category = listCategories().find((c) => c.id === d.categoryId)!.name
+    const colour = d.variants[0]!.colour
+    const all = listProducts()[0]!
+    for (const q of ['slim', 'rack-7a', category, colour, colour + ' slim', d.variants[0]!.barcode])
+      expect(listProducts(q), q).toMatchObject([{ id: made.id, colours: all.colours, sizes: all.sizes, stock: all.stock }])
+    expect(listProducts('purple')).toEqual([])
+  })
+  it('stock in finds an item by category, colour and internal name, and by scanning its sticker', () => {
+    as('owner')
+    const d = getProduct(createProduct({ ...shirt(), internalName: 'RACK-7A', trackSerials: true }).id)
+    const v = d.variants[0]!
+    const category = listCategories().find((c) => c.id === d.categoryId)!.name
+    for (const q of [category, v.colour, 'rack-7a', 'slim ' + category]) expect(searchVariants(q).map((r) => r.id), q).toContain(v.id)
+    for (const q of [v.barcode, v.barcode + '-1', v.barcode + '1']) expect(searchVariants(q).map((r) => r.id), q).toEqual([v.id])
+    expect(stockLevels(category).length).toBeGreaterThan(0)
+  })
+  it('the discount typed on a new product reaches billing', () => {
+    as('owner')
+    const d = getProduct(createProduct({ ...shirt(), mrp: 80_000, salePrice: 72_000, discount: { kind: 'percent', value: 10 } }).id)
+    expect(sellableByIds([d.variants[0]!.id])[0]!.offer).toEqual({ kind: 'percent', percent: 10, amount: 8_000 })
+  })
   it('opening stock with a supplier is saved as a purchase from them and shows under Bought from', () => {
     as('store')
     const sup = createSupplier({ name: 'Om Accessories' })

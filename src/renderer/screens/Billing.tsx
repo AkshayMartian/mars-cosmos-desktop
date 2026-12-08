@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { calc } from '@shared/calc'
 import { coinPaise, maxCoinsFor } from '@shared/coins'
-import { cleanAmountInput, formatRupees, toPaise } from '@shared/money'
+import { cleanAmountInput, formatRupees, toPaise, offerText } from '@shared/money'
 import { sizesText, type CustomerListRow } from '@shared/customers'
 import { receiptText /* WHATSAPP-FUTURE: , whatsappText */ } from '@shared/receipt'
 import type { BillDto, BillingContext, BillLineInput, CustomerDto, HeldBillDto, PayMode, SellableVariant } from '@shared/billing'
@@ -435,7 +435,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
                       <b className="num">{formatRupees(l.total)}</b>
                     </div>
                     <div className="cbot">
-                      <small className="cdet" title={`${line.v.colour} · ${line.v.size} · ${line.bunch ?? line.v.barcode} · ${line.v.stock} in stock · GST ${l.rate}%`}>
+                      <small className="cinfo" title={`${line.v.colour} · ${line.v.size} · ${line.bunch ?? line.v.barcode} · ${line.v.stock} in stock · GST ${l.rate}%`}>
                         {line.v.colour} · {line.v.size} · <span className="mono">{line.bunch ?? line.v.barcode}</span>{line.bunch ? ` · bunch of ${line.qty}` : ''}{line.serials ? <> · Serial {line.serials.join(', ')}</> : null}
                         {disc > 0 && <span className="ctag good"> · Disc −{formatRupees(disc)}</span>}
                         {alt && <span className="ctag good"> · ✂ Alteration</span>}
@@ -444,6 +444,12 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
                         ? <span className="num cqty"><b>× {line.qty}</b></span>
                         : <span className="qty cqty"><button aria-label="Less" onClick={() => setQty(i, -1)}>−</button><span className="num">{line.qty}</span><button aria-label="More" onClick={() => setQty(i, 1)}>+</button></span>}
                     </div>
+                    {line.v.offer && (
+                      <div className="coffer" aria-label="Product discount">
+                        MRP <s>{formatRupees(line.v.mrp)}</s> · <b>{offerText(line.v.offer)}</b>
+                        {line.v.offer.kind === 'percent' ? <> · −{formatRupees(line.v.offer.amount * line.qty)}</> : line.qty > 1 ? <> × {line.qty} = −{formatRupees(line.v.offer.amount * line.qty)}</> : null}
+                      </div>
+                    )}
                     <div className="lact">
                       <input className="ldisc" type="text" inputMode="decimal" autoComplete="off" placeholder="Disc ₹" aria-label="Line discount" title="Discount on this item, in ₹" value={line.disc} onChange={(e) => setLineDisc(i, e.target.value)} />
                       <button className="btn sm" title="Alteration on this item" onClick={() => openAlt(line.v.id)}>✂ Alteration</button>
@@ -755,9 +761,10 @@ function BillPreview({ compact, amountsOnly, label = 'To pay', cart, charges, to
   compact?: boolean; amountsOnly?: boolean; label?: string; cart: CartLine[]; charges: { v: SellableVariant; price: number }[]; totals: ReturnType<typeof calc>; scheme: string; gstTotal: number; coinsN: number; customer: CustomerDto | null
 }) {
   const rows = [
-    ...cart.map((l) => ({ key: l.key, name: l.v.name, detail: [l.v.colour, l.v.size].filter(Boolean).join(' · '), serials: l.bunch ? `bunch of ${l.qty}` : l.serials?.join(', ') ?? '', qty: l.qty, price: l.v.price, disc: toPaise(l.disc) })),
-    ...charges.map((c, i) => ({ key: 'alt' + i, name: 'Alteration charge', detail: c.v.label, serials: '', qty: 1, price: c.price, disc: 0 }))
+    ...cart.map((l) => ({ key: l.key, name: l.v.name, detail: [l.v.colour, l.v.size].filter(Boolean).join(' · '), serials: l.bunch ? `bunch of ${l.qty}` : l.serials?.join(', ') ?? '', qty: l.qty, price: l.v.price, disc: toPaise(l.disc), offer: l.v.offer, mrp: l.v.mrp })),
+    ...charges.map((c, i) => ({ key: 'alt' + i, name: 'Alteration charge', detail: c.v.label, serials: '', qty: 1, price: c.price, disc: 0, offer: null, mrp: 0 }))
   ]
+  const saved = cart.reduce((a, l) => a + (l.v.offer?.amount ?? 0) * l.qty, 0)
   return (
     <div style={{ marginBottom: 12 }} aria-label="Bill preview">
       {customer && !compact && !amountsOnly && <div className="sub" style={{ marginBottom: 6 }}>Customer: <b>{customer.name}</b></div>}
@@ -767,6 +774,7 @@ function BillPreview({ compact, amountsOnly, label = 'To pay', cart, charges, to
             <div key={r.key} style={{ borderBottom: '1px solid var(--line)', paddingBottom: 6 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><b>{r.name}</b><b className="num">{formatRupees(r.price * r.qty - r.disc)}</b></div>
               <div className="sub">{r.detail}{r.serials ? <> · <span className="mono">{r.serials}</span></> : null}</div>
+              {r.offer && <div className="coffer">MRP <s>{formatRupees(r.mrp)}</s> · {offerText(r.offer)}</div>}
               <div className="sub" style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                 <span>{r.qty} × {formatRupees(r.price)} = {formatRupees(r.price * r.qty)}</span>
                 {r.disc > 0 && <span style={{ color: 'var(--good)', fontWeight: 600 }}>Item discount −{formatRupees(r.disc)}</span>}
@@ -781,7 +789,7 @@ function BillPreview({ compact, amountsOnly, label = 'To pay', cart, charges, to
           <tbody>
             {rows.map((r) => (
               <tr key={r.key}>
-                <td><b>{r.name}</b><div className="sub">{r.detail}{r.serials ? <> · <span className="mono">{r.serials}</span></> : null}</div></td>
+                <td><b>{r.name}</b><div className="sub">{r.detail}{r.serials ? <> · <span className="mono">{r.serials}</span></> : null}</div>{r.offer && <div className="coffer">MRP <s>{formatRupees(r.mrp)}</s> · {offerText(r.offer)}</div>}</td>
                 <td className="r num">{r.qty}</td>
                 <td className="r num">{formatRupees(r.price)}</td>
                 <td className="r num">{r.disc > 0 ? `−${formatRupees(r.disc)}` : '—'}</td>
@@ -801,6 +809,7 @@ function BillPreview({ compact, amountsOnly, label = 'To pay', cart, charges, to
         {totals.roundOff !== 0 && <><span className="sub">Round off</span><span className="sub num">{formatRupees(totals.roundOff)}</span></>}
         <span className="g">{label}</span><span className="g">{formatRupees(totals.grand)}</span>
       </div>
+      {saved > 0 && <div className="coffer" style={{ textAlign: 'right' }}>Product discount on MRP: <b>{formatRupees(saved)}</b> (already in the price)</div>}
     </div>
   )
 }

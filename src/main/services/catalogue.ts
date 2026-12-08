@@ -1,3 +1,4 @@
+import { discountedPrice } from '@shared/money'
 import { garmentFor, garmentOf, isGarment } from '@shared/garments'
 import { likeAll } from './search'
 import { randomUUID } from 'node:crypto'
@@ -27,7 +28,7 @@ function cleanInternal(text: string | undefined): string {
 
 /** `archived` = show only archived products (hidden from the normal list, billing and stock). */
 export function listProducts(q = '', categoryId = '', archived = false): ProductListRow[] {
-  const m = likeAll(q, ['p.name', 'p.internal_name', 'p.brand'])
+  const m = likeAll(q, ['x.name', 'x.internal_name', 'x.brand', 'xc.name', 'xv.colour'])
   const exact = q.trim()
   const rows = getDb()
     .prepare(
@@ -39,7 +40,8 @@ export function listProducts(q = '', categoryId = '', archived = false): Product
        LEFT JOIN v_stock s ON s.variant_id=v.id
        WHERE p.active=? AND c.is_service=0
          AND (?='' OR p.category_id=?)
-         AND (${m.sql} OR v.barcode=? OR v.brand_barcode=?)
+         AND (p.id IN (SELECT x.id FROM products x JOIN categories xc ON xc.id=x.category_id JOIN variants xv ON xv.product_id=x.id WHERE ${m.sql})
+           OR p.id IN (SELECT product_id FROM variants WHERE barcode=? OR brand_barcode=?))
        ORDER BY p.name, v.rowid`
     )
     .all(archived ? 0 : 1, categoryId, categoryId, ...m.args, exact, exact) as {
@@ -100,7 +102,7 @@ export const productNameTaken = (name: string): boolean =>
 /** One product + its variants + opening stock, all or nothing. Shared by the Add product form and Excel import. */
 export function insertProduct(
   actorId: string,
-  p: { name: string; internalName?: string; brand: string; categoryId: string; trackSerials?: boolean; gstRate?: number | null; bunchSize?: number | null },
+  p: { name: string; internalName?: string; brand: string; categoryId: string; trackSerials?: boolean; gstRate?: number | null; bunchSize?: number | null; discount?: { kind: 'percent' | 'flat'; value: number } | null },
   variants: VariantSpec[],
   source: 'product' | 'import' = 'product',
   bought?: { supplierId: string; billNo: string; billFile?: string | null }
@@ -115,7 +117,7 @@ export function insertProduct(
       const total = variants.reduce((a, v) => a + v.qty * v.cost, 0)
       db.prepare('INSERT INTO purchases (id,supplier_id,bill_no,bill_date,total,staff_id,at) VALUES (?,?,?,?,?,?,?)').run(purchaseId, bought.supplierId, bought.billNo || null, null, total, actorId, at)
     }
-    db.prepare('INSERT INTO products (id,name,internal_name,brand,category_id,active,created_at,track_serials,gst_rate) VALUES (?,?,?,?,?,1,?,?,?)').run(pid, p.name.trim(), cleanInternal(p.internalName), p.brand.trim(), p.categoryId, at, p.trackSerials ? 1 : 0, p.gstRate ?? null)
+    db.prepare('INSERT INTO products (id,name,internal_name,brand,category_id,active,created_at,track_serials,gst_rate,disc_kind,disc_value) VALUES (?,?,?,?,?,1,?,?,?,?,?)').run(pid, p.name.trim(), cleanInternal(p.internalName), p.brand.trim(), p.categoryId, at, p.trackSerials ? 1 : 0, p.gstRate ?? null, p.discount?.kind ?? '', p.discount?.value ?? 0)
     const ins = db.prepare('INSERT INTO variants (id,product_id,size,colour,barcode,mrp,sale_price,cost) VALUES (?,?,?,?,?,?,?,?)')
     for (const v of variants) {
       const vid = randomUUID()
@@ -168,7 +170,10 @@ export function createProduct(input: NewProductInput): { id: string; variantIds:
     assertTemp(billFile, true)
     if (!variants.some((v) => v.qty > 0)) throw new Error('The supplier bill is saved with the opening stock. Type the pieces you received, or remove the bill file.')
   }
-  const made = insertProduct(actor.id, { name, internalName: input.internalName, brand: input.brand, categoryId: input.categoryId, trackSerials: !!input.trackSerials, gstRate, bunchSize }, variants, 'product', supplierId ? { supplierId, billNo: (input.supplierBillNo ?? '').trim(), billFile } : undefined)
+  // kept only when it really gives the sale price
+  const d = input.discount
+  const discount = d && (d.kind === 'percent' || d.kind === 'flat') && discountedPrice(input.mrp, d.kind, d.value) === input.salePrice ? d : null
+  const made = insertProduct(actor.id, { discount, name, internalName: input.internalName, brand: input.brand, categoryId: input.categoryId, trackSerials: !!input.trackSerials, gstRate, bunchSize }, variants, 'product', supplierId ? { supplierId, billNo: (input.supplierBillNo ?? '').trim(), billFile } : undefined)
   for (const [colour, file] of photos) attachPhoto(made.id, colour, file)
   return made
 }

@@ -59,6 +59,8 @@ export interface ProductDetail {
 
 export interface NewProductInput {
   name: string
+  /** the discount on the MRP that gave the sale price, if one was typed */
+  discount?: { kind: 'percent' | 'flat'; value: number } | null
   internalName?: string
   brand: string
   categoryId: string

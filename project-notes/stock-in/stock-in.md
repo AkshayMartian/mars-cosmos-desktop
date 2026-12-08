@@ -41,6 +41,7 @@
 IPC result `{ ok:true, data }` / `{ ok:false, error:"message" }`.
 
 ### `window.api.stock.search(q)` · channel `stock:search`
+- **Matches (2026-12-08):** a scanned barcode, brand barcode or piece sticker (barcode + serial); otherwise every typed word must be in the name, internal name, brand, category, colour, size or barcode (up to 60 items). Enter adds the item only when there is one match; with several, pick from the list (Stock out too).
 - **Called from:** the scan box here, also Stock out. **Roles:** no check (Known issue K-02).
 - **Request:** `{ "q":"slim" }` · **Response:** up to 12 matches (an exact barcode/brand barcode returns only that item):
 ```json

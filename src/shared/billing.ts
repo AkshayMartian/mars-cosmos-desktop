@@ -1,5 +1,5 @@
 import type { CustomerSizes } from './customers'
-import type { Paise } from './money'
+import type { Paise, MrpOffer } from './money'
 import type { BillAlteration } from './alterations'
 import type { GstRule, GstScheme, Role } from './types'
 import type { CoinSettings } from './settings'
@@ -16,6 +16,8 @@ export interface SellableVariant {
   mrp: Paise
   /** selling price, before GST (GST is added on the bill) */
   price: Paise
+  /** what the price is below the MRP; null = sold at the MRP */
+  offer: MrpOffer | null
   stock: number
   gst: GstRule
   /** serial numbers are on for this product: every piece is scanned by its own sticker */

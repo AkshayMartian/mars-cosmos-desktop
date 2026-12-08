@@ -60,19 +60,24 @@ export function scanPiece(code: string, inList: { variantId: string; serial: str
   return { variant: toSearchRow(row), serial: s.serial }
 }
 
-/** Scanner input (exact barcode or brand barcode) wins; otherwise a name/brand/colour/size search. */
+/** Scanner input (a barcode, brand barcode or piece sticker) wins; otherwise a name/internal name/brand/category/colour/size search. */
 export function searchVariants(q: string): VariantSearchRow[] {
   q = q.trim()
   if (!q) return []
   const db = getDb()
   const exact = db.prepare(`${SEARCH_SELECT} AND (v.barcode=? OR v.brand_barcode=?)`).all(q, q) as SearchRaw[]
   if (exact.length) return exact.map(toSearchRow)
-  const m = likeAll(q, ['p.name', 'p.internal_name', 'p.brand', 'v.colour', 'v.size', 'v.barcode'])
-  return (db.prepare(`${SEARCH_SELECT} AND ${m.sql} ORDER BY p.name LIMIT 12`).all(...m.args) as SearchRaw[]).map(toSearchRow)
+  const sticker = resolveSticker(q) // the label on a piece: barcode and serial number together
+  if (sticker) {
+    const row = db.prepare(`${SEARCH_SELECT} AND v.id=?`).get(sticker.variantId) as SearchRaw | undefined
+    if (row) return [toSearchRow(row)]
+  }
+  const m = likeAll(q, ['p.name', 'p.internal_name', 'p.brand', 'c.name', 'v.colour', 'v.size', 'v.barcode'])
+  return (db.prepare(`${SEARCH_SELECT} AND ${m.sql} ORDER BY p.name, v.rowid LIMIT 60`).all(...m.args) as SearchRaw[]).map(toSearchRow)
 }
 
 export function stockLevels(q = '', lowOnly = false): StockRow[] {
-  const m = likeAll(q, ['p.name', 'p.internal_name', 'p.brand', 'v.colour', 'v.size', 'v.barcode'])
+  const m = likeAll(q, ['p.name', 'p.internal_name', 'p.brand', 'c.name', 'v.colour', 'v.size', 'v.barcode'])
   const rows = getDb()
     .prepare(
       `SELECT v.id AS variantId,p.name,v.colour,v.size,v.barcode,COALESCE(s.qty,0) AS qty,v.min_stock AS minStock,v.cost,p.track_serials AS tracked

@@ -57,6 +57,7 @@ SQLite, money in integer paise, timestamps ISO-8601 text. Migrations are in `src
 | 9 | `categories.icon`: the "type of item" picture (a key of `GARMENTS`) shown for items without a photo; empty = guessed from the category name |
 | 10 | `suppliers.address`; `purchases.bill_file` (the supplier’s bill, a photo or PDF kept beside the product photos) |
 | 11 | `products.internal_name` (the shop’s own name or code, optional) |
+| 12 | `products.disc_kind`, `products.disc_value` (the discount typed on Add product, shown in Billing) |
 
 ## 8. Roles and permissions
 

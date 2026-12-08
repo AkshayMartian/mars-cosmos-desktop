@@ -257,6 +257,7 @@ td input[type=number]{width:80px;padding:5px 8px}
 .savedpop>button:focus,.savedpop>button:focus-visible{outline:none;box-shadow:var(--modal-sh)}
 .supbills td{vertical-align:middle}.billthumb{display:grid;place-items:center;width:56px;height:70px;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--soft);cursor:zoom-in}
 .billthumb img{width:100%;height:100%;object-fit:cover}.billthumb.pdf{cursor:pointer;font:800 12px/1 inherit;color:var(--accent)}.supbills tr.items>td{background:var(--soft)}.supbills tr.items table{font-size:12.5px}
+.discf{display:flex;gap:6px}.f .discf select{flex:none;width:auto;padding-left:10px;padding-right:6px}.f .discf input{flex:1;min-width:0;width:100%}
 .supinfo{border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:8px 0}
 .supinfo dl{display:flex;flex-wrap:wrap;gap:6px 24px;margin:6px 0 0}
 .supinfo dt{font-size:11px;font-weight:700;color:var(--muted)}
@@ -512,7 +513,8 @@ a.btn{text-decoration:none;color:inherit}a.btn.p{color:var(--on-pri)}
 .ctop,.cbot{display:flex;align-items:center;gap:6px;min-width:0}
 .cname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
 .cbot{margin-top:2px;justify-content:space-between}
-.cdet{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cinfo{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.coffer{font-size:11.5px;font-weight:700;color:var(--good);margin-top:2px}.coffer s{color:var(--muted)}
 .ctag{color:var(--good);font-weight:700}
 .cqty{flex:none}
 .cmore{padding:0 8px!important;line-height:20px;min-width:0}

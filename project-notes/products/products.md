@@ -18,7 +18,7 @@
 | **Categories** | button (owner/manager) | Opens the Categories dialog |
 | **Import from Excel** | button (owner/manager) | Opens the import dialog |
 | **+ Add product** | button (owner/manager) | Opens the Add product form |
-| *Search name, brand or barcode* | text | Filters the list (also matches an exact barcode or brand barcode) |
+| *Search name, category, colour…* | text | Filters the list by name, internal name, brand, category or colour (every word must match; an exact barcode or brand barcode also works). A matching product shows all its colours and sizes |
 | Top bar *Search products…* + magnifying glass | text, button | On every screen: the glass (or Enter) opens this list filtered by the text; empty = the whole list. Shown to everyone with the Products menu |
 | *Category* | dropdown | Filters by category |
 | **Show archived** | checkbox (owner/manager) | Shows only archived products (hidden from billing and stock) |
@@ -26,11 +26,13 @@
 
 **Add product** (`ProductForm.tsx`): *Product name*, *Brand*, *Internal name* (optional, up to 60 characters: the shop’s own name or code; searched in Products, Billing and Stock, shown under the name on the product card, never printed), *Category* (shows HSN), *GST applies* switch (off = no GST, 0%, box locked) and *GST %* input (starts as the category's fixed rate; empty = follow the category, placeholder `Auto: 5% at this price`; a typed rate 0 to 28 is kept on the product, migration 7, and billing uses it), *MRP ₹*, *Sale price ₹* (blank = MRP), *Cost ₹*, *Sizes* (comma separated, default `S, M, L, XL`), *Colours* (comma separated, default `Blue`), **Pieces per bunch (optional)** (packs the opening stock into bunches with one barcode each, rest single; see Serial numbers), **Opening stock grid** (colour × size, optional), the **Photos panel** (one row per colour typed in the Colours field: thumbnail, colour name, file name, **Add photo** (becomes **Change** once there is one) and **✕** to remove; all sizes of a colour share that colour's photo; photos are optional), **Save**, **Save & print stickers** (saves; printing arrives later), **Back to products**. Text under the grid: "N items will be created."
 
+*Discount (optional)* on Add product: **%** or **Flat ₹** off the MRP. It fills *Sale price* (and changes with the MRP); typing a sale price clears the discount. 100% or more, or the MRP or more, is refused. The type and number are stored (`products.disc_kind`, `disc_value`). Billing shows *MRP · 10% off* or *MRP · Flat ₹100 off* and the amount on each item, plus the total; a price below MRP with no stored percentage (or changed since) shows as flat.
+
 **Edit product:** *Product name*, *Brand*, *Internal name*, *Category*, a table with Colour, Size, Barcode, **Brand barcode** (type to set; saved when you leave the box), Stock, **MRP ₹**, **Sale ₹**; the same **Photos panel** with a row for each colour of the product (**Add photo** / **Change** / **✕** save at once), **Save changes**, **Print stickers** (message only), **Archive** (asks first) or, for an archived product, **Restore** and a banner "This product is archived…". Non-owners/managers see the photo rows without buttons.
 
 **Categories dialog:** list of Name / Picture (the "type of item" drawing, changed with its drop-down) / HSN / GST; fields *New category*, *HSN*, *GST* (Clothing auto, 5%, 12%, 18% fixed), **Type of item** tiles (Shirt, T-Shirt, Jeans, Trouser, Shorts, Kurta, Jacket, Shoes, Belt, Wallet, Watch, Goggles, Other; follows the typed name until one is clicked), **Add**, **Done**. The picture of the category is what Billing tiles, the bill lines, Products, Stock and the Photos rows show for an item that has no photo (migration 9).
 
-**Add product** opens as a popup over the Products list (or the screen it was opened from). **Edit product** has a read-only **Bought from** list (supplier, bill no, colour · size, pieces, cost for owner/manager; `stock:productPurchases`). In Add product, *Supplier* and *Supplier bill no* next to the opening stock record the opening stock as a purchase from that supplier.
+**Add product** opens as a popup over the Products list (or the screen it was opened from). **Edit product** has a read-only **Bought from** list (supplier, bill no, colour · size, pieces, cost for owner/manager; `stock:productPurchases`). The section is hidden when the product has no stock-in. In Add product, *Supplier* and *Supplier bill no* next to the opening stock record the opening stock as a purchase from that supplier.
 
 **Import dialog:** **Download template**, **Choose file**, a preview table (Row, Product, Size, Colour, Qty, Status OK / reason), **Cancel/Close**, **Import N good rows**.
 

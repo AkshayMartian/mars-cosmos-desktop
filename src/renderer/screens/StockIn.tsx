@@ -52,7 +52,9 @@ export function StockIn({ onNewProduct, canAddProduct, onStickers }: { onNewProd
   async function scanEnter() {
     const found = await run(() => window.api.stock.search(q))
     if (!found) return
-    if (found.length >= 1) add(found[0]!)
+    // one match (a scan) is added at once; several stay listed to be picked
+    if (found.length === 1) add(found[0]!)
+    else if (found.length > 1) setResults(found)
     else if (q.trim()) { setMsg({ ok: false, text: `No item found for "${q.trim()}". New product? Use "+ New product".` }); setQ("") }
   }
 
@@ -104,7 +106,7 @@ export function StockIn({ onNewProduct, canAddProduct, onStickers }: { onNewProd
           {supplier && <SupplierDetails s={supplier} />}
           <div className="f">
             <label htmlFor="piq">Scan or search item</label>
-            <input id="piq" ref={scan} onFocus={(e) => e.target.select()} className="big" autoComplete="off" autoFocus value={q} onChange={(e) => setQ(e.target.value)}
+            <input id="piq" placeholder="Scan a sticker, or type name, category, colour…" ref={scan} onFocus={(e) => e.target.select()} className="big" autoComplete="off" autoFocus value={q} onChange={(e) => setQ(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void scanEnter() } }} />
           </div>
           {results.length > 0 && (

@@ -60,7 +60,8 @@ export function StockOut({ user }: { user: StaffPublic }) {
     if (piece) return addPiece(piece.variant, piece.serial)
     const found = await run(() => window.api.stock.search(q))
     if (!found) return
-    if (found.length) add(found[0]!)
+    if (found.length === 1) add(found[0]!)
+    else if (found.length > 1) setResults(found) // pick the right one from the list
     else if (q.trim()) { setMsg({ ok: false, text: `No item found for "${q.trim()}".` }); setQ("") }
   }
 

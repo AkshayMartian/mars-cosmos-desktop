@@ -265,5 +265,13 @@ ALTER TABLE purchases ADD COLUMN bill_file TEXT;
     sql: /* sql */ `
 ALTER TABLE products ADD COLUMN internal_name TEXT NOT NULL DEFAULT '';
 `
+  },
+  {
+    // how the product's discount on the MRP was typed ('percent' or 'flat' and the number), so Billing can say it that way
+    version: 12,
+    sql: /* sql */ `
+ALTER TABLE products ADD COLUMN disc_kind TEXT NOT NULL DEFAULT '';
+ALTER TABLE products ADD COLUMN disc_value REAL NOT NULL DEFAULT 0;
+`
   }
 ]

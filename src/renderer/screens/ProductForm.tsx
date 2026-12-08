@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { gstRate } from '@shared/calc'
-import { formatRupees, toPaise } from '@shared/money'
+import { formatRupees, toPaise, cleanAmountInput, discountedPrice, type DiscountKind } from '@shared/money'
 import type { CategoryDto, ProductDetail, ProductPhotoDto, ProductPurchaseRow, SupplierDto } from '@shared/catalogue'
 import { SupplierModal } from './SupplierModal'
 import { Garment } from '../components/Garment'
@@ -52,6 +52,9 @@ const split = (s: string): string[] => [...new Set(s.split(',').map((x) => x.tri
 export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone: (notice?: string, stickers?: string[]) => void; backLabel?: string }) {
   const [cats, setCats] = useState<CategoryDto[]>([])
   const [f, setF] = useState({ name: '', internalName: '', brand: '', categoryId: '', mrp: '', sale: '', cost: '', sizes: 'S, M, L, XL', colours: 'Blue' })
+  /** discount on the MRP: while one is typed it decides the sale price */
+  const [discKind, setDiscKind] = useState<DiscountKind>('percent')
+  const [discIn, setDiscIn] = useState('')
   const [grid, setGrid] = useState<Record<string, string>>({})
   const [photos, setPhotos] = useState<Record<string, { file: string; dataUrl: string; name: string }>>({}) // by colour
   const [busy, setBusy] = useState(false)
@@ -81,7 +84,10 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
   // A photo belongs to a colour: if the colour is removed from the Colours field its photo row goes with it.
   const photoRows: ColourPhoto[] = colours.map((c) => ({ colour: c, dataUrl: photos[c]?.dataUrl ?? null, fileName: photos[c]?.name ?? null }))
   const cat = cats.find((c) => c.id === f.categoryId)
-  const gst = cat ? gstRate('regular', cat, toPaise(f.sale || f.mrp)) : 0
+  const discounted = discIn ? discountedPrice(toPaise(f.mrp), discKind, discIn) : null
+  const discError = !discIn || discounted !== null ? '' : !toPaise(f.mrp) ? 'Enter the MRP first.' : discKind === 'percent' ? 'The discount must be under 100%.' : 'The discount must be less than the MRP.'
+  const sale = discIn ? (discounted === null ? '' : String(discounted / 100)) : f.sale
+  const gst = cat ? gstRate('regular', cat, toPaise(sale || f.mrp)) : 0
   useEffect(() => { setGstIn(cat?.mode === 'fixed' ? String(cat.rate) : ''); setGstOn(cat?.mode !== 'exempt') }, [cat?.id, cat?.mode, cat?.rate])
   const bunchSize = Math.floor(num(bunchIn))
   const cells = Object.values(grid).map((v) => Math.floor(num(v))).filter((n) => n > 0)
@@ -98,11 +104,12 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
   }
 
   async function save(printStickers: boolean) {
+    if (discError) return setMsg({ ok: false, text: discError })
     setBusy(true)
     const opening: Record<string, number> = {}
     for (const [k, v] of Object.entries(grid)) if (num(v) > 0) opening[k] = Math.floor(num(v))
     const r = await run(() => window.api.catalogue.create({
-      name: f.name, internalName: f.internalName, brand: f.brand, categoryId: f.categoryId, mrp: toPaise(f.mrp), salePrice: toPaise(f.sale || f.mrp),
+      name: f.name, internalName: f.internalName, brand: f.brand, categoryId: f.categoryId, mrp: toPaise(f.mrp), salePrice: toPaise(sale || f.mrp), discount: discIn ? { kind: discKind, value: Number(discIn) } : null,
       cost: toPaise(f.cost), sizes, colours, opening, trackSerials: true, gstRate: gstOverride(), bunchSize: bunchSize >= 2 ? bunchSize : null,
       ...(supplierId ? { supplierId, supplierBillNo: supplierBill, supplierBillFile: billFile?.file ?? null } : {}),
       photos: Object.fromEntries(colours.filter((c) => photos[c]).map((c) => [c, photos[c]!.file]))
@@ -143,9 +150,22 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
           <div className="hint" style={{ marginTop: -4, marginBottom: 8 }}>{!gstOn ? 'No GST on this product: bills show it at 0%.' : cat?.mode === 'auto' ? 'Leave empty to follow the category: 5% up to ₹2,500 per piece, else 18%.' : 'Taken from the category. Change it only for this product.'}</div>
           <div className="row">
             <div className="f"><label htmlFor="e-mrp">MRP ₹</label><input id="e-mrp" type="number" min="0" value={f.mrp} onChange={set('mrp')} /></div>
-            <div className="f"><label htmlFor="e-sale">Sale price ₹</label><input id="e-sale" type="number" min="0" value={f.sale} onChange={set('sale')} /></div>
+            <div className="f">
+              <label htmlFor="e-disc">Discount (optional)</label>
+              <div className="discf">
+                <select aria-label="Discount type" value={discKind} onChange={(e) => { setDiscKind(e.target.value as DiscountKind); setDiscIn('') }}>
+                  <option value="percent">%</option>
+                  <option value="flat">Flat ₹</option>
+                </select>
+                <input id="e-disc" inputMode="decimal" placeholder={discKind === 'percent' ? 'e.g. 10' : 'e.g. 100'} value={discIn} onChange={(e) => setDiscIn(cleanAmountInput(e.target.value))} />
+              </div>
+            </div>
+            <div className="f"><label htmlFor="e-sale">Sale price ₹</label><input id="e-sale" type="number" min="0" value={sale} onChange={(e) => { setDiscIn(''); set('sale')(e) }} /></div>
             <div className="f"><label htmlFor="e-cost">Cost ₹</label><input id="e-cost" type="number" min="0" value={f.cost} onChange={set('cost')} /></div>
           </div>
+          {discError
+            ? <div className="hint" role="alert" style={{ color: 'var(--bad-ink)' }}>{discError}</div>
+            : discounted !== null && <div className="hint">{formatRupees(toPaise(f.mrp) - discounted)} off the MRP: it sells at <b>{formatRupees(discounted)}</b>.</div>}
           <div className="row">
             <div className="f"><label htmlFor="e-sizes">Sizes (comma separated)</label><input id="e-sizes" value={f.sizes} onChange={set('sizes')} /></div>
             <div className="f"><label htmlFor="e-cols">Colours (comma separated)</label><input id="e-cols" value={f.colours} onChange={set('colours')} /></div>
@@ -339,12 +359,10 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
               </tbody>
             </table>
           </div>
-          <div style={{ marginTop: 14 }} aria-label="Bought from">
+          {/* only for a product that was bought through a stock-in; otherwise the section is not shown at all */}
+          {bought.length > 0 && <div style={{ marginTop: 14 }} aria-label="Bought from">
             <h3 style={{ margin: '0 0 6px', fontSize: 14 }}>Bought from</h3>
             {[...new Set(bought.map((b) => b.supplierId))].flatMap((sid) => suppliers.filter((s) => s.id === sid)).map((s) => <SupplierDetails key={s.id} s={s} />)}
-            {bought.length === 0
-              ? <div className="hint">Not bought yet. Add stock in Stock in, and the supplier shows here.</div>
-              : (
                 <>
                   <div className="sub" style={{ marginBottom: 6 }}>Last supplier: <b>{bought[0]!.supplier ?? 'No supplier'}</b> · {fmtDay(bought[0]!.at)}</div>
                   <div className="tw" style={{ maxHeight: 220, overflow: 'auto' }}>
@@ -362,8 +380,7 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
                     </table>
                   </div>
                 </>
-              )}
-          </div>
+          </div>}
         </div>
         {canEdit ? (
           <PhotosPanel kind={cats.find((c) => c.id === head.categoryId)?.icon} rows={photoRows} editable onAdd={(c) => void addPhoto(c)} onRemove={(c) => void removePhoto(c)}>

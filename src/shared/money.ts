@@ -38,3 +38,32 @@ export function cleanAmountInput(raw: string, maxRupees?: number): string {
   if (t !== '' && maxRupees !== undefined && Number(t) > maxRupees) t = String(Math.max(0, Math.floor(+(maxRupees * 100).toFixed(4)) / 100))
   return t === '0' ? '' : t
 }
+
+export type DiscountKind = 'percent' | 'flat'
+
+/**
+ * The price after a discount on the MRP: a percentage, or a flat amount in rupees. null = this discount cannot be used
+ * (100% or more, or as much as the MRP or more: the price would be nothing).
+ */
+export function discountedPrice(mrp: Paise, kind: DiscountKind, value: number | string): Paise | null {
+  const v = Number(value || 0)
+  if (!(v >= 0)) return null
+  const price = kind === 'percent' ? Math.round((mrp * (100 - v)) / 100) : mrp - toPaise(v)
+  return mrp > 0 && price > 0 ? price : null
+}
+
+/** What an item is sold below its MRP: the amount per piece, and the percentage when it was given as a percentage. */
+export interface MrpOffer { kind: DiscountKind; percent: number; amount: Paise }
+
+/**
+ * `kind`/`value` are what was typed when the product was added. A percentage is shown only while it still gives this
+ * price (the MRP or sale price may have been changed since); otherwise the difference is shown as a flat amount.
+ */
+export function mrpOffer(mrp: Paise, price: Paise, kind: string, value: number): MrpOffer | null {
+  if (!(mrp > price)) return null
+  const percent = kind === 'percent' && discountedPrice(mrp, 'percent', value) === price
+  return { kind: percent ? 'percent' : 'flat', percent: percent ? value : 0, amount: mrp - price }
+}
+
+/** "10% off" or "Flat ₹100 off". */
+export const offerText = (o: MrpOffer): string => (o.kind === 'percent' ? `${o.percent}% off` : `Flat ${formatRupees(o.amount)} off`)

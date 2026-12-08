@@ -79,7 +79,7 @@ function ProductList({ search = '', canEdit, notice, onNew, onOpen, onStickers }
         <Kpi label="Out of stock" value={out} format={String} note="Variants at zero" tone="bad" />
       </div>
       <div className="row stbar">
-        <label className="search" style={{ minWidth: 260 }}><Icon name="srch" /><input id="pq" aria-label="Search" placeholder="Search name, brand or barcode…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+        <label className="search" style={{ minWidth: 260 }}><Icon name="srch" /><input id="pq" aria-label="Search" placeholder="Search name, category, colour…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
         <select id="pc" aria-label="Category" className="catsel" value={cat} onChange={(e) => setCat(e.target.value)}>
           <option value="">All categories</option>
           {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}

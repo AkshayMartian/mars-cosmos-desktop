@@ -1,3 +1,4 @@
+import { mrpOffer } from '@shared/money'
 import { likeAll } from './search'
 import { randomUUID } from 'node:crypto'
 import { getDb } from '../db'
@@ -27,14 +28,14 @@ const SELLERS = ['owner', 'manager', 'cashier'] as const
 /* ---------- items ---------- */
 
 const SELL = `SELECT v.id,p.name,v.colour,v.size,v.barcode,v.mrp,v.sale_price AS price,COALESCE(s.qty,0) AS stock,
-              CASE WHEN p.gst_rate IS NOT NULL THEN 'fixed' ELSE c.gst_mode END AS mode,COALESCE(p.gst_rate,c.gst_rate) AS rate,c.hsn,p.track_serials AS tracked,c.icon AS icon,c.name AS catName
+              CASE WHEN p.gst_rate IS NOT NULL THEN 'fixed' ELSE c.gst_mode END AS mode,COALESCE(p.gst_rate,c.gst_rate) AS rate,c.hsn,p.track_serials AS tracked,c.icon AS icon,c.name AS catName,p.disc_kind AS discKind,p.disc_value AS discValue
   FROM variants v JOIN products p ON p.id=v.product_id JOIN categories c ON c.id=p.category_id
   LEFT JOIN v_stock s ON s.variant_id=v.id WHERE p.active=1 AND c.is_service=0`
 
-interface SellRow { id: string; name: string; colour: string; size: string; barcode: string; mrp: number; price: number; stock: number; mode: 'auto' | 'fixed' | 'exempt'; rate: number; hsn: string; tracked: number; icon: string; catName: string }
+interface SellRow { id: string; name: string; colour: string; size: string; barcode: string; mrp: number; price: number; stock: number; mode: 'auto' | 'fixed' | 'exempt'; rate: number; hsn: string; tracked: number; icon: string; catName: string; discKind: string; discValue: number }
 const toSellable = (r: SellRow): SellableVariant => ({
   id: r.id, name: r.name, colour: r.colour, size: r.size, label: variantLabel(r.name, r.colour, r.size), barcode: r.barcode,
-  mrp: r.mrp, price: r.price, stock: r.stock, gst: { mode: r.mode, rate: r.rate }, tracked: !!r.tracked, icon: garmentOf(r.icon, r.catName)
+  mrp: r.mrp, price: r.price, offer: mrpOffer(r.mrp, r.price, r.discKind, r.discValue), stock: r.stock, gst: { mode: r.mode, rate: r.rate }, tracked: !!r.tracked, icon: garmentOf(r.icon, r.catName)
 })
 
 /**
@@ -87,7 +88,7 @@ export function scanBunch(code: string, inBill: { variantId: string; serial: str
   return { code: b.code, variant: v, serials }
 }
 
-/** A scanned barcode (ours or the brand's) wins; otherwise a name/brand/colour/size search. */
+/** A scanned barcode (ours or the brand's) wins; otherwise a name/brand/category/colour/size search. */
 export function sellableSearch(q: string): SellableVariant[] {
   requireRole(...SELLERS)
   q = q.trim()
@@ -95,7 +96,7 @@ export function sellableSearch(q: string): SellableVariant[] {
   const db = getDb()
   const exact = db.prepare(`${SELL} AND (v.barcode=? OR v.brand_barcode=?)`).all(q, q) as SellRow[]
   if (exact.length) return exact.map(toSellable)
-  const m = likeAll(q, ['p.name', 'p.internal_name', 'p.brand', 'v.colour', 'v.size', 'v.barcode'])
+  const m = likeAll(q, ['p.name', 'p.internal_name', 'p.brand', 'c.name', 'v.colour', 'v.size', 'v.barcode'])
   return (db.prepare(`${SELL} AND ${m.sql} ORDER BY p.name, v.rowid LIMIT 8`).all(...m.args) as SellRow[]).map(toSellable)
 }
 
