@@ -334,18 +334,18 @@ export function createBill(input: NewBillInput, internals: BillInternals = {}): 
     }
 
     const insLine = db.prepare(
-      `INSERT INTO bill_lines (bill_id,variant_id,name,size,colour,hsn,qty,mrp,price,discount,taxable,gst_rate,cgst,sgst,total,item_disc)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+      `INSERT INTO bill_lines (bill_id,variant_id,name,size,colour,hsn,qty,mrp,price,discount,taxable,gst_rate,cgst,sgst,total,item_disc,offer_percent)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
     )
     for (const l of c.lines) {
       if (l.variantId === SERVICE) {
         const sv = ensureServiceVariant()
-        insLine.run(id, sv.variantId, 'Alteration charge', '—', 'Service', sv.hsn, 1, l.price, l.price, (l.disc ?? 0) + l.share, l.taxable, l.rate, l.cgst, l.sgst, l.total, l.disc ?? 0)
+        insLine.run(id, sv.variantId, 'Alteration charge', '—', 'Service', sv.hsn, 1, l.price, l.price, (l.disc ?? 0) + l.share, l.taxable, l.rate, l.cgst, l.sgst, l.total, l.disc ?? 0, 0)
         continue // a service: no stock
       }
       const v = items.get(l.variantId)!
       const hsn = (db.prepare('SELECT c.hsn FROM variants v JOIN products p ON p.id=v.product_id JOIN categories c ON c.id=p.category_id WHERE v.id=?').get(l.variantId) as { hsn: string }).hsn
-      insLine.run(id, l.variantId, v.name, v.size, v.colour, hsn, l.qty, v.mrp, v.price, (l.disc ?? 0) + l.share, l.taxable, l.rate, l.cgst, l.sgst, l.total, l.disc ?? 0)
+      insLine.run(id, l.variantId, v.name, v.size, v.colour, hsn, l.qty, v.mrp, v.price, (l.disc ?? 0) + l.share, l.taxable, l.rate, l.cgst, l.sgst, l.total, l.disc ?? 0, v.offer?.percent ?? 0)
       addMove({ variantId: l.variantId, qty: -l.qty, type: 'sale', ref: no, staffId: actor.id, at })
       // serial numbers: each piece sold is marked sold and linked to this bill (a bunch links its pieces to the bunch too)
       const mine = pieces.get(l.variantId)
@@ -396,7 +396,7 @@ export function getBill(id: string): BillDto {
     ...(b.coinsUsed ? { coinValue: b.subtotal - b.discount + b.cgst + b.sgst - b.grand + b.roundOff } : {}),
     ...(custId && b.type === 'sale' ? { coinBalance: coinBalance(custId) } : {}),
     customer: cName ? { name: cName, mobile: cMobile, gstin: cGstin, waConsent: !!cWa } : null,
-    lines: db.prepare('SELECT name,colour,size,qty,price,gst_rate AS rate,total,hsn,item_disc AS itemDisc FROM bill_lines WHERE bill_id=? ORDER BY id').all(id) as BillDto['lines'],
+    lines: db.prepare('SELECT name,colour,size,qty,mrp,price,gst_rate AS rate,total,hsn,item_disc AS itemDisc,offer_percent AS offerPercent FROM bill_lines WHERE bill_id=? ORDER BY id').all(id) as BillDto['lines'],
     payments: db.prepare('SELECT mode,amount FROM payments WHERE bill_id=? ORDER BY id').all(id) as BillDto['payments'],
     alterations: (db.prepare('SELECT id,no,work,due_at AS dueAt FROM alterations WHERE bill_id=? ORDER BY rowid').all(id) as { id: string; no: string; work: string; dueAt: string }[]).map((a) => ({ ...a, work: a.work.split(', ') }))
   }

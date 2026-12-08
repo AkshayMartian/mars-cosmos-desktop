@@ -103,6 +103,35 @@ describe('first print vs duplicate', () => {
     const copy = receiptText(b, shop, 'regular', true)
     expect(copy).toContain('** DUPLICATE **')
     expect(copy).not.toContain('QTY x RATE')
+    // both copies: subtotal, then the discounts, then the tax, with no Taxable line between them
+    for (const t of [first, copy]) {
+      expect(t).not.toContain('Taxable')
+      expect(t).toMatch(/Subtotal[^\n]*\n(Item discounts[^\n]*\n)?(Bill discount[^\n]*\n)?CGST/)
+    }
     expect(copy).not.toContain('You saved')
+  })
+})
+
+describe('the discount on the MRP, on the receipt', () => {
+  const sold = (name: string, price: number, discount: { kind: 'percent' | 'flat'; value: number }) => {
+    const cat = listCategories().find((c) => c.name === 'Shirts')!.id
+    createProduct({ name, brand: 'Own', categoryId: cat, mrp: 80_000, salePrice: price, discount, cost: 40_000, sizes: ['M'], colours: ['Blue'], opening: { 'Blue|M': 5 } })
+    openDay(0)
+    const v = sellableSearch(name)[0]!
+    const b = createBill({ lines: [{ variantId: v.id, qty: 1, disc: 0 }], customerId: null, billDisc: 0, salesBy: null, payments: [{ mode: 'cash', amount: Math.round((price * 1.05) / 100) * 100 }] })
+    return receiptText(b, billingContext().shop, 'regular')
+  }
+  it('says a percentage as a percentage', () => {
+    expect(sold('Ten off', 72_000, { kind: 'percent', value: 10 })).toContain('\n  MRP 800.00  10% off\n')
+  })
+  it('says a flat discount as an amount', () => {
+    expect(sold('Flat off', 70_000, { kind: 'flat', value: 100 })).toContain('\n  MRP 800.00  Flat Rs 100 off\n')
+  })
+  it('says nothing for an item sold at MRP', () => {
+    make('Full price')
+    openDay(0)
+    const v = sellableSearch('Full price')[0]!
+    const b = createBill({ lines: [{ variantId: v.id, qty: 1, disc: 0 }], customerId: null, billDisc: 0, salesBy: null, payments: [{ mode: 'cash', amount: 105_000 }] })
+    expect(receiptText(b, billingContext().shop, 'regular')).not.toContain('MRP')
   })
 })

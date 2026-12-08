@@ -10,14 +10,15 @@ describe('rollDoc (JetBrains Mono, thermal "Font A" sizing)', () => {
     expect(receiptWidth({ width: '80 mm' })).toBe(48)
     expect(receiptWidth({ width: '58 mm' })).toBe(32)
     const wide = rollDoc(text, 48)
-    expect(wide).toMatchObject({ wMm: 80, html: expect.stringContaining('600 7.09pt/1.45 "JetBrains Mono"') })
-    expect(wide.html).toContain('padding:2mm 4mm') // 72 mm printable on 80 mm paper
+    // the page is the printable width (72 mm of 80 mm paper), or the right-hand side is cut off
+    expect(wide).toMatchObject({ wMm: 72, html: expect.stringContaining('600 6.89pt/1.45 "JetBrains Mono"') })
+    expect(wide.html).toContain('@page{size:72mm ')
+    expect(wide.html).toContain('padding:2mm 1mm')
     const narrow = rollDoc(text, 32)
-    expect(narrow).toMatchObject({ wMm: 58, html: expect.stringContaining('600 7.09pt/1.45 "JetBrains Mono"') })
-    expect(narrow.html).toContain('padding:2mm 5mm') // 48 mm printable on 58 mm paper
+    expect(narrow).toMatchObject({ wMm: 48, html: expect.stringContaining('600 6.79pt/1.45 "JetBrains Mono"') })
   })
   it('text made for fewer columns is made larger so it still fills the roll', () => {
-    expect(rollDoc(text, 36).html).toContain('9.45pt')
+    expect(rollDoc(text, 36).html).toContain('9.19pt')
   })
   it('keeps the receipt text as it is (spaces and all) in a pre block', () => {
     const { html } = rollDoc(text, 48)

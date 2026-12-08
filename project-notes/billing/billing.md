@@ -285,6 +285,8 @@ INSERT INTO payments (bill_id,mode,amount) VALUES (?,?,?);
 | 2026-11-17 | Barcode scanner fix: when the scan box has lost focus (after a click on a button or empty space) a typed digit or letter now goes to the scan box (also on Print stickers, Stock in, Stock out, Stock count); an unknown barcode empties the box so the next scan is not glued onto it; Enter reads the box's own value | uncommitted |
 | 2026-11-17 | Receipt no longer prints when the bill is saved: it prints only when staff press Print receipt (`print:afterSale` removed). Printed receipt text is now bold black so it is not faint on thermal paper | uncommitted |
 | 2026-12-08 | A customer must be selected before payment: without one, Confirm payment (F9) opens the customer picker | uncommitted |
+| 2026-12-08 | Receipt: the **Taxable** line is gone (at the owner's request), so Item discounts and Bill discount sit directly above CGST; a reprint of a sale now shows **Subtotal** too (`src/shared/receipt.ts`) | uncommitted |
+| 2026-12-08 | Receipt: an item sold below MRP prints `MRP 800.00  10% off` or `Flat Rs 80 off` under its name (migration 14, `bill_lines.offer_percent`; return receipts do not show it) | uncommitted |
 
 ## 2026-11-23: customer search and discounts shown apart
 

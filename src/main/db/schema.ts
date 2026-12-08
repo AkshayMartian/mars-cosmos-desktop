@@ -287,5 +287,17 @@ CREATE TABLE roles (
 );
 ALTER TABLE staff ADD COLUMN custom_role_id TEXT;
 `
+  },
+  {
+    // the percentage of the product's discount on the MRP as sold (0 = a flat amount), so the receipt can say it that way.
+    // Earlier sales take it from the product while its percentage still gives the price on the line.
+    version: 14,
+    sql: /* sql */ `
+ALTER TABLE bill_lines ADD COLUMN offer_percent REAL NOT NULL DEFAULT 0;
+UPDATE bill_lines SET offer_percent=COALESCE((
+  SELECT p.disc_value FROM variants v JOIN products p ON p.id=v.product_id
+  WHERE v.id=bill_lines.variant_id AND p.disc_kind='percent' AND ROUND(bill_lines.mrp*(100-p.disc_value)/100.0)=bill_lines.price
+),0) WHERE mrp>price AND price>0;
+`
   }
 ]
