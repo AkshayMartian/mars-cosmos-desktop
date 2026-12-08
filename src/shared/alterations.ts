@@ -74,6 +74,11 @@ export interface AltJobDto {
 
 export interface AltKpis { open: number; dueToday: number; late: number; waiting: number }
 
+/** The three columns of the Alterations board, in order. */
+export const ALT_BOARD = [['received', 'At shop'], ['with_tailor', 'With tailor'], ['ready', 'Ready for pickup']] as const
+/** One column of the board, as the Dashboard shows it: just how many jobs are there. */
+export interface AltStage { status: AltStatus; count: number }
+
 export interface AltList { jobs: AltJobDto[]; kpis: AltKpis }
 
 /** One alteration on a bill (the cart line's scissors button). */

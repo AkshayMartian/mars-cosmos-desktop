@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { isReviewLink, REVIEW_HELP, reviewLinkProblem } from '@shared/review'
 import { formatRupees, toPaise } from '@shared/money'
 import type { AltContext, TailorDto } from '@shared/alterations'
-import { GST_SCHEMES, ROLE_NAMES, type AllSettings, type BackupInfo, type StaffAdminRow } from '@shared/settings'
+import { GST_SCHEMES, ROLE_NAMES, baseForMenus, type AllSettings, type BackupInfo, type CustomRole, type StaffAdminRow } from '@shared/settings'
 import { LABEL_SIZES } from '@shared/stickers'
-import type { GstScheme, Role } from '@shared/types'
+import { menuFor, type GstScheme, type MenuId, type Role } from '@shared/types'
 import { cleanMobile } from '@shared/mobile'
 import { MobileHint, Modal, PinInput, fmtDate, num, useMsg } from '../ui'
 import { LicenceTab } from './Licence'
@@ -227,43 +227,88 @@ function CoinsTab({ all, onSaved }: { all: AllSettings; onSaved: (c: AllSettings
 
 /* ---------- staff ---------- */
 
-interface StaffForm { id?: string; name: string; role: Role; maxDiscountPct: string; commissionPct: string; canCancel: boolean; canChangePrice: boolean; active: boolean; pin: string }
-const blankStaff: StaffForm = { name: '', role: 'cashier', maxDiscountPct: '10', commissionPct: '1', canCancel: false, canChangePrice: false, active: true, pin: '' }
+interface StaffForm { id?: string; name: string; role: Role; customRoleId: string | null; maxDiscountPct: string; commissionPct: string; canCancel: boolean; canChangePrice: boolean; active: boolean; pin: string }
+const blankStaff: StaffForm = { name: '', role: 'cashier', customRoleId: null, maxDiscountPct: '10', commissionPct: '1', canCancel: false, canChangePrice: false, active: true, pin: '' }
 
 export function StaffTab() {
   const [rows, setRows] = useState<StaffAdminRow[]>([])
   const [edit, setEdit] = useState<StaffForm | null>(null)
+  const [roles, setRoles] = useState<CustomRole[]>([])
+  const [roleEdit, setRoleEdit] = useState<RoleForm | null>(null)
   const { run, node } = useMsg()
-  useEffect(() => { void run(() => window.api.settings.staff()).then((r) => r && setRows(r)) }, [run])
+  const load = useCallback(() => {
+    void run(() => Promise.all([window.api.settings.staff(), window.api.settings.roles()])).then((r) => { if (r) { setRows(r[0]); setRoles(r[1]) } })
+  }, [run])
+  useEffect(load, [load])
   const open = (s?: StaffAdminRow) => setEdit(s
-    ? { id: s.id, name: s.name, role: s.role, maxDiscountPct: String(s.maxDiscountPct), commissionPct: String(s.commissionPct), canCancel: s.canCancel, canChangePrice: s.canChangePrice, active: s.active, pin: '' }
+    ? { id: s.id, name: s.name, role: s.role, customRoleId: s.customRoleId, maxDiscountPct: String(s.maxDiscountPct), commissionPct: String(s.commissionPct), canCancel: s.canCancel, canChangePrice: s.canChangePrice, active: s.active, pin: '' }
     : blankStaff)
   return (
     <>
       {node}
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn" onClick={() => setRoleEdit(blankRole())}>+ Create role</button></div>
       <div className="tw"><table>
         <thead><tr><th>Name</th><th>Role</th><th className="r">Max discount</th><th className="r">Commission</th><th>Change price</th><th>Status</th><th /></tr></thead>
         <tbody>{rows.map((s) => (
-          <tr key={s.id}><td>{s.name}</td><td>{ROLE_NAMES[s.role]}</td><td className="r num">{s.maxDiscountPct}%</td><td className="r num">{s.commissionPct}%</td>
+          <tr key={s.id}><td>{s.name}</td><td>{s.roleName}</td><td className="r num">{s.maxDiscountPct}%</td><td className="r num">{s.commissionPct}%</td>
             <td>{s.canChangePrice ? 'Yes' : 'No'}</td>
             <td>{s.active ? <span className="chip good">Active</span> : <span className="chip muted">Inactive</span>}</td>
             <td><button className="btn sm" onClick={() => open(s)}>Edit</button></td></tr>
         ))}</tbody>
       </table></div>
       <div><button className="btn p" onClick={() => open()}>+ Add staff</button></div>
+      <h3>Roles</h3>
+      <div className="tw"><table aria-label="Roles">
+        <thead><tr><th>Role</th><th>Screens</th><th className="r">People</th><th /></tr></thead>
+        <tbody>{roles.map((r) => (
+          <tr key={r.id}><td>{r.name}</td>
+            <td>{menuFor(r.base, r.menus).map((m) => m.label).join(', ')}</td><td className="r num">{r.people}</td>
+            <td style={{ whiteSpace: 'nowrap' }}>
+              <button className="btn sm" onClick={() => setRoleEdit({ id: r.id, name: r.name, menus: r.menus })}>Edit</button>
+              {!r.builtIn && <>{' '}<button className="btn sm" onClick={() => void run(() => window.api.settings.deleteRole(r.id)).then((x) => x && setRoles(x))}>Delete</button></>}
+            </td></tr>
+        ))}</tbody>
+      </table></div>
       <RecoveryCode />
-      {edit && <StaffModal form={edit} onClose={() => setEdit(null)} onSaved={(r) => { setRows(r); setEdit(null) }} />}
+      {edit && <StaffModal form={edit} roles={roles} onClose={() => setEdit(null)} onSaved={(r) => { setRows(r); setEdit(null); load() }} />}
+      {roleEdit && <RoleModal form={roleEdit} onClose={() => setRoleEdit(null)} onSaved={(r) => { setRoles(r); setRoleEdit(null); load() }} />}
     </>
   )
 }
 
-function StaffModal({ form, onClose, onSaved }: { form: StaffForm; onClose: () => void; onSaved: (r: StaffAdminRow[]) => void }) {
+interface RoleForm { id?: string; name: string; menus: MenuId[] }
+/** Settings is the owner's alone, so it is not offered. */
+const ROLE_SCREENS = menuFor('manager')
+const blankRole = (): RoleForm => ({ name: '', menus: [] })
+
+function RoleModal({ form, onClose, onSaved }: { form: RoleForm; onClose: () => void; onSaved: (r: CustomRole[]) => void }) {
+  const [f, setF] = useState(form)
+  const { run, node } = useMsg()
+  const tick = (id: MenuId, on: boolean) => setF({ ...f, menus: on ? [...f.menus, id] : f.menus.filter((x) => x !== id) })
+  return (
+    <Modal title={f.id ? 'Edit role' : 'Create role'} onClose={onClose}>
+      {node}
+      <div className="f"><label htmlFor="rl-n">Role name *</label><input id="rl-n" autoFocus maxLength={40} placeholder="e.g. Floor supervisor" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
+      <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+        <legend className="sub">Screens this role can open *</legend>
+        {ROLE_SCREENS.map((m) => <label className="check" key={m.id}><input type="checkbox" checked={f.menus.includes(m.id)} onChange={(e) => tick(m.id, e.target.checked)} /> {m.label}</label>)}
+      </fieldset>
+      {f.id !== 'manager' && baseForMenus(f.menus, f.id) === 'manager' && <p className="hint">These screens give this role manager permissions, such as approving big discounts.</p>}
+      <div className="mfoot">
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn p" onClick={() => void run(() => window.api.settings.saveRole(f)).then((r) => r && onSaved(r))}>Save role</button>
+      </div>
+    </Modal>
+  )
+}
+
+function StaffModal({ form, roles, onClose, onSaved }: { form: StaffForm; roles: CustomRole[]; onClose: () => void; onSaved: (r: StaffAdminRow[]) => void }) {
   const [f, setF] = useState(form)
   const [newPin, setNewPin] = useState<string | null>(null)
   const { run, node } = useMsg()
   const isOwner = f.role === 'owner'
   const save = () => run(() => window.api.settings.saveStaff({
-    id: f.id, name: f.name, role: f.role, maxDiscountPct: num(f.maxDiscountPct), commissionPct: num(f.commissionPct),
+    id: f.id, name: f.name, role: f.role, customRoleId: f.customRoleId, maxDiscountPct: num(f.maxDiscountPct), commissionPct: num(f.commissionPct),
     canCancel: f.canCancel, canChangePrice: f.canChangePrice, active: f.active, pin: f.pin
   })).then((r) => r && onSaved(r))
   return (
@@ -272,8 +317,13 @@ function StaffModal({ form, onClose, onSaved }: { form: StaffForm; onClose: () =
       <div className="row">
         <div className="f"><label htmlFor="st-n">Name *</label><input id="st-n" autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
         <div className="f"><label htmlFor="st-r">Role</label>
-          <select id="st-r" disabled={isOwner} value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role })}>
-            {(isOwner ? ['owner'] : ['manager', 'cashier', 'store']).map((r) => <option key={r} value={r}>{ROLE_NAMES[r as Role]}</option>)}</select></div>
+          <select id="st-r" disabled={isOwner} value={f.customRoleId ?? f.role} onChange={(e) => {
+            const own = roles.find((r) => r.id === e.target.value)
+            setF({ ...f, role: own ? own.base : e.target.value as Role, customRoleId: own?.id ?? null })
+          }}>
+            {isOwner
+              ? <option value="owner">{ROLE_NAMES.owner}</option>
+              : roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
       </div>
       <div className="row">
         <div className="f"><label htmlFor="st-d">Max discount %</label><input id="st-d" type="number" min="0" max="100" value={f.maxDiscountPct} onChange={(e) => setF({ ...f, maxDiscountPct: e.target.value })} /></div>

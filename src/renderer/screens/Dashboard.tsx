@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { formatRupees } from '@shared/money'
 import type { ReportDto, ReportPeriod } from '@shared/reports'
 import type { BillListRow } from '@shared/bills'
@@ -8,6 +8,7 @@ import { Kpi, Progress, Skeleton, Thumb } from '../components/Parts'
 import { TopTabs } from '../components/TopTabs'
 import { Donut, TrendChart, shares, type Point } from '../charts/Charts'
 import { fmtDate } from '../ui'
+import { ALT_BOARD, type AltStage } from '@shared/alterations'
 
 /*
  * Dashboard (owner and manager), laid out as in the MARS POS design: today's figures on top, then sales, best sellers,
@@ -43,6 +44,7 @@ export function Dashboard({ user, go }: { user: StaffPublic; go: (v: MenuId, int
   const [low, setLow] = useState<StockRow[] | null>(null)
   const [bills, setBills] = useState<BillListRow[] | null>(null)
   const [items, setItems] = useState<Record<string, number>>({})
+  const [alts, setAlts] = useState<AltStage[] | null>(null)
   const [failed, setFailed] = useState('')
   const fail = (e: unknown) => setFailed(e instanceof Error ? e.message : 'Could not load the figures.')
 
@@ -60,6 +62,7 @@ export function Dashboard({ user, go }: { user: StaffPublic; go: (v: MenuId, int
       .then(([s, b, w]) => setToday({ sales: s, best: b, week: w }), fail)
     void window.api.catalogue.products().then(setProducts, () => undefined)
     void window.api.stock.levels('', true).then(setLow, () => setLow([]))
+    void window.api.alterations.counts().then(setAlts, () => undefined)
     void window.api.bills.list('7', '', 'all').then((list) => {
       const recent = list.slice(0, 5)
       setBills(recent)
@@ -138,16 +141,11 @@ export function Dashboard({ user, go }: { user: StaffPublic; go: (v: MenuId, int
   const topPieces = Number(top[0]?.['pieces'] ?? 0) || 1
   const rangeLabel = RANGES.find(([k]) => k === range)![1].toLowerCase()
 
-  // sales by category: each best seller's sales under its product's category
-  const cat = new Map<string, number>()
-  for (const p of rows(best, 'products')) {
-    const c = product(String(p['name']))?.categoryName || 'Other'
-    cat.set(c, (cat.get(c) ?? 0) + Number(p['sales'] ?? 0))
-  }
+  // sales by category, returns already taken off; a category that only had returns has no slice
+  const cat = new Map(rows(best, 'categories').map((c) => [String(c['name']), Number(c['sales'] ?? 0)] as [string, number]).filter(([, v]) => v > 0))
   const catList = [...cat.entries()].sort((a, b) => b[1] - a[1])
   const catParts = catList.length > 4 ? [...catList.slice(0, 3), ['Others', catList.slice(3).reduce((a, c) => a + c[1], 0)] as [string, number]] : catList
   const catPct = shares(catParts, (c) => c[1])
-  const catTotal = catParts.reduce((a, c) => a + c[1], 0)
   const colours = (name: string): string => { const n = product(name)?.colours.length ?? 0; return n ? `${n} colour${n > 1 ? 's' : ''}` : '' }
 
   return (
@@ -156,11 +154,27 @@ export function Dashboard({ user, go }: { user: StaffPublic; go: (v: MenuId, int
         <div><h1>{greeting()}, {user.name.split(/\s+/)[0]}</h1><p>Stay on top of today's sales, stock and customers.</p></div>
       </div>
 
-      <div className="kpis">
+      <div className="kpis five">
         <Kpi label="Today's sales" value={todaySales} format={formatRupees} note={salesNote} />
         <Kpi label="Bills" value={todayBills} format={(n) => n.toLocaleString('en-IN')} note={billNote} tone={billDiff < 0 ? 'bad' : undefined} />
         <Kpi label="Pieces sold" value={pieces} format={(n) => n.toLocaleString('en-IN')} note={`Avg ${formatRupees(kpi(today.sales, 'Average bill'))} / bill`} />
         <Kpi label="Low-stock variants" value={low?.length ?? 0} format={String} note={low?.length ? '▼ Reorder soon' : 'All stocked'} tone={low?.length ? 'bad' : undefined} />
+        {/* alteration jobs not yet handed over: the total, and beside it each column of the Alterations board */}
+        <div className="kpi lift" aria-label="Alterations" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <div>
+            <small>Alterations</small>
+            <div className="v">{alts?.reduce((a, s) => a + s.count, 0) ?? '—'}</div>
+            <button type="button" className="btn sm" onClick={() => go('alterations')}>View all</button>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'auto auto', gap: '6px 14px', whiteSpace: 'nowrap' }}>
+            {ALT_BOARD.map(([status, title]) => (
+              <Fragment key={status}>
+                <div className="sub">{title}</div>
+                <strong className="num" style={{ textAlign: 'right' }}>{alts?.find((s) => s.status === status)?.count ?? '—'}</strong>
+              </Fragment>
+            ))}
+          </div>
+        </div>
       </div>
 
       <div className="g3">
@@ -195,7 +209,7 @@ export function Dashboard({ user, go }: { user: StaffPublic; go: (v: MenuId, int
         <div className="card">
           <div className="hd"><h3>Sales by category</h3></div>
           {!best ? <div className="empty">Loading…</div> : catParts.length
-            ? <Donut parts={catParts.map(([label], i) => ({ label, pct: catPct[i]! }))} centre={shortRupees(catTotal)} sub={rangeLabel} />
+            ? <Donut parts={catParts.map(([label], i) => ({ label, pct: catPct[i]! }))} centre={shortRupees(kpi(sales, 'Net sales'))} sub={rangeLabel} />
             : <div className="empty" style={{ padding: '14px 0' }}>No sales in this period</div>}
           <div className="hd" style={{ marginTop: 12 }}><h3>Low stock</h3><button className="btn sm" onClick={() => go('stock')}>View all</button></div>
           {lowGroups.length ? lowGroups.map((g) => (

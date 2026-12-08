@@ -3,9 +3,9 @@ import type { LicenceInfo } from '@shared/licence'
 import type { AppInfo, LoginResult, StaffPublic } from '@shared/types'
 import type { CloseDayResult, DayEndSummary } from '@shared/dayend'
 import type { CelebrationDto, CustomerListRow, CustomerProfile, CustomerSaveInput } from '@shared/customers'
-import type { AltConfig, AltContext, AltJobDto, AltList, DeliverInput, DeliverResult, GarmentChoice, NewAlterationInput, TailorDto, TailorInput } from '@shared/alterations'
+import type { AltConfig, AltContext, AltJobDto, AltStage, AltList, DeliverInput, DeliverResult, GarmentChoice, NewAlterationInput, TailorDto, TailorInput } from '@shared/alterations'
 import type { ReportDto, ReportPeriod, ReportTab } from '@shared/reports'
-import type { AllSettings, BackupInfo, CloudBackupInfo, CoinSettings, PrinterSettings, ReceiptSettings, ShopSettings, StaffAdminRow, StaffSaveInput } from '@shared/settings'
+import type { AllSettings, BackupInfo, CloudBackupInfo, CoinSettings, PrinterSettings, ReceiptSettings, ShopSettings, StaffAdminRow, StaffSaveInput, CustomRole, RoleSaveInput } from '@shared/settings'
 import type { GstScheme } from '@shared/types'
 import type { StickerContext, StickerItem, StickerPrintResult } from '@shared/stickers'
 import type { PieceHistoryDto } from '@shared/serials'
@@ -86,6 +86,7 @@ const api = {
   },
   alterations: {
     list: (q = '') => call<AltList>('alt:list', q),
+    counts: () => call<AltStage[]>('alt:counts'),
     byBill: (billId: string) => call<AltJobDto[]>('alt:byBill', billId),
     context: () => call<AltContext>('alt:context'),
     customer: (mobile: string) => call<{ id: string; name: string; mobile: string } | null>('alt:customer', mobile),
@@ -112,6 +113,9 @@ const api = {
     staff: () => call<StaffAdminRow[]>('settings:staff'),
     saveStaff: (v: StaffSaveInput) => call<StaffAdminRow[]>('settings:saveStaff', v),
     setPin: (id: string, pin: string) => call<void>('settings:setPin', id, pin),
+    roles: () => call<CustomRole[]>('settings:roles'),
+    saveRole: (v: RoleSaveInput) => call<CustomRole[]>('settings:saveRole', v),
+    deleteRole: (id: string) => call<CustomRole[]>('settings:deleteRole', id),
     recoveryCode: () => call<string>('settings:recoveryCode'),
     backups: () => call<BackupInfo>('settings:backups'),
     saveBackupFolder: (f: string) => call<BackupInfo>('settings:saveBackupFolder', f),

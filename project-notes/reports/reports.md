@@ -38,7 +38,7 @@ Reads only: `bills`, `bill_lines`, `payments`, `stock_moves`, `v_stock`, `varian
 
 - Totals use **completed** bills; cancelled bills are left out. Return bills are negative, so they subtract.
 - **Sales:** net sales = every completed bill's `grand`; Bills and Average bill count sale bills only; Returns shows the value returned. Payment modes are summed from `payments` (cash refunds are negative cash). Days: the latest 14 with bills.
-- **Best sellers:** sale bills only, alteration charges excluded; products by pieces, then sizes.
+- **Best sellers:** returns taken off (2026-12-08); alteration charges excluded from products and sizes, products by pieces. A third table gives net sales by category (alteration charges included); the dashboard chart uses it.
 - **Size sell-through:** received = opening stock + purchases; sold = sales minus returned and cancelled pieces, since the start. 60% or more says *Buy more*, 15% or less *Buy less*, else *Same*.
 - **Dead stock:** items with stock whose last `sale` move is older than the chosen days (or never); money stuck = stock × cost.
 - **Stock value:** pieces, value at cost and at MRP (negative stock counts as 0), low stock = stock at or below the item's minimum. Alteration service items are never counted as stock.

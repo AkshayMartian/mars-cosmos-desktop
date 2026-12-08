@@ -1,5 +1,5 @@
 import { getDb } from '../db'
-import type { LoginResult, StaffPublic } from '@shared/types'
+import type { LoginResult, MenuId, StaffPublic } from '@shared/types'
 import { verifyPin } from './pin'
 import { setCurrent } from './session'
 
@@ -11,8 +11,16 @@ interface StaffRow {
 const MAX_FAILS = 5
 const LOCK_MS = 60_000
 
+type PublicRow = { id: string; name: string; role: StaffPublic['role']; roleName: string | null; menus: string | null }
+const PUBLIC_SQL = `SELECT s.id,s.name,s.role,r.name AS roleName,r.menus FROM staff s
+  LEFT JOIN roles r ON r.id=COALESCE(s.custom_role_id,s.role) AND s.role<>'owner'`
+const toPublic = (r: PublicRow): StaffPublic => ({
+  id: r.id, name: r.name, role: r.role,
+  ...(r.roleName && r.menus ? { roleName: r.roleName, menus: JSON.parse(r.menus) as MenuId[] } : {})
+})
+
 export function listActiveStaff(): StaffPublic[] {
-  return getDb().prepare('SELECT id,name,role FROM staff WHERE active=1 ORDER BY rowid').all() as StaffPublic[]
+  return (getDb().prepare(`${PUBLIC_SQL} WHERE s.active=1 ORDER BY s.rowid`).all() as PublicRow[]).map(toPublic)
 }
 
 export function login(staffId: string, pin: string): LoginResult {
@@ -36,7 +44,7 @@ export function login(staffId: string, pin: string): LoginResult {
   db.prepare('UPDATE staff SET failed_attempts=0, locked_until=0 WHERE id=?').run(s.id)
   audit(s.id, 'login')
   setCurrent(s.id)
-  return { ok: true, staff: { id: s.id, name: s.name, role: s.role } }
+  return { ok: true, staff: toPublic(db.prepare(`${PUBLIC_SQL} WHERE s.id=?`).get(s.id) as PublicRow) }
 }
 
 export function logout(): void {

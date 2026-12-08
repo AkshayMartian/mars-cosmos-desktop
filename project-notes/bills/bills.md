@@ -41,6 +41,7 @@
 - **Tables read:** `bills`, `customers`, `payments`.
 
 ### `window.api.bills.detail(id)` · channel `bills:detail`
+- **Serial numbers (2026-12-08, owner only):** `lineSerials` lists the serials sold on each line (from `piece_events`), marked `back` once the piece is no longer on this bill. The bill panel shows them under each item, so a piece can be recognised on a return without its sticker. Not on the printed receipt.
 
 - **Called from:** Bills screen, clicking a row · **Allowed roles:** owner, manager, cashier
 - **Response:** `{ bill: BillDto, cancelReason|null, cancelledBy|null, cancellable, cancelHint|null, needsApproval }`

@@ -56,7 +56,7 @@ export function Login({ logo, onDone }: { logo?: string; onDone: (s: StaffPublic
         <div className="tiles">
           {staff.map((s) => (
             <button key={s.id} className="tile" aria-pressed={s.id === sel?.id} onClick={() => { setSel(s); setPin(''); setErr(''); setNote('') }}>
-              <Avatar name={s.name} /><b>{s.name}</b><span>{roleName[s.role]}</span>
+              <Avatar name={s.name} /><b>{s.name}</b><span>{s.roleName ?? roleName[s.role]}</span>
             </button>
           ))}
         </div>
@@ -148,7 +148,7 @@ function ForgotPin({ who, onBack }: { who: StaffPublic; onBack: (message?: strin
   return (
     <div className="login">
       <div className="lcard">
-        <div><div className="sub">{who.name} · {roleName[who.role]}</div><h1>Forgot PIN</h1></div>
+        <div><div className="sub">{who.name} · {who.roleName ?? roleName[who.role]}</div><h1>Forgot PIN</h1></div>
         {phase === 'choose' && (
           <>
             <p>How do you want to get back in?</p>

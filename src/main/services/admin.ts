@@ -3,9 +3,10 @@ import { reviewLinkProblem } from '@shared/review'
 import { rmSync } from 'node:fs'
 import { getDb } from '../db'
 import type {
-  AllSettings, BackupInfo, CoinSettings, PrinterSettings, ReceiptSettings, ShopSettings, StaffAdminRow, StaffSaveInput
+  AllSettings, BackupInfo, BaseRole, CoinSettings, CustomRole, PrinterSettings, ReceiptSettings, RoleSaveInput, ShopSettings, StaffAdminRow, StaffSaveInput
 } from '@shared/settings'
-import type { GstScheme, Role } from '@shared/types'
+import { baseForMenus, BUILT_IN_ROLES, ROLE_NAMES } from '@shared/settings'
+import { menuFor, type GstScheme, type MenuId, type Role } from '@shared/types'
 import { checkMobile } from '@shared/mobile'
 import { shopErrors } from '@shared/shopValidation'
 import { audit } from './auth'
@@ -102,15 +103,70 @@ export function saveCoins(c: CoinSettings): CoinSettings {
 /* ---------- staff ---------- */
 
 const ROLES: Role[] = ['owner', 'manager', 'cashier', 'store']
-type Raw = { id: string; name: string; role: Role; max_discount_pct: number; commission_pct: number; can_cancel: number; can_change_price: number; active: number }
+type Raw = { id: string; name: string; role: Role; max_discount_pct: number; commission_pct: number; can_cancel: number; can_change_price: number; active: number; custom_role_id: string | null; role_name: string | null }
 const toRow = (r: Raw): StaffAdminRow => ({
   id: r.id, name: r.name, role: r.role, maxDiscountPct: r.max_discount_pct, commissionPct: r.commission_pct,
-  canCancel: !!r.can_cancel, canChangePrice: !!r.can_change_price, active: !!r.active
+  canCancel: !!r.can_cancel, canChangePrice: !!r.can_change_price, active: !!r.active,
+  customRoleId: r.role_name ? r.custom_role_id : null, roleName: r.role_name ?? ROLE_NAMES[r.role]
 })
 
 export function listStaffAdmin(): StaffAdminRow[] {
   owner()
-  return (getDb().prepare('SELECT id,name,role,max_discount_pct,commission_pct,can_cancel,can_change_price,active FROM staff ORDER BY rowid').all() as Raw[]).map(toRow)
+  return (getDb().prepare(`SELECT s.id,s.name,s.role,s.max_discount_pct,s.commission_pct,s.can_cancel,s.can_change_price,s.active,s.custom_role_id,r.name AS role_name
+    FROM staff s LEFT JOIN roles r ON r.id=COALESCE(s.custom_role_id,s.role) ORDER BY s.rowid`).all() as Raw[]).map(toRow)
+}
+
+/* ---------- roles ---------- */
+
+type RoleRow = { id: string; name: string; base: BaseRole; menus: string }
+
+export function listRoles(): CustomRole[] {
+  owner()
+  const db = getDb()
+  const saved = db.prepare('SELECT id,name,base,menus FROM roles ORDER BY name').all() as RoleRow[]
+  const count = db.prepare("SELECT COUNT(*) AS n FROM staff WHERE COALESCE(custom_role_id,role)=? AND role<>'owner'")
+  const people = (id: string) => (count.get(id) as { n: number }).n
+  const out = (r: RoleRow, builtIn: boolean): CustomRole => ({ ...r, menus: JSON.parse(r.menus) as MenuId[], people: people(r.id), builtIn })
+  // a built-in role has a row only once the owner has edited it
+  const builtIn = BUILT_IN_ROLES.map((id) => out(saved.find((r) => r.id === id)
+    ?? { id, name: ROLE_NAMES[id], base: id, menus: JSON.stringify(menuFor(id).map((m) => m.id)) }, true))
+  return [...builtIn, ...saved.filter((r) => !(BUILT_IN_ROLES as string[]).includes(r.id)).map((r) => out(r, false))]
+}
+
+export function saveRole(i: RoleSaveInput): CustomRole[] {
+  const a = owner()
+  const db = getDb()
+  const name = text(i.name, 40)
+  if (!name) throw new Error('Role name is required.')
+  const all = listRoles()
+  const cur = i.id ? all.find((r) => r.id === i.id) : undefined
+  if (i.id && !cur) throw new Error('Role not found.')
+  const taken = [ROLE_NAMES.owner, ...all.filter((r) => r.id !== i.id).map((r) => r.name)]
+  if (taken.some((n) => n.toLowerCase() === name.toLowerCase())) throw new Error(`There is already a role called "${name}".`)
+  const menus = menuFor('manager', i.menus ?? []).map((m) => m.id) // every screen but Settings, which is the owner's alone
+  if (!menus.length) throw new Error('Tick at least one screen.')
+  const base = baseForMenus(menus, i.id)
+  const id = i.id ?? randomUUID()
+  db.transaction(() => {
+    db.prepare('INSERT INTO roles (id,name,base,menus) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,base=excluded.base,menus=excluded.menus')
+      .run(id, name, base, JSON.stringify(menus))
+    // link people who had a built-in role before it was edited, so they stay in it when its permissions change
+    if (cur?.builtIn) db.prepare('UPDATE staff SET custom_role_id=? WHERE custom_role_id IS NULL AND role=?').run(id, id)
+    db.prepare("UPDATE staff SET role=? WHERE custom_role_id=? AND role<>'owner'").run(base, id)
+  })()
+  audit(a.id, 'settings_change', { key: 'role', id, name })
+  return listRoles()
+}
+
+export function deleteRole(id: string): CustomRole[] {
+  const a = owner()
+  const role = listRoles().find((r) => r.id === id)
+  if (!role) throw new Error('Role not found.')
+  if (role.builtIn) throw new Error(`The role "${role.name}" cannot be deleted. You can edit it.`)
+  if (role.people) throw new Error(`${role.people === 1 ? '1 person has' : `${role.people} people have`} the role "${role.name}". Give them another role first.`)
+  getDb().prepare('DELETE FROM roles WHERE id=?').run(id)
+  audit(a.id, 'settings_change', { key: 'role', id, name: role.name, deleted: true })
+  return listRoles()
 }
 
 export function saveStaff(i: StaffSaveInput): StaffAdminRow[] {
@@ -118,25 +174,29 @@ export function saveStaff(i: StaffSaveInput): StaffAdminRow[] {
   const db = getDb()
   const name = text(i.name, 60)
   if (!name) throw new Error('Name is required.')
-  if (!ROLES.includes(i.role)) throw new Error('Choose a role.')
+  const picked = i.customRoleId || i.role
+  const custom = db.prepare('SELECT id,base FROM roles WHERE id=?').get(picked) as { id: string; base: BaseRole } | undefined
+  if (i.customRoleId && !custom && !(BUILT_IN_ROLES as string[]).includes(picked)) throw new Error('Choose a role.')
+  const wanted: Role = custom?.base ?? picked as Role
+  if (!ROLES.includes(wanted)) throw new Error('Choose a role.')
   if (!Number.isFinite(i.maxDiscountPct) || i.maxDiscountPct < 0 || i.maxDiscountPct > 100) throw new Error('Max discount must be 0 to 100%.')
   if (!Number.isFinite(i.commissionPct) || i.commissionPct < 0 || i.commissionPct > 100) throw new Error('Commission must be 0 to 100%.')
   if (i.id) {
     const cur = db.prepare('SELECT role FROM staff WHERE id=?').get(i.id) as { role: Role } | undefined
     if (!cur) throw new Error('Staff member not found.')
-    const role = cur.role === 'owner' ? 'owner' : i.role === 'owner' ? cur.role : i.role // the owner role is never given or taken here
+    const role = cur.role === 'owner' ? 'owner' : wanted === 'owner' ? cur.role : wanted // the owner role is never given or taken here
     const active = cur.role === 'owner' ? true : i.active
     if (i.id === a.id && !i.active) throw new Error('You cannot make yourself inactive.')
-    db.prepare('UPDATE staff SET name=?,role=?,max_discount_pct=?,commission_pct=?,can_cancel=?,can_change_price=?,active=? WHERE id=?')
-      .run(name, role, i.maxDiscountPct, i.commissionPct, i.canCancel ? 1 : 0, i.canChangePrice ? 1 : 0, active ? 1 : 0, i.id)
+    db.prepare('UPDATE staff SET name=?,role=?,max_discount_pct=?,commission_pct=?,can_cancel=?,can_change_price=?,active=?,custom_role_id=? WHERE id=?')
+      .run(name, role, i.maxDiscountPct, i.commissionPct, i.canCancel ? 1 : 0, i.canChangePrice ? 1 : 0, active ? 1 : 0, role === 'owner' ? null : custom?.id ?? null, i.id)
     audit(a.id, 'staff_save', { id: i.id, name })
   } else {
-    if (i.role === 'owner') throw new Error('There is one owner. Choose Manager, Cashier or Store staff.')
+    if (wanted === 'owner') throw new Error('There is one owner. Choose Manager, Cashier or Store staff.')
     const pin = i.pin ?? ''
     if (!/^\d{4}$/.test(pin)) throw new Error('PIN must be 4 digits.')
     const id = randomUUID()
-    db.prepare('INSERT INTO staff (id,name,role,pin_hash,must_change_pin,max_discount_pct,commission_pct,can_cancel,can_change_price,active) VALUES (?,?,?,?,0,?,?,?,?,?)')
-      .run(id, name, i.role, hashPin(pin), i.maxDiscountPct, i.commissionPct, i.canCancel ? 1 : 0, i.canChangePrice ? 1 : 0, i.active ? 1 : 0)
+    db.prepare('INSERT INTO staff (id,name,role,pin_hash,must_change_pin,max_discount_pct,commission_pct,can_cancel,can_change_price,active,custom_role_id) VALUES (?,?,?,?,0,?,?,?,?,?,?)')
+      .run(id, name, wanted, hashPin(pin), i.maxDiscountPct, i.commissionPct, i.canCancel ? 1 : 0, i.canChangePrice ? 1 : 0, i.active ? 1 : 0, custom?.id ?? null)
     audit(a.id, 'staff_save', { id, name, new: true })
   }
   return listStaffAdmin()

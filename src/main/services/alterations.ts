@@ -1,9 +1,10 @@
+import { ALT_BOARD } from '@shared/alterations'
 import { randomUUID } from 'node:crypto'
 import { getDb } from '../db'
 import { variantLabel } from '@shared/catalogue'
 import { checkMobile } from '@shared/mobile'
 import type {
-  AltConfig, AltContext, AltJobDto, AltKpis, AltList, AltStatus, DeliverInput, DeliverResult, GarmentChoice, NewAlterationInput, TailorDto, TailorInput
+  AltConfig, AltStage, AltContext, AltJobDto, AltKpis, AltList, AltStatus, DeliverInput, DeliverResult, GarmentChoice, NewAlterationInput, TailorDto, TailorInput
 } from '@shared/alterations'
 import { audit } from './auth'
 import { createBill } from './billing'
@@ -44,6 +45,13 @@ const sameDay = (iso: string): boolean => new Date(iso).toDateString() === new D
 function kpisOf(jobs: AltJobDto[]): AltKpis {
   const open = jobs.filter((j) => !['delivered', 'cancelled'].includes(j.status))
   return { open: open.length, dueToday: open.filter((j) => sameDay(j.dueAt)).length, late: jobs.filter((j) => j.late).length, waiting: jobs.filter((j) => j.status === 'ready').length }
+}
+
+/** Jobs in each board column, for the Dashboard. Counted in the database: the list below stops at 500 jobs. */
+export function alterationCounts(): AltStage[] {
+  requireRole(...ALL4)
+  const count = getDb().prepare('SELECT COUNT(*) AS n FROM alterations WHERE status=?')
+  return ALT_BOARD.map(([status]) => ({ status, count: (count.get(status) as { n: number }).n }))
 }
 
 /** Every job, earliest ready-by first. `q` matches job number, customer name or mobile, or the item. */

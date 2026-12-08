@@ -30,6 +30,8 @@ export interface BillDetail {
   cancelHint: string | null
   /** true when the person using the screen needs a manager's PIN to cancel */
   needsApproval: boolean
+  /** owner only: the serial numbers sold on each line (same order as bill.lines); `back` = that piece is no longer with the customer on this bill */
+  lineSerials?: { serial: string; back: boolean }[][]
 }
 
 export interface CancelInput {

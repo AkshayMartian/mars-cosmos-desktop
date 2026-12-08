@@ -33,7 +33,7 @@ SQLite, money in integer paise, timestamps ISO-8601 text. Migrations are in `src
 
 | Area | Tables |
 |---|---|
-| Setup and people | `settings`, `staff`, `approval_attempts`, `audit_log`, `backups` |
+| Setup and people | `settings`, `staff`, `roles`, `approval_attempts`, `audit_log`, `backups` |
 | Catalogue | `categories`, `products`, `variants`, `product_photos` |
 | Serial numbers | `pieces`, `piece_events`, `bunches`, `stock_count_pieces` |
 | Stock | `stock_moves` (stock is the sum of moves), `suppliers`, `purchases`, `purchase_lines`, `stock_outs`, `stock_out_lines`, `stock_counts`, `stock_count_lines` |
@@ -58,8 +58,11 @@ SQLite, money in integer paise, timestamps ISO-8601 text. Migrations are in `src
 | 10 | `suppliers.address`; `purchases.bill_file` (the supplier’s bill, a photo or PDF kept beside the product photos) |
 | 11 | `products.internal_name` (the shop’s own name or code, optional) |
 | 12 | `products.disc_kind`, `products.disc_value` (the discount typed on Add product, shown in Billing) |
+| 13 | `roles` (roles the owner makes), `staff.custom_role_id` |
 
 ## 8. Roles and permissions
+
+The owner can rename Manager, Cashier and Store staff and change their screens (Settings → Staff → Roles), and make new roles (Create role). A role is a name and its ticked screens. An edited built-in role keeps its own permissions while they cover its screens. Its permissions follow from them: Cashier if the cashier has all of those screens, else Store staff if they do, else Manager. `staff.role` holds that built-in role, so every permission in the table below applies unchanged.
 
 | Action | Owner | Manager | Cashier | Store staff |
 |---|---|---|---|---|

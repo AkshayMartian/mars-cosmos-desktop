@@ -25,7 +25,7 @@ import { Suppliers } from './screens/Suppliers'
 import { StockOut } from './screens/StockOut'
 import { Dashboard } from './screens/Dashboard'
 import { Shell, type Alert } from './shell/Shell'
-import { ToastHost } from './components/Toast'
+import { ToastHost, toast } from './components/Toast'
 
 /** Screens are registered here as they are built. Anything missing falls back to Placeholder. */
 interface ScreenProps {
@@ -86,14 +86,18 @@ export function App() {
   // Choosing from the menu, F1 or logging in clears it: those are fresh starts, not jumps.
   const [from, setFrom] = useState<MenuId | null>(null)
   const go = useCallback((v: MenuId, i?: string) => { setFrom(null); setIntent(i); setView(v) }, [])
-  const jump = useCallback((v: MenuId, i?: string) => { setFrom(v === view ? null : view); setIntent(i); setView(v) }, [view])
+  const jump = useCallback((v: MenuId, i?: string) => {
+    // a button on one screen must not open a screen that is not in this person's menu
+    if (user && !menuFor(user.role, user.menus).some((m) => m.id === v)) return toast('Your role cannot open that screen.')
+    setFrom(v === view ? null : view); setIntent(i); setView(v)
+  }, [view, user])
   const [searchNo, setSearchNo] = useState(0) // each top-bar search reloads the screen, even for the same words
   const [clock, setClock] = useState(clockText())
   // "Today" in the top bar (owner and manager): today's net sales and bills, read again on every screen change and after a sale
   const [today, setToday] = useState<{ sales: string; bills: number } | null>(null)
   const [todayTick, setTodayTick] = useState(0)
   useEffect(() => {
-    if (!user || (user.role !== 'owner' && user.role !== 'manager')) return setToday(null)
+    if (!user || (user.role !== 'owner' && user.role !== 'manager') || !menuFor(user.role, user.menus).some((m) => m.id === 'dashboard' || m.id === 'reports')) return setToday(null)
     void window.api.reports.get('sales', 'today').then((r) => {
       const v = (l: string) => { const x = r.kpis.find((k) => k.label === l)?.value; return typeof x === 'number' ? x : 0 }
       setToday({ sales: formatRupees(v('Net sales')), bills: v('Bills') })
@@ -130,7 +134,7 @@ export function App() {
   // F1 jumps to Billing from anywhere
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
-      if (e.key === 'F1' && user && menuFor(user.role).some((m) => m.id === 'billing')) { e.preventDefault(); go('billing') }
+      if (e.key === 'F1' && user && menuFor(user.role, user.menus).some((m) => m.id === 'billing')) { e.preventDefault(); go('billing') }
     }
     window.addEventListener('keydown', f)
     return () => window.removeEventListener('keydown', f)
@@ -150,7 +154,7 @@ export function App() {
     return () => { window.removeEventListener('mousedown', touch); window.removeEventListener('keydown', touch); clearInterval(t) }
   }, [user, info, lock])
 
-  const items = user ? menuFor(user.role) : []
+  const items = user ? menuFor(user.role, user.menus) : []
   const Screen = SCREENS[view]
   const fromLabel = from ? items.find((m) => m.id === from)?.label : undefined
   const back = from && fromLabel ? { label: fromLabel, go: () => go(from) } : undefined
@@ -174,7 +178,7 @@ export function App() {
       ) : needsActivation ? (
         <Activate info={lic} onDone={(l) => { setOnboarding(true); setLic(l) }} />
       ) : !user ? (
-        <Login logo={logo ?? defaultLogo} onDone={(s) => { lastActive.current = Date.now(); setUser(s); go(homeFor(s.role)) }} />
+        <Login logo={logo ?? defaultLogo} onDone={(s) => { lastActive.current = Date.now(); setUser(s); go(homeFor(s.role, s.menus)) }} />
       ) : (
         <Shell
           items={items}
@@ -185,7 +189,7 @@ export function App() {
           onTour={() => setTour(true)}
           canSearch={items.some((m) => m.id === 'products')}
           onSearch={(text) => { if (wizard) leaveWizard(); setSearchNo((n) => n + 1); go('products', 'q:' + text) }}
-          user={{ name: user.name, roleName: roleName[user.role] }}
+          user={{ name: user.name, roleName: user.roleName ?? roleName[user.role] }}
           shop={info?.shopName ?? ''}
           clock={clock}
           alerts={alerts}
@@ -203,7 +207,7 @@ export function App() {
             ))}
             {/* key = remount on switch so each screen reloads fresh data */}
             {wizard
-              ? <Setup onDone={() => { setWizard(false); setOnboarding(false); void window.api.app.info().then((i) => { setInfo(i); if (!i.tourDone) setTour(true) }); go(homeFor(user.role)) }} />
+              ? <Setup onDone={() => { setWizard(false); setOnboarding(false); void window.api.app.info().then((i) => { setInfo(i); if (!i.tourDone) setTour(true) }); go(homeFor(user.role, user.menus)) }} />
               : Screen ? <>
                   {back && !screenOwnsBack && <div><button className="btn sm" data-back onClick={back.go}>&larr; Back to {back.label}</button></div>}
                   <Screen key={view} user={user} go={jump} intent={intent} back={back} />

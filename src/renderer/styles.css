@@ -192,6 +192,9 @@ td input[type=number]{width:80px;padding:5px 8px}
 .kpi:first-child,.kpi.hi{background:var(--hero);color:var(--white);box-shadow:var(--hero-sh);border-color:transparent}
 .kpi:first-child span,.kpi:first-child small,.kpi:first-child .d,.kpi.hi span,.kpi.hi small,.kpi.hi .d{color:var(--white);opacity:.92}
 .panel .kpi:not(:first-child){background:var(--soft)}
+/* Dashboard: four figures and the wider Alterations card in one row; they wrap on a small window */
+.kpis.five{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.4fr)}
+@media (max-width:1150px){.kpis.five{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}}
 [data-theme=blue] .panel .kpi:not(:first-child){background:var(--card)}
 .cust{background:var(--soft);border-radius:calc(var(--r) - 8px);padding:10px 12px;display:flex;flex-direction:column;gap:3px}
 .cust b{font-size:14px}

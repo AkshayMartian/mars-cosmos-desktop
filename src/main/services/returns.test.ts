@@ -55,6 +55,12 @@ describe('finding the bill', () => {
     expect(findBillsForReturn(bill.no.slice(0, -1)).map((b) => b.id)).toEqual([bill.id]) // part of the bill number
     expect(findBillsForReturn('').map((b) => b.id)).toEqual([bill.id]) // empty = latest bills
   })
+  it('finds by part of the customer name or of an item on the bill', () => {
+    const { bill } = sold()
+    const row = getDb().prepare('SELECT c.name AS customer, l.name AS item FROM bills b LEFT JOIN customers c ON c.id=b.customer_id JOIN bill_lines l ON l.bill_id=b.id WHERE b.id=? LIMIT 1').get(bill.id) as { customer: string; item: string }
+    for (const q of [row.customer.slice(0, 4).toLowerCase(), row.item.slice(0, 4).toLowerCase()]) expect(findBillsForReturn(q).map((b) => b.id), q).toEqual([bill.id])
+    expect(findBillsForReturn('zzzz')).toEqual([])
+  })
 })
 
 describe('recent returns and cancellations', () => {

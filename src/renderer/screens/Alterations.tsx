@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { Pills, Thumb } from '../components/Parts'
 import { Icon } from '../components/Icon'
 import { formatRupees, toPaise } from '@shared/money'
-import {
+import { ALT_BOARD,
   ALT_NEXT, ALT_STATUS, ALT_WORKS, altDue, /* WHATSAPP-FUTURE: readyMessage, */ type AltContext, type AltJobDto, type AltKpis, type GarmentChoice, type TailorDto
 } from '@shared/alterations'
 import type { PayMode } from '@shared/billing'
@@ -90,7 +90,7 @@ export function Alterations(_props: { user: StaffPublic }) {
         {tab === 'open' && jobs ? (
           // the open jobs as a board: at the shop, with the tailor, ready for pickup
           <div className="kan">
-            {([['received', 'At shop'], ['with_tailor', 'With tailor'], ['ready', 'Ready for pickup']] as const).map(([st, title]) => {
+            {ALT_BOARD.map(([st, title]) => {
               const col = shown.filter((a) => a.status === st)
               return (
                 <div className="kcol" key={st}>

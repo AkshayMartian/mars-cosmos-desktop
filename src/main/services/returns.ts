@@ -25,7 +25,7 @@ const windowDays = (): number => receiptSettings().returnDays ?? 7
 export const returnWindowDays = windowDays
 const creditNoteDays = (): number => receiptSettings().creditNoteDays ?? 90
 
-/** Bills that can be returned against: a bill number (whole or the last digits) or the customer's mobile. */
+/** Bills that can be returned against: a bill number (whole or the last digits), the customer's name or mobile, or an item on the bill. */
 export function findBillsForReturn(q: string): ReturnBillRow[] {
   requireRole(...WHO)
   const t = q.trim()
@@ -37,14 +37,15 @@ export function findBillsForReturn(q: string): ReturnBillRow[] {
       .all() as ReturnBillRow[]
   }
   // Partial matches while typing: digits = part of the running number, or part of a mobile (2+ digits);
-  // text = part of the bill number or the customer name.
+  // text = part of the bill number, the customer name or the name of an item on the bill.
   const like = (x: string): string => `%${x.replace(/[\\%_]/g, '\\$&')}%`
   const onlyDigits = /^\d+$/.test(t)
   const runNo = "replace(b.no, rtrim(b.no, '0123456789'), '')"
   const cond = onlyDigits
     ? `(${runNo} LIKE ? ESCAPE '\\' OR (length(?)>=2 AND c.mobile LIKE ? ESCAPE '\\'))`
-    : `(lower(b.no) LIKE lower(?) ESCAPE '\\' OR c.name LIKE ? ESCAPE '\\' OR (length(?)>=2 AND c.mobile LIKE ? ESCAPE '\\'))`
-  const args = onlyDigits ? [like(t), digits, like(digits)] : [like(t), like(t), digits, like(digits)]
+    : `(lower(b.no) LIKE lower(?) ESCAPE '\\' OR c.name LIKE ? ESCAPE '\\' OR (length(?)>=2 AND c.mobile LIKE ? ESCAPE '\\')
+       OR EXISTS (SELECT 1 FROM bill_lines l WHERE l.bill_id=b.id AND l.name LIKE ? ESCAPE '\\'))`
+  const args = onlyDigits ? [like(t), digits, like(digits)] : [like(t), like(t), digits, like(digits), like(t)]
   return getDb()
     .prepare(
       `SELECT b.id,b.no,b.at,c.name AS customerName,b.grand

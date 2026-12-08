@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { getDb, openDb } from '../db'
-import { backupNow, backupInfo, deleteBackup, getAllSettings, listStaffAdmin, saveBackupFolder, saveCoins, saveGst, savePrinters, saveReceipt, saveShop, saveStaff, setStaffPin } from './admin'
-import { login } from './auth'
+import { backupNow, backupInfo, deleteBackup, deleteRole, listRoles, saveRole, getAllSettings, listStaffAdmin, saveBackupFolder, saveCoins, saveGst, savePrinters, saveReceipt, saveShop, saveStaff, setStaffPin } from './admin'
+import { listActiveStaff, login } from './auth'
 import { setBackupDir } from './backup'
 import { appInfo } from './settings'
 import { setCurrent } from './session'
@@ -10,6 +10,7 @@ import { receiptTextFor, openDay, createBill } from './billing'
 import { keepPins, pinSnapshot, validateBackup } from './backup'
 import { createProduct, getProduct, listCategories } from './catalogue'
 import { MIGRATIONS } from '../db/schema'
+import type { MenuId } from '@shared/types'
 import { existsSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -20,6 +21,65 @@ const as = (role: string) => setCurrent(id(role))
 beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null); as('owner') })
 
 const shop = { name: 'Raj Fashion', phone: '98250 00010', address: 'Shop 4, CG Road', gstin: '24AAAAA1111A1Z5', state: '24 Gujarat' }
+
+describe('Roles the owner makes', () => {
+  const make = () => saveRole({ name: 'Floor supervisor', menus: ['billing', 'bills', 'settings'] }).find((r) => !r.builtIn)!
+  const staff = { name: 'Neha', role: 'cashier' as const, maxDiscountPct: 5, commissionPct: 0, canCancel: false, canChangePrice: false, active: true }
+
+  it('never includes Settings, and shows on the login screen and at login', () => {
+    const r = make()
+    expect(r).toMatchObject({ base: 'cashier', menus: ['billing', 'bills'] }) // no Settings
+    const neha = saveStaff({ ...staff, role: 'manager', customRoleId: r.id, pin: '4321' }).find((s) => s.name === 'Neha')!
+    expect(neha).toMatchObject({ role: 'cashier', roleName: 'Floor supervisor', customRoleId: r.id })
+    expect(listActiveStaff().find((s) => s.id === neha.id)).toMatchObject({ roleName: 'Floor supervisor', menus: ['billing', 'bills'] })
+    expect(login(neha.id, '4321').staff).toMatchObject({ role: 'cashier', menus: ['billing', 'bills'] })
+  })
+
+  it('takes the least permission that covers the ticked screens', () => {
+    const base = (name: string, menus: MenuId[]) => saveRole({ name, menus }).find((r) => r.name === name)!.base
+    expect(base('A', ['products'])).toBe('cashier')
+    expect(base('B', ['products', 'stockin'])).toBe('store')
+    expect(base('C', ['billing', 'stockin'])).toBe('manager')
+    expect(base('D', ['reports'])).toBe('manager')
+  })
+
+  it('moves its people when the permissions change and cannot be deleted while assigned', () => {
+    const r = make()
+    const id = saveStaff({ ...staff, customRoleId: r.id, pin: '4321' }).find((s) => s.name === 'Neha')!.id
+    saveRole({ id: r.id, name: 'Floor lead', menus: ['stock'] })
+    expect(listStaffAdmin().find((s) => s.id === id)).toMatchObject({ role: 'store', roleName: 'Floor lead' })
+    expect(() => deleteRole(r.id)).toThrow('1 person has')
+    expect(saveStaff({ ...staff, id, customRoleId: null }).find((s) => s.id === id)).toMatchObject({ role: 'cashier', roleName: 'Cashier' })
+    expect(deleteRole(r.id).filter((x) => !x.builtIn)).toEqual([])
+  })
+
+  it('lets the built-in roles be renamed and given other screens, but not deleted', () => {
+    const cashier = () => listStaffAdmin().find((s) => s.id === id('cashier') || s.customRoleId === 'cashier')!
+    const who = cashier().id
+    saveRole({ id: 'cashier', name: 'Counter', menus: ['billing', 'stockin'] }) // more than a cashier has
+    expect(listStaffAdmin().find((s) => s.id === who)).toMatchObject({ role: 'manager', roleName: 'Counter', customRoleId: 'cashier' })
+    expect(listActiveStaff().find((s) => s.id === who)).toMatchObject({ roleName: 'Counter', menus: ['billing', 'stockin'] })
+    const added = saveStaff({ ...staff, role: 'cashier', customRoleId: 'cashier', pin: '4321' }).find((s) => s.name === 'Neha')!
+    expect(added).toMatchObject({ role: 'manager', roleName: 'Counter' })
+    expect(listRoles().find((r) => r.id === 'manager')!.people).toBe(1) // the real manager only
+    saveRole({ id: 'cashier', name: 'Counter', menus: ['billing'] })
+    expect(listStaffAdmin().find((s) => s.id === who)).toMatchObject({ role: 'cashier' })
+    saveRole({ id: 'store', name: 'Helper', menus: ['products'] })
+    expect(listRoles().find((r) => r.id === 'store')!.base).toBe('store') // a built-in keeps its permissions
+    expect(() => deleteRole('cashier')).toThrow('cannot be deleted')
+  })
+
+  it('checks the name and the screens, and is for the owner only', () => {
+    make()
+    expect(() => saveRole({ name: ' ', menus: ['billing'] })).toThrow('name')
+    expect(() => saveRole({ name: 'cashier', menus: ['billing'] })).toThrow('already a role called')
+    expect(() => saveRole({ name: 'floor SUPERVISOR', menus: ['billing'] })).toThrow('already a role called')
+    expect(() => saveRole({ name: 'Helper', menus: ['settings'] })).toThrow('at least one')
+    as('manager')
+    expect(() => listRoles()).toThrow()
+    expect(() => saveRole({ name: 'X', menus: ['billing'] })).toThrow()
+  })
+})
 
 describe('Settings access', () => {
   it('is for the owner only', () => {

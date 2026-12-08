@@ -29,6 +29,23 @@ function setup() {
 
 beforeEach(() => { openDb(':memory:', { sampleTeam: true }); noGst(); setCurrent(null) })
 
+describe('serial numbers on a bill', () => {
+  it('only the owner sees which pieces were sold, and still after they are returned', () => {
+    as('owner')
+    const cat = listCategories().find((c) => c.name === 'Shirts')!.id
+    const v = getProduct(createProduct({ name: 'Serial Shirt', brand: '', categoryId: cat, mrp: 100_00, salePrice: 100_00, cost: 50_00, sizes: ['M'], colours: ['Blue'], opening: { 'Blue|M': 3 }, trackSerials: true }).id).variants[0]!
+    const serials = (getDb().prepare('SELECT serial FROM pieces WHERE variant_id=? ORDER BY serial').all(v.id) as { serial: string }[]).map((r) => r.serial)
+    openDay(0)
+    const sold = createBill({ lines: [{ variantId: v.id, qty: 2, disc: 0, serials: serials.slice(0, 2) }], customerId: null, billDisc: 0, salesBy: null, payments: [{ mode: 'cash', amount: 200_00 }] })
+    expect(billDetail(sold.id).lineSerials).toEqual([[{ serial: serials[0], back: false }, { serial: serials[1], back: false }]])
+    as('manager')
+    expect(billDetail(sold.id).lineSerials).toBeUndefined()
+    as('owner')
+    cancelBill({ billId: sold.id, reason: 'test' })
+    expect(billDetail(sold.id).lineSerials![0]!.map((x) => [x.serial, x.back])).toEqual([[serials[0], true], [serials[1], true]])
+  })
+})
+
 describe('the bill list', () => {
   it('lists newest first and filters by number, mobile, name and period', () => {
     const { bill, cust } = setup()

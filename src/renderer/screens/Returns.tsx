@@ -137,12 +137,12 @@ export function Returns({ onOpenBill }: { onOpenBill?: (billId: string) => void 
       {!bill ? (
         <div className="panel">
           <div className="row">
-            <div className="f"><label htmlFor="rq">Bill number or customer mobile</label>
-              <input id="rq" className="big" autoFocus autoComplete="off" placeholder="Bill number (12 or C1/2026-27/0012) or 10-digit mobile" value={q}
+            <div className="f"><label htmlFor="rq">Customer name, mobile, bill number or item</label>
+              <input id="rq" className="big" autoFocus autoComplete="off" placeholder="e.g. Rahul, 98765…, 12 or Shirt" value={q}
                 onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void find() } }} /></div>
             <button className="btn p" onClick={() => void find()}>Find bills</button>
           </div>
-          {found === null ? <div className="hint">No paper bill needed. The customer's mobile number finds every bill.</div>
+          {found === null ? <div className="hint">No paper bill needed. The customer's name or mobile number finds their bills.</div>
             : found.length ? (
               <div className="tw"><table>
                 <thead><tr><th>Bill no</th><th>Date</th><th>Customer</th><th className="r">Total</th><th /></tr></thead>
@@ -151,7 +151,7 @@ export function Returns({ onOpenBill }: { onOpenBill?: (billId: string) => void 
                     <td><button className="btn sm p" onClick={() => void pick(b.id)}>Choose</button></td></tr>
                 ))}</tbody>
               </table></div>
-            ) : <div className="empty">{q.trim() ? 'No bills found for that number. Walk-in bills have no mobile: use the bill number.' : 'No bills yet.'}</div>}
+            ) : <div className="empty">{q.trim() ? 'No bills found. Walk-in bills have no name or mobile: use the bill number or an item name.' : 'No bills yet.'}</div>}
         </div>
       ) : null}
       {!bill ? (
@@ -189,7 +189,7 @@ export function Returns({ onOpenBill }: { onOpenBill?: (billId: string) => void 
                 <thead><tr><th>Item</th><th className="r">Paid each</th><th>Sold</th><th>Return qty</th></tr></thead>
                 <tbody>{bill.lines.map((l) => (
                   <tr key={l.id}>
-                    <td>{l.name}<div className="sub">{l.colour} · {l.size}</div></td>
+                    <td>{l.name}<div className="sub">{l.colour} · {l.size}</div>{l.pieces.length > 0 && <div className="sub" aria-label="Serial numbers">Serial <b className="mono">{l.pieces.join(', ')}</b></div>}</td>
                     <td className="r num">{formatRupees(Math.round(l.total / l.qty))}</td>
                     <td className="num">{l.qty}{l.returned ? ` (${l.returned} back)` : ''}</td>
                     <td>{l.returnable > 0 && l.pieces.length > 0
@@ -197,7 +197,7 @@ export function Returns({ onOpenBill }: { onOpenBill?: (billId: string) => void 
                         <div aria-label={`Pieces to return for ${l.name} ${l.colour} ${l.size}`}>
                           {l.pieces.map((s) => (
                             <label key={s} className="check mono"><input type="checkbox" checked={(serialSel[l.id] ?? []).includes(s)}
-                              onChange={(e) => setSerialSel((x) => ({ ...x, [l.id]: e.target.checked ? [...(x[l.id] ?? []), s] : (x[l.id] ?? []).filter((y) => y !== s) }))} /> {s}</label>
+                              onChange={(e) => setSerialSel((x) => ({ ...x, [l.id]: e.target.checked ? [...(x[l.id] ?? []), s] : (x[l.id] ?? []).filter((y) => y !== s) }))} /> Serial {s}</label>
                           ))}
                         </div>
                       )

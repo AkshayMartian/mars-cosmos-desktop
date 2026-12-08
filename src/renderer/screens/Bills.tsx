@@ -108,7 +108,11 @@ export function Bills({ intent }: { user: StaffPublic; intent?: string }) {
               <div className="sub">{fmtDate(b.at)} · {b.staffName} · {b.customer?.name ?? 'Walk-in'}</div>
               <div className="tw"><table><tbody>
                 {b.lines.map((l, i) => (
-                  <tr key={i}><td>{l.name}<div className="sub">{l.colour} · {l.size}</div></td><td className="num">× {l.qty}</td><td className="r num">{formatRupees(l.total)}</td></tr>
+                  <tr key={i}><td>{l.name}<div className="sub">{l.colour} · {l.size}</div>
+                    {detail.lineSerials?.[i]?.length ? (
+                      <div className="sub" aria-label="Serial numbers">Serial {detail.lineSerials[i]!.map((x, k) => <span key={x.serial}>{k > 0 && ', '}<b className="mono">{x.serial}</b>{x.back && b.status === 'completed' ? ' (returned)' : ''}</span>)}</div>
+                    ) : null}
+                  </td><td className="num">× {l.qty}</td><td className="r num">{formatRupees(l.total)}</td></tr>
                 ))}
               </tbody></table></div>
               <div className="tot">

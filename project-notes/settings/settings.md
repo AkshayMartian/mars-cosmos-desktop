@@ -38,6 +38,9 @@ Open → `window.api.settings.get()` → `settings:get` → `getAllSettings`. Ea
 - `settings:saveCoins` · `saveCoins({ on, per, value, expiryMonths, maxPct })`. Errors per field (whole number, worth more than ₹0, 1-60 months, 0-100%).
 - `settings:staff` · `staff()`: every staff row including inactive.
 - `settings:saveStaff` · `saveStaff({ id?, name, role, maxDiscountPct, commissionPct, canCancel, canChangePrice, active, pin? })`. Errors: "Name is required." · "PIN must be 4 digits." · "There is one owner…" · "You cannot make yourself inactive." The owner stays owner and active.
+- `settings:roles` · `roles()`: Manager, Cashier, Store staff and the roles the owner made, with `base`, `menus`, `builtIn` and how many `people` have each. Owner only.
+- `settings:saveRole` · `saveRole({ id?, name, menus })`: `id` may be `manager`, `cashier` or `store` to edit a built-in role. `menus` never includes Settings; `base` is the role itself for a built-in that still covers them, else the least of cashier, store, manager that has them all. People in the role move with it. Errors: "Role name is required." · "There is already a role called …" · "Tick at least one screen."
+- `settings:deleteRole` · `deleteRole(id)`: refused for built-in roles and while anyone has the role.
 - `settings:setPin` · `setPin(staffId, pin)`: any 4 digits; used as it is at the next login; lockout cleared.
 - `settings:backups` · `backups()`: `{ folder, isDefault, copies, keep, list:[{file, at, sizeBytes}] }`.
 - `settings:saveBackupFolder` · `saveBackupFolder(folder)`: empty means the default folder.

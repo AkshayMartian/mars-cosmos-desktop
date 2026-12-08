@@ -1,4 +1,4 @@
-import type { GstScheme, Role } from './types'
+import { menuFor, type GstScheme, type MenuId, type Role } from './types'
 
 export interface ShopSettings { name: string; phone: string; address: string; gstin: string; state: string }
 export interface ReceiptSettings { footer: string; policy: string; review: string; returnDays: number; creditNoteDays: number; width: '80 mm' | '58 mm' }
@@ -16,10 +16,31 @@ export interface AllSettings {
 export interface StaffAdminRow {
   id: string; name: string; role: Role; maxDiscountPct: number; commissionPct: number
   canCancel: boolean; canChangePrice: boolean; active: boolean
+  /** the saved role this person is linked to (owner-made, or an edited built-in one), and the name to show */
+  customRoleId: string | null; roleName: string
+}
+export type BaseRole = Exclude<Role, 'owner'>
+/**
+ * A role people can be given: the three built-in ones (id = 'manager' | 'cashier' | 'store') and those the owner made.
+ * It opens only `menus`. `base` (the permissions behind it) follows from them, see `baseForMenus`.
+ */
+export interface CustomRole { id: string; name: string; base: BaseRole; menus: MenuId[]; people: number; builtIn: boolean }
+export interface RoleSaveInput { id?: string; name: string; menus: MenuId[] }
+export const BUILT_IN_ROLES: BaseRole[] = ['manager', 'cashier', 'store']
+/**
+ * The permissions a set of screens needs. A built-in role (`id`) keeps its own while they cover the screens;
+ * otherwise it is the built-in role with the least permission that has every one of them.
+ */
+export const baseForMenus = (menus: MenuId[], id?: string): BaseRole => {
+  const covers = (r: BaseRole) => menuFor(r, menus).length === menus.length
+  const own = BUILT_IN_ROLES.find((r) => r === id)
+  return own && covers(own) ? own : (['cashier', 'store'] as const).find(covers) ?? 'manager'
 }
 export interface StaffSaveInput {
   id?: string; name: string; role: Role; maxDiscountPct: number; commissionPct: number
   canCancel: boolean; canChangePrice: boolean; active: boolean
+  /** id of the chosen role; when set, `role` follows that role's base */
+  customRoleId?: string | null
   /** required for a new person: 4 digits */
   pin?: string
 }

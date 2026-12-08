@@ -60,6 +60,27 @@ function cancelRefusal(id: string): string | null {
   return null
 }
 
+/**
+ * The serial numbers of each line, so a piece can be recognised on a return even when its sticker is lost. Read from the
+ * piece history (it keeps them after a return or cancel). Lines of the same item share its serials in order.
+ */
+function lineSerials(billId: string, billNo: string): NonNullable<BillDetail['lineSerials']> {
+  const db = getDb()
+  const sold = db
+    .prepare(
+      `SELECT p.variant_id AS variantId,p.serial,(p.bill_id IS NOT ?) AS back FROM piece_events e JOIN pieces p ON p.id=e.piece_id
+       WHERE e.event='sold' AND e.ref=? ORDER BY p.serial`
+    )
+    .all(billId, billNo) as { variantId: string; serial: string; back: number }[]
+  const lines = db.prepare('SELECT variant_id AS variantId,qty FROM bill_lines WHERE bill_id=? ORDER BY id').all(billId) as { variantId: string; qty: number }[]
+  return lines.map((l) => {
+    const mine: { serial: string; back: boolean }[] = []
+    for (let i = 0; i < sold.length && mine.length < l.qty; )
+      if (sold[i]!.variantId === l.variantId) { const [x] = sold.splice(i, 1); mine.push({ serial: x!.serial, back: !!x!.back }) } else i++
+    return mine
+  })
+}
+
 export function billDetail(id: string): BillDetail {
   const actor = requireRole(...WHO)
   const bill = getBill(id)
@@ -67,7 +88,7 @@ export function billDetail(id: string): BillDetail {
     .prepare('SELECT b.cancel_reason AS reason,s.name AS by FROM bills b LEFT JOIN staff s ON s.id=b.cancelled_by WHERE b.id=?')
     .get(id) as { reason: string | null; by: string | null }
   const hint = cancelRefusal(id)
-  return { bill, cancelReason: x.reason, cancelledBy: x.by, cancellable: hint === null, cancelHint: hint, needsApproval: !isManager(actor) }
+  return { bill, cancelReason: x.reason, cancelledBy: x.by, cancellable: hint === null, cancelHint: hint, needsApproval: !isManager(actor), ...(actor.role === 'owner' ? { lineSerials: lineSerials(id, bill.no) } : {}) }
 }
 
 /**

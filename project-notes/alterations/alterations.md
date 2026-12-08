@@ -37,6 +37,10 @@
 
 ## 4. APIs (all return `{ ok:true, data }` or `{ ok:false, error }`)
 
+### `window.api.alterations.counts()` · channel `alt:counts`
+
+Counts for the Dashboard card: how many jobs are At shop (received), With tailor and Ready for pickup. Delivered and cancelled jobs are not shown.
+
 ### `window.api.alterations.list(q)` · channel `alt:list`
 - **Roles:** owner, manager, cashier, store. **Request:** `q` text (job no, customer name or mobile, item). **Response:** `{ jobs: AltJobDto[], kpis: { open, dueToday, late, waiting } }`, earliest ready-by first, max 500. `AltJobDto` has `no, billNo, customerName, customerMobile, item, work[], notes, tailorName, dueAt, charge, chargeMode ('free'|'bill'|'pickup'), paid, gstRate, status, late`.
 - **Tables read:** `alterations`, `customers`, `tailors`, `bills`.

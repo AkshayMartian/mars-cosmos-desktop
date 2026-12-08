@@ -4,7 +4,7 @@ import { readyMessage, slipText, tagLines } from '@shared/alterations'
 import { receiptText } from '@shared/receipt'
 import { getDb, openDb } from '../db'
 import {
-  advanceAlteration, alterationContext, createAlteration, customerGarments, deliverAlteration, findAltCustomer, searchAltCustomers, jobsByBill, listAlterations, listTailors, saveAlterationConfig, saveTailor
+  advanceAlteration, alterationContext, alterationCounts, createAlteration, customerGarments, deliverAlteration, findAltCustomer, searchAltCustomers, jobsByBill, listAlterations, listTailors, saveAlterationConfig, saveTailor
 } from './alterations'
 import { billingContext, createBill, getBill, openDay } from './billing'
 import { cancelBill } from './bills'
@@ -199,6 +199,20 @@ describe('jobs made from the Alterations screen', () => {
     expect(() => saveTailor({ name: 'X', mobile: '', kind: 'Outside', ratePerJob: 0, active: true })).toThrow('not allowed')
     expect(() => billingContext()).toThrow('not allowed')
     expect(tailor.id).toBeTruthy()
+  })
+})
+
+describe('dashboard counts', () => {
+  it('counts the jobs in each board column, leaving delivered and cancelled ones out', () => {
+    const { cust, tailor } = setup()
+    const counts = () => alterationCounts().map((s) => [s.status, s.count])
+    expect(counts()).toEqual([['received', 0], ['with_tailor', 0], ['ready', 0]])
+    const job = () => createAlteration({ customerId: cust.id, billId: null, variantId: null, ownItem: 'Trouser', work: ['Waist'], notes: '', tailorId: tailor.id, dueAt: due(), charge: 0 })
+    const done = job(); job(); const sent = job(); const gone = job()
+    advanceAlteration(done.id); advanceAlteration(done.id); advanceAlteration(done.id)
+    advanceAlteration(sent.id)
+    getDb().prepare("UPDATE alterations SET status='cancelled' WHERE id=?").run(gone.id)
+    expect(counts()).toEqual([['received', 1], ['with_tailor', 1], ['ready', 0]])
   })
 })
 

@@ -10,7 +10,12 @@ export interface GstRule {
 export interface StaffPublic {
   id: string
   name: string
+  /** the built-in role: decides what the person is allowed to do */
   role: Role
+  /** set only for a role the owner made */
+  roleName?: string
+  /** set only for a role the owner made: the screens it can open */
+  menus?: MenuId[]
 }
 
 export interface LoginResult {
@@ -65,7 +70,8 @@ export const MENU: { id: MenuId; label: string; key?: string; roles: Role[]; gro
  */
 export const ENABLED: MenuId[] = ['dashboard', 'billing', 'bills', 'returns', 'alterations', 'products', 'stickers', 'stockin', 'stockout', 'stock', 'suppliers', 'customers', 'dayend', 'reports', 'settings']
 
-export const menuFor = (role: Role) => MENU.filter((m) => ENABLED.includes(m.id) && m.roles.includes(role))
+/** `only` = the screens of a role the owner made; it can narrow the built-in role's screens, never add to them. */
+export const menuFor = (role: Role, only?: MenuId[]) => MENU.filter((m) => ENABLED.includes(m.id) && m.roles.includes(role) && (!only || only.includes(m.id)))
 
 /** First screen after login: the first menu item this person can see. */
-export const homeFor = (role: Role): MenuId => menuFor(role)[0]?.id ?? 'products'
+export const homeFor = (role: Role, only?: MenuId[]): MenuId => menuFor(role, only)[0]?.id ?? 'products'

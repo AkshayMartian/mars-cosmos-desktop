@@ -94,6 +94,20 @@ describe('Best sellers and sizes', () => {
   })
 })
 
+describe('returns come off best sellers and categories', () => {
+  it('counts only what stayed sold, and the categories add up to net sales', () => {
+    const { s, sell } = setup()
+    const bill = sell(s.id, 3)
+    as('owner')
+    const line = (getDb().prepare('SELECT id FROM bill_lines WHERE bill_id=?').get(bill.id) as { id: number }).id
+    doReturn({ billId: bill.id, lines: [{ lineId: line, qty: 1 }], newLines: [], settle: 'cash', payMode: 'cash' })
+    const best = getReport('best', '30')
+    expect(best.tables[0]!.rows).toEqual([{ name: 'Slim Shirt', pieces: 2, sales: 299_800 }])
+    expect(best.tables[2]!.rows).toEqual([{ name: 'Shirts', sales: 299_800 }])
+    expect(getReport('sales', '30').kpis[0]!.value).toBe(299_800)
+  })
+})
+
 describe('Size sell-through', () => {
   it('compares pieces received with sold and suggests what to buy', () => {
     const { s, m, sell } = setup()

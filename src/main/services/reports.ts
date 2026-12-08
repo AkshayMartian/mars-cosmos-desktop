@@ -86,14 +86,19 @@ function sales(from: string): Part {
 
 function best(from: string): Part {
   const src = `FROM bill_lines l JOIN bills b ON b.id=l.bill_id JOIN variants v ON v.id=l.variant_id JOIN products p ON p.id=v.product_id JOIN categories c ON c.id=p.category_id
-    WHERE b.status='completed' AND b.type='sale' AND b.at>=? AND ${NON_SERVICE}`
-  const products = all(`SELECT l.name AS name,SUM(l.qty) AS pieces,SUM(l.total) AS sales ${src} GROUP BY l.name ORDER BY pieces DESC, sales DESC`, from)
-  const sizes = all(`SELECT l.size AS size,SUM(l.qty) AS pieces ${src} GROUP BY l.size ORDER BY pieces DESC`, from)
+    WHERE b.status='completed' AND b.at>=?`
+  // a return bill has a positive qty and negative money: take its pieces off, its money already subtracts
+  const pieces = "SUM(CASE WHEN b.type='return' THEN -l.qty ELSE l.qty END)"
+  const products = all(`SELECT l.name AS name,${pieces} AS pieces,SUM(l.total) AS sales ${src} AND ${NON_SERVICE} GROUP BY l.name HAVING ${pieces}>0 ORDER BY pieces DESC, sales DESC`, from)
+  const sizes = all(`SELECT l.size AS size,${pieces} AS pieces ${src} AND ${NON_SERVICE} GROUP BY l.size HAVING ${pieces}>0 ORDER BY pieces DESC`, from)
+  // money by category, alteration charges included, so it adds up to Net sales
+  const cats = all(`SELECT c.name AS name,SUM(l.total) AS sales ${src} GROUP BY c.name HAVING SUM(l.total)<>0 ORDER BY sales DESC`, from)
   return {
     even: true,
     tables: [
       { id: 'products', columns: [{ key: 'name', label: 'Product', kind: 'text' }, { key: 'pieces', label: 'Pieces', kind: 'int', right: true }, { key: 'sales', label: 'Sales', kind: 'money', right: true }], rows: products.map((r) => ({ name: str(r.name), pieces: num(r.pieces), sales: num(r.sales) })), empty: 'No sales in this period' },
-      { id: 'sizes', columns: [{ key: 'size', label: 'Size', kind: 'text' }, { key: 'pieces', label: 'Pieces sold', kind: 'int', right: true }], rows: sizes.map((r) => ({ size: str(r.size), pieces: num(r.pieces) })), empty: 'No sales in this period' }
+      { id: 'sizes', columns: [{ key: 'size', label: 'Size', kind: 'text' }, { key: 'pieces', label: 'Pieces sold', kind: 'int', right: true }], rows: sizes.map((r) => ({ size: str(r.size), pieces: num(r.pieces) })), empty: 'No sales in this period' },
+      { id: 'categories', columns: [{ key: 'name', label: 'Category', kind: 'text' }, { key: 'sales', label: 'Net sales', kind: 'money', right: true }], rows: cats.map((r) => ({ name: str(r.name), sales: num(r.sales) })), empty: 'No sales in this period' }
     ]
   }
 }

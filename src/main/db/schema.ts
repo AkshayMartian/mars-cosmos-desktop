@@ -273,5 +273,19 @@ ALTER TABLE products ADD COLUMN internal_name TEXT NOT NULL DEFAULT '';
 ALTER TABLE products ADD COLUMN disc_kind TEXT NOT NULL DEFAULT '';
 ALTER TABLE products ADD COLUMN disc_value REAL NOT NULL DEFAULT 0;
 `
+  },
+  {
+    // roles the owner makes: a name, the built-in role it works like, and the screens it can open.
+    // staff.role keeps the built-in role, so every permission check stays as it is.
+    version: 13,
+    sql: /* sql */ `
+CREATE TABLE roles (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  base TEXT NOT NULL CHECK (base IN ('manager','cashier','store')),
+  menus TEXT NOT NULL
+);
+ALTER TABLE staff ADD COLUMN custom_role_id TEXT;
+`
   }
 ]
