@@ -288,7 +288,7 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
   if (!p) return <>{node}</>
 
   // Colours of this product, in order, each with its photo if it has one. Photo changes are saved at once.
-  const photoRows: ColourPhoto[] = [...new Set(p.variants.map((v) => v.colour))].map((c) => ({ colour: c, dataUrl: photoByColour[c]?.dataUrl ?? null, fileName: photoByColour[c]?.file ?? null }))
+  const photoRows: ColourPhoto[] = [...new Set(p.variants.map((v) => v.colour))].map((c) => ({ colour: c, dataUrl: photoByColour[c]?.dataUrl ?? null, fileName: photoByColour[c] ? 'Photo added' : null })) // the stored file name is an internal id: not shown
 
   async function addPhoto(colour: string) {
     const c = await run(() => pickPhoto())

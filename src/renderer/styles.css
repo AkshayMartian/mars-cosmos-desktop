@@ -532,9 +532,12 @@ a.btn{text-decoration:none;color:inherit}a.btn.p{color:var(--on-pri)}
 .line.cl{align-items:center;padding:7px 8px;margin-bottom:5px;gap:8px}
 .line.cl .lact{margin-top:4px;flex-wrap:nowrap}
 .line.cl .lact .btn.sm{white-space:nowrap}
+.line.cl.open{cursor:pointer}.line.cl.open:hover{filter:brightness(.97)}
+.serials{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px;max-height:96px;overflow:auto}
 .cmain{flex:1;min-width:0}
 .ctop,.cbot{display:flex;align-items:center;gap:6px;min-width:0}
 .cname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+button.cname{border:0;background:none;padding:0;text-align:left;font-weight:800;color:var(--text);cursor:pointer}
 .cbot{margin-top:2px;justify-content:space-between}
 .cinfo{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .coffer{font-size:11.5px;font-weight:700;color:var(--good);margin-top:2px}.coffer s{color:var(--muted)}
@@ -553,6 +556,20 @@ a.btn{text-decoration:none;color:inherit}a.btn.p{color:var(--on-pri)}
 .cart .tot .g{font-size:17px;padding-top:2px;grid-column:1}
 .cart .tot>span.g:last-child{grid-column:2/-1;padding-right:0}
 .cart .cacts .btn{padding:7px 0}
+/* the top and bottom of the bill are kept small, so the item list between them gets the room */
+.cart{gap:5px;padding:11px 12px}
+.cart h3{font-size:14px}
+.cart .bcust{padding:3px 6px 3px 4px}
+.cart .bcust .av{width:26px;height:26px;font-size:11px}
+.cart .bcust-pick{gap:8px;padding:0 2px;font-size:12px}
+.cart .scanbar .btn{padding:3px 8px;font-size:11px}
+.cart .bsold select{padding:3px 10px;font-size:12px}
+.cart .tot{padding-top:4px;gap:0 8px;font-size:11px;line-height:1.35}
+.cart .tot .g{font-size:15px;padding-top:0}
+.cart .tot .sub{font-size:inherit}
+.cart .tot+.coffer{font-size:10.5px;margin-top:0}
+.cart .cacts .btn{padding:4px 0;font-size:11.5px}
+.cart .btn.p.lg{padding:7px;font-size:13px}
 .cat{border:0;background:var(--soft);padding:8px 13px;border-radius:var(--rs);font-weight:800;font-size:12px;cursor:pointer;transition:all .2s;color:var(--text)}
 [data-theme=blue] .cat{border-radius:12px;border:1px solid var(--line);background:var(--card)}
 .cat:hover{transform:translateY(-2px)}

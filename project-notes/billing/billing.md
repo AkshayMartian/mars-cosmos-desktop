@@ -288,6 +288,7 @@ INSERT INTO payments (bill_id,mode,amount) VALUES (?,?,?);
 | 2026-12-08 | Receipt: the **Taxable** line is gone (at the owner's request), so Item discounts and Bill discount sit directly above CGST; a reprint of a sale now shows **Subtotal** too (`src/shared/receipt.ts`) | uncommitted |
 | 2026-12-08 | Receipt: an item sold below MRP prints `MRP 800.00  10% off` or `Flat Rs 80 off` under its name (migration 14, `bill_lines.offer_percent`; return receipts do not show it) | uncommitted |
 | 2026-12-08 | Round off removed: bill totals, exchanges and refunds are exact to the paisa | uncommitted |
+| 2026-12-08 | Click an item on the bill to see all its details: serial numbers, discounts, GST and item total. The top and bottom of the bill panel are smaller so more items show | uncommitted |
 
 ## 2026-11-23: customer search and discounts shown apart
 

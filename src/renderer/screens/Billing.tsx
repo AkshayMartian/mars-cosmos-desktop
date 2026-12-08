@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { calc } from '@shared/calc'
+import { type CalcLine, calc } from '@shared/calc'
 import { coinPaise, maxCoinsFor } from '@shared/coins'
 import { cleanAmountInput, formatRupees, toPaise, offerText } from '@shared/money'
 import { sizesText, type CustomerListRow } from '@shared/customers'
@@ -36,6 +36,7 @@ type Dlg =
   | { t: 'cust' }
   | { t: 'customer' }
   | { t: 'alt'; variantId: string }
+  | { t: 'line'; key: string }
   | { t: 'receipt'; bill: BillDto }
   | null
 
@@ -429,11 +430,12 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
               const alt = alts[line.v.id]
               const disc = toPaise(line.disc)
               return (
-                <div className="line cl" key={line.key}>
+                // a click anywhere on the item (not on its boxes and buttons) shows all its details
+                <div className="line cl open" key={line.key} onClick={(e) => { if (!(e.target as HTMLElement).closest('input, button, .qty')) setDlg({ t: 'line', key: line.key }) }}>
                   <Thumb src={photos[line.v.id] ?? null} size={38} kind={line.v.icon} />
                   <div className="cmain">
                     <div className="ctop">
-                      <b className="cname" title={line.v.name}>{line.v.name}</b>
+                      <button type="button" className="cname" title="Show all details" onClick={() => setDlg({ t: 'line', key: line.key })}>{line.v.name}</button>
                       <b className="num">{formatRupees(l.total)}</b>
                     </div>
                     <div className="cbot">
@@ -512,6 +514,12 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
         </Modal>
       )}
       {ctx && !ctx.session && !skipOpen && <OpeningModal onStarted={() => void loadCtx()} onSkip={() => setSkipOpen(true)} />}
+      {dlg?.t === 'line' && (() => {
+        const i = cart.findIndex((l) => l.key === dlg.key)
+        const line = cart[i]
+        const sums = totals.lines[i]
+        return line && sums ? <LineDetails line={line} sums={sums} photo={photos[line.v.id] ?? null} alteration={alts[line.v.id] ?? null} onClose={() => setDlg(null)} /> : null
+      })()}
       {dlg?.t === 'pay' && ctx && <PayModal first={payFirst} preview={<BillPreview amountsOnly cart={cart} charges={charges} totals={totals} scheme={scheme} gstTotal={gstTotal} coinsN={coinsN} customer={customer} />} grand={totals.grand} creditBalance={notes.reduce((a, n) => a + n.balance, 0)} error={msg && !msg.ok ? msg.text : undefined} onBack={() => { setMsg(null); setDlg(null) }} onSave={saveBill} />}
       {dlg?.t === 'approval' && ctx && (
         <ApprovalModal reasons={dlg.reasons} error={dlg.error} approvers={ctx.approvers}
@@ -634,6 +642,46 @@ function PayModal({ first = 'cash', preview, grand, creditBalance, error, onBack
       </div>
       <div className="err" role="alert">{error ?? ''}</div>
       <div className="mfoot"><button className="btn" onClick={onBack}>Back</button><button className="btn p lg" disabled={left !== 0 || busy} onClick={() => void save()}>Save bill</button></div>
+    </Modal>
+  )
+}
+
+/** Everything about one item on the bill being made: its serial numbers, discounts and GST. */
+function LineDetails({ line, sums, photo, alteration, onClose }: { line: CartLine; sums: CalcLine; photo: string | null; alteration: AltDraft | null; onClose: () => void }) {
+  const { v, qty } = line
+  const itemDisc = toPaise(line.disc)
+  const row = (label: string, value: string) => <><span>{label}</span><span className="num">{value}</span></>
+  return (
+    <Modal title={v.name} onClose={onClose}>
+      <div className="row" style={{ alignItems: 'center', flexWrap: 'nowrap' }}>
+        <Thumb src={photo} size={96} kind={v.icon} />
+        <div className="grow">
+          <div><b>{v.colour} · {v.size}</b></div>
+          <div className="sub">{line.bunch ? `Bunch ${line.bunch}` : <>Barcode <span className="mono">{v.barcode}</span></>}</div>
+          <div className="sub">{v.stock} in stock</div>
+        </div>
+      </div>
+      {line.serials && (
+        <div>
+          <div className="sub">Serial numbers ({line.serials.length})</div>
+          <div className="serials" aria-label="Serial numbers">{line.serials.map((s) => <span className="chip mono" key={s}>{s}</span>)}</div>
+        </div>
+      )}
+      <div className="tot">
+        {row('MRP (each)', formatRupees(v.mrp))}
+        {v.offer && row(`Product discount (${offerText(v.offer)})`, `−${formatRupees(v.offer.amount)} each`)}
+        {row('Price (each)', formatRupees(v.price))}
+        {row('Quantity', String(qty))}
+        {row('Amount', formatRupees(v.price * qty))}
+        {v.offer && row('Saved on MRP', formatRupees(v.offer.amount * qty))}
+        {itemDisc > 0 && row('Item discount', `−${formatRupees(itemDisc)}`)}
+        {sums.share > 0 && row('Share of bill discount and coins', `−${formatRupees(sums.share)}`)}
+        {sums.rate > 0 && row(`CGST ${sums.rate / 2}%`, formatRupees(sums.cgst))}
+        {sums.rate > 0 && row(`SGST ${sums.rate / 2}%`, formatRupees(sums.sgst))}
+        <span className="g">Item total</span><span className="g">{formatRupees(sums.total)}</span>
+      </div>
+      {alteration && <div className="hint">✂ Alteration is added for this item.</div>}
+      <div className="mfoot"><button className="btn p" autoFocus onClick={onClose}>Close</button></div>
     </Modal>
   )
 }
