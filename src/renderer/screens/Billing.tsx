@@ -807,7 +807,6 @@ function BillPreview({ compact, amountsOnly, label = 'To pay', cart, charges, to
         {totals.billDisc > 0 && <><span>Bill discount</span><span className="num">−{formatRupees(totals.billDisc)}</span></>}
         {totals.coinValue > 0 && <><span>Coins ({coinsN})</span><span className="num">−{formatRupees(totals.coinValue)}</span></>}
         <span className="sub">{scheme === 'regular' ? 'GST' : 'Bill of supply (no GST)'}</span><span className="sub num">{formatRupees(gstTotal)}</span>
-        {totals.roundOff !== 0 && <><span className="sub">Round off</span><span className="sub num">{formatRupees(totals.roundOff)}</span></>}
         <span className="g">{label}</span><span className="g">{formatRupees(totals.grand)}</span>
       </div>
       {saved > 0 && <div className="coffer" style={{ textAlign: 'right' }}>Product discount on MRP: <b>{formatRupees(saved)}</b> (already in the price)</div>}

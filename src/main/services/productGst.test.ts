@@ -63,8 +63,8 @@ describe('item discount and bill discount are shown apart', () => {
     make('Disc Shirt')
     openDay(0)
     const v = sellableSearch('Disc Shirt')[0]!
-    // 2 x 1,000 = 2,000; item discount 100; bill discount 50; 1,850 + 5% GST = 1,942.50 → 1,943
-    const b = createBill({ lines: [{ variantId: v.id, qty: 2, disc: 10_000 }], customerId: null, billDisc: 5_000, salesBy: null, payments: [{ mode: 'cash', amount: 194_300 }] })
+    // 2 x 1,000 = 2,000; item discount 100; bill discount 50; 1,850 + 5% GST = 1,942.50
+    const b = createBill({ lines: [{ variantId: v.id, qty: 2, disc: 10_000 }], customerId: null, billDisc: 5_000, salesBy: null, payments: [{ mode: 'cash', amount: 194_250 }] })
     expect(b.lines[0]!.itemDisc).toBe(10_000)
     expect(b.discount).toBe(15_000)
     const text = receiptText(b, billingContext().shop, 'regular')
@@ -78,7 +78,7 @@ describe('item discount and bill discount are shown apart', () => {
     make('Disc Two')
     openDay(0)
     const v = sellableSearch('Disc Two')[0]!
-    const b = createBill({ lines: [{ variantId: v.id, qty: 1, disc: 0 }], customerId: null, billDisc: 5_000, salesBy: null, payments: [{ mode: 'cash', amount: 99_800 }] }) // 950 + 5% = 997.50 → 998
+    const b = createBill({ lines: [{ variantId: v.id, qty: 1, disc: 0 }], customerId: null, billDisc: 5_000, salesBy: null, payments: [{ mode: 'cash', amount: 99_750 }] }) // 950 + 5% = 997.50
     const text = receiptText(b, billingContext().shop, 'regular')
     expect(text).toMatch(/Bill discount\s+-50\.00/)
     expect(text).not.toContain('Item discount')
@@ -118,7 +118,7 @@ describe('the discount on the MRP, on the receipt', () => {
     createProduct({ name, brand: 'Own', categoryId: cat, mrp: 80_000, salePrice: price, discount, cost: 40_000, sizes: ['M'], colours: ['Blue'], opening: { 'Blue|M': 5 } })
     openDay(0)
     const v = sellableSearch(name)[0]!
-    const b = createBill({ lines: [{ variantId: v.id, qty: 1, disc: 0 }], customerId: null, billDisc: 0, salesBy: null, payments: [{ mode: 'cash', amount: Math.round((price * 1.05) / 100) * 100 }] })
+    const b = createBill({ lines: [{ variantId: v.id, qty: 1, disc: 0 }], customerId: null, billDisc: 0, salesBy: null, payments: [{ mode: 'cash', amount: Math.round(price * 1.05) }] })
     return receiptText(b, billingContext().shop, 'regular')
   }
   it('says a percentage as a percentage', () => {

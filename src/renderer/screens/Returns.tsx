@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { calc } from '@shared/calc'
-import { formatRupees, roundToRupee } from '@shared/money'
+import { formatRupees } from '@shared/money'
 import { receiptText } from '@shared/receipt'
 import { returnPart, type BillForReturn, type RecentReturnRow, type ReturnBillRow, type ReturnResult } from '@shared/returns'
 import type { BillingContext, PayMode, SellableVariant } from '@shared/billing'
@@ -50,7 +50,7 @@ export function Returns({ onOpenBill }: { onOpenBill?: (billId: string) => void 
     if (!bill) return []
     return bill.lines.map((l) => ({ l, q: l.pieces.length ? (serialSel[l.id] ?? []).length : Math.max(0, Math.min(l.returnable, Math.floor(Number(sel[l.id]) || 0))) })).filter((x) => x.q > 0)
   }, [bill, sel, serialSel])
-  const returnValue = roundToRupee(picked.reduce((a, x) => a + returnPart(x.l.total, x.l.qty, x.l.returned, x.q), 0))
+  const returnValue = picked.reduce((a, x) => a + returnPart(x.l.total, x.l.qty, x.l.returned, x.q), 0)
   const exchange = useMemo(
     () => calc(scheme, newLines.map((n) => ({ variantId: n.v.id, qty: n.qty, price: n.v.price, gst: n.v.gst })), 0),
     [scheme, newLines]

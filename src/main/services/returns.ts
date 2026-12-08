@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import { getDb } from '../db'
-import { roundToRupee } from '@shared/money'
 import { returnPart, type BillForReturn, type CreditNoteDto, type RecentReturnRow, type ReturnBillRow, type ReturnInput, type ReturnLine, type ReturnResult } from '@shared/returns'
 import { audit } from './auth'
 import { checkApprover, isManager } from './approval'
@@ -177,8 +176,7 @@ export function doReturn(input: ReturnInput): ReturnResult {
     const cgst = returnPart(l.cgst, l.qty, l.returned, q)
     return { l, q, total, taxable, cgst, sgst: total - taxable - cgst }
   })
-  const value = parts.reduce((a, p) => a + p.total, 0) // exact (paise) value of what comes back
-  const refund = roundToRupee(value) // the bill is in whole rupees, like every bill
+  const refund = parts.reduce((a, p) => a + p.total, 0) // exact (paise) value of what comes back
   const at = new Date().toISOString()
   const id = randomUUID()
   let result!: ReturnResult
@@ -189,7 +187,7 @@ export function doReturn(input: ReturnInput): ReturnResult {
       `INSERT INTO bills (id,no,type,orig_bill_id,status,customer_id,staff_id,sales_by,session_id,at,subtotal,discount,taxable,cgst,sgst,round_off,grand)
        VALUES (?,?,'return',?,'completed',?,?,?,?,?,?,0,?,?,?,?,?)`
     ).run(id, no, orig.id, orig.customer_id, actor.id, orig.sales_by, session.id, at,
-      -value, -parts.reduce((a, p) => a + p.taxable, 0), -parts.reduce((a, p) => a + p.cgst, 0), -parts.reduce((a, p) => a + p.sgst, 0), value - refund, -refund)
+      -refund, -parts.reduce((a, p) => a + p.taxable, 0), -parts.reduce((a, p) => a + p.cgst, 0), -parts.reduce((a, p) => a + p.sgst, 0), 0, -refund)
 
     const insLine = db.prepare(
       `INSERT INTO bill_lines (bill_id,variant_id,name,size,colour,hsn,qty,mrp,price,discount,taxable,gst_rate,cgst,sgst,total)

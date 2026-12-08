@@ -20,9 +20,6 @@ export function formatPlain(p: Paise): string {
   return (p < 0 ? '-' : '') + (Math.abs(p) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
-/** Bills are rounded to the nearest whole rupee. */
-export const roundToRupee = (p: Paise): Paise => Math.round(p / 100) * 100
-
 /**
  * Typing a rupee amount (a discount): digits and one dot, at most 2 decimals, no zero at the start.
  * "0" gives "" and "05" gives "5"; a dot first gives "0." so 0.5 can still be typed. With `maxRupees`

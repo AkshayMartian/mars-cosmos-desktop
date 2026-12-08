@@ -1,4 +1,4 @@
-import { roundToRupee, type Paise } from './money'
+import type { Paise } from './money'
 import type { GstRule, GstScheme } from './types'
 
 /** Clothing threshold: up to Rs 2,500 per piece is 5%, above is 18%. Confirm with the CA before go-live. */
@@ -39,7 +39,6 @@ export interface CalcResult {
   taxable: Paise
   cgst: Paise
   sgst: Paise
-  roundOff: Paise
   grand: Paise
   qty: number
 }
@@ -54,7 +53,7 @@ export function gstRate(scheme: GstScheme, rule: GstRule, unitNet: Paise): numbe
 /**
  * Prices are before GST. Bill discount and coin value are spread over the lines in
  * proportion to their value (last line takes the remainder so the parts always add up),
- * then GST is added on top of each line's net (lines marked inclusive, i.e. alteration charges, already contain it): ₹2,499 at 18% → GST ₹449.82, the customer pays ₹2,948.82 (₹2,949 after round off).
+ * then GST is added on top of each line's net (lines marked inclusive, i.e. alteration charges, already contain it): ₹2,499 at 18% → GST ₹449.82, the customer pays ₹2,948.82 (to the paisa: the total is not rounded).
  */
 export function calc(
   scheme: GstScheme,
@@ -86,8 +85,6 @@ export function calc(
   })
 
   const sum = (f: (l: CalcLine) => number) => out.reduce((a, l) => a + f(l), 0)
-  const total = sum((l) => l.total)
-  const grand = roundToRupee(total)
   const lineDisc = lines.reduce((a, l) => a + (l.disc ?? 0), 0)
 
   return {
@@ -100,8 +97,7 @@ export function calc(
     taxable: sum((l) => l.taxable),
     cgst: sum((l) => l.cgst),
     sgst: sum((l) => l.sgst),
-    roundOff: grand - total,
-    grand,
+    grand: sum((l) => l.total),
     qty: lines.reduce((a, l) => a + l.qty, 0)
   }
 }

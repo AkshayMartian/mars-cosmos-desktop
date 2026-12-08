@@ -327,7 +327,7 @@ export function createBill(input: NewBillInput, internals: BillInternals = {}): 
     db.prepare(
       `INSERT INTO bills (id,no,type,status,customer_id,staff_id,sales_by,session_id,at,subtotal,discount,taxable,cgst,sgst,round_off,grand)
        VALUES (?,?,'sale','completed',?,?,?,?,?,?,?,?,?,?,?,?)`
-    ).run(id, no, input.customerId, actor.id, salesBy, session.id, at, c.subtotal, c.discount, c.taxable, c.cgst, c.sgst, c.roundOff, c.grand)
+    ).run(id, no, input.customerId, actor.id, salesBy, session.id, at, c.subtotal, c.discount, c.taxable, c.cgst, c.sgst, 0, c.grand) // round_off: only older bills have one
     if (input.customerId) {
       const earned = recordSale(input.customerId, id, coinsUsed, c.grand, at)
       db.prepare('UPDATE bills SET coins_used=?,coins_earned=? WHERE id=?').run(coinsUsed, earned, id)
@@ -392,7 +392,7 @@ export function getBill(id: string): BillDto {
   const { cName, cMobile, cGstin, cWa, custId, ...rest } = b
   return {
     ...rest,
-    // what the coins were worth on this bill: total = subtotal − discount − coins, and the grand total is that total rounded
+    // what the coins were worth on this bill: total = subtotal − discount − coins, and older bills rounded that total (round_off)
     ...(b.coinsUsed ? { coinValue: b.subtotal - b.discount + b.cgst + b.sgst - b.grand + b.roundOff } : {}),
     ...(custId && b.type === 'sale' ? { coinBalance: coinBalance(custId) } : {}),
     customer: cName ? { name: cName, mobile: cMobile, gstin: cGstin, waConsent: !!cWa } : null,

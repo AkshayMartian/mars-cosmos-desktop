@@ -125,6 +125,7 @@ export interface BillDto {
   taxable: Paise
   cgst: Paise
   sgst: Paise
+  /** only on bills made while totals were rounded to the rupee; 0 on every bill since */
   roundOff: Paise
   grand: Paise
   /** coins spent on this bill, their value, coins earned and the customer's balance now */

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { formatRupees } from '@shared/money'
-import { receiptText /* WHATSAPP-FUTURE: , whatsappText */ } from '@shared/receipt'
+import { formatRupees, mrpOffer, offerText } from '@shared/money'
+import { discountParts, receiptText /* WHATSAPP-FUTURE: , whatsappText */ } from '@shared/receipt'
 import type { BillDetail, BillListRow, BillPeriod, BillStatusFilter } from '@shared/bills'
-import type { BillingContext } from '@shared/billing'
+import type { BillDto, BillingContext } from '@shared/billing'
 import type { StaffPublic } from '@shared/types'
 import { fmtDate, Modal, useMsg } from '../ui'
 import { ApprovalModal } from './Billing'
@@ -13,6 +13,31 @@ const modeName = (m: string): string => m.replace('_', ' ').toUpperCase()
 const announce = () => window.dispatchEvent(new Event('mars:sale-saved'))
 
 type Dlg = { t: 'receipt' } | { t: 'cancel'; error?: string } | { t: 'approval'; reason: string; error?: string } | null
+
+const Row = ({ label, value }: { label: string; value: string }) => <><span>{label}</span><span className="num">{value}</span></>
+
+/** How the total was reached, in the order the receipt prints it. */
+function BillTotals({ b }: { b: BillDto }) {
+  const parts = discountParts(b)
+  const less = (p: number) => formatRupees(-p)
+  return (
+    <div className="tot" aria-label="Bill totals">
+      <Row label="Items" value={String(b.lines.reduce((n, l) => n + l.qty, 0))} />
+      {b.type === 'sale' && <Row label="Subtotal" value={formatRupees(b.subtotal)} />}
+      {parts ? (
+        <>
+          {parts.item > 0 && <Row label="Item discounts" value={less(parts.item)} />}
+          {parts.bill > 0 && <Row label="Bill discount" value={less(parts.bill)} />}
+        </>
+      ) : b.discount > 0 && <Row label="Discount" value={less(b.discount)} />}
+      {!!b.coinsUsed && !!b.coinValue && <Row label={`Coins used (${b.coinsUsed})`} value={less(b.coinValue)} />}
+      {b.cgst !== 0 && <Row label="CGST" value={formatRupees(b.cgst)} />}
+      {b.sgst !== 0 && <Row label="SGST" value={formatRupees(b.sgst)} />}
+      {b.roundOff !== 0 && <Row label="Round off" value={formatRupees(b.roundOff)} />}
+      <span className="g">Total</span><span className="g">{formatRupees(b.grand)}</span>
+    </div>
+  )
+}
 
 /** intent 'bill:<id>' (from Return / exchange): open that bill straight away, with the list on All. */
 export function Bills({ intent }: { user: StaffPublic; intent?: string }) {
@@ -105,20 +130,28 @@ export function Bills({ intent }: { user: StaffPublic; intent?: string }) {
           {b && detail ? (
             <>
               <h2 className="mono">{b.no}</h2>
-              <div className="sub">{fmtDate(b.at)} · {b.staffName} · {b.customer?.name ?? 'Walk-in'}</div>
+              <div className="sub">{fmtDate(b.at)} · {b.staffName} · {b.customer?.name ?? 'Walk-in'}{b.customer?.mobile ? ` · ${b.customer.mobile}` : ''}</div>
+              {b.customer?.gstin && <div className="sub">Buyer GSTIN {b.customer.gstin}</div>}
               <div className="tw"><table><tbody>
-                {b.lines.map((l, i) => (
-                  <tr key={i}><td>{l.name}<div className="sub">{l.colour} · {l.size}</div>
-                    {detail.lineSerials?.[i]?.length ? (
-                      <div className="sub" aria-label="Serial numbers">Serial {detail.lineSerials[i]!.map((x, k) => <span key={x.serial}>{k > 0 && ', '}<b className="mono">{x.serial}</b>{x.back && b.status === 'completed' ? ' (returned)' : ''}</span>)}</div>
-                    ) : null}
-                  </td><td className="num">× {l.qty}</td><td className="r num">{formatRupees(l.total)}</td></tr>
-                ))}
+                {b.lines.map((l, i) => {
+                  const offer = b.type === 'sale' && l.mrp ? mrpOffer(l.mrp, l.price, 'percent', l.offerPercent ?? 0) : null
+                  return (
+                    <tr key={i}><td>{l.name}<div className="sub">{l.colour} · {l.size}</div>
+                      {detail.lineSerials?.[i]?.length ? (
+                        <div className="sub" aria-label="Serial numbers">Serial {detail.lineSerials[i]!.map((x, k) => <span key={x.serial}>{k > 0 && ', '}<b className="mono">{x.serial}</b>{x.back && b.status === 'completed' ? ' (returned)' : ''}</span>)}</div>
+                      ) : null}
+                      {offer && <div className="coffer">MRP <s>{formatRupees(l.mrp!)}</s> · {offerText(offer)}</div>}
+                      <div className="sub num">{[b.type === 'sale' ? `Price ${formatRupees(l.price)}` : '', l.itemDisc ? `Item discount −${formatRupees(l.itemDisc)}` : '', l.rate ? `GST ${l.rate}%` : ''].filter(Boolean).join(' · ')}</div>
+                    </td><td className="num">× {l.qty}</td><td className="r num">{formatRupees(l.total)}</td></tr>
+                  )
+                })}
               </tbody></table></div>
+              <BillTotals b={b} />
               <div className="tot">
-                <span>Total</span><b className="num">{formatRupees(b.grand)}</b>
-                <span className="sub">Paid</span><span className="sub">{b.payments.map((p) => `${p.mode.replace('_', ' ')} ${formatRupees(p.amount)}`).join(' + ') || '—'}</span>
-                {detail.cancelReason && <><span className="sub">Cancelled</span><span className="sub">{detail.cancelReason}{detail.cancelledBy ? ` (by ${detail.cancelledBy})` : ''}</span></>}
+                {b.payments.length ? b.payments.map((p, i) => <Row key={i} label={`Paid by ${modeName(p.mode)}`} value={formatRupees(p.amount)} />) : <Row label="Paid" value="—" />}
+                {!!b.coinsEarned && <Row label="Coins earned" value={String(b.coinsEarned)} />}
+                {b.alterations?.map((a) => <Row key={a.id} label={`Alteration ${a.no}`} value={`${a.work.join(', ')} · ready ${fmtDate(a.dueAt)}`} />)}
+                {detail.cancelReason && <Row label="Cancelled" value={`${detail.cancelReason}${detail.cancelledBy ? ` (by ${detail.cancelledBy})` : ''}`} />}
               </div>
               <div className="row">
                 <button className="btn" onClick={() => setDlg({ t: 'receipt' })}>Reprint</button>

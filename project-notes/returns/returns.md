@@ -98,7 +98,7 @@
 ## 6. Business rules
 
 - **Value of a returned piece** = what the customer actually paid for it (line total, which already contains its share of discounts). Shares use cumulative rounding (`returnPart`), so returning a line over several visits always adds up to exactly the line total.
-- Money back is **rounded to the whole rupee** like every bill; the difference is the return bill's `round_off`.
+- Money back is the **exact value** of what comes back, to the paisa (no round off).
 - **Never edited:** the original bill is untouched except `returned_qty`; the return is its own numbered bill (same gap-free series).
 - **One rule for reports:** a return bill is `type='return'` with negative `grand`, `taxable`, `cgst`, `sgst`. Sales totals ("My sales today", customer *spent*) just sum `grand`; Day end subtracts negative cash.
 - **Window:** `settings.receipt.returnDays` (7). Older bills need a manager or owner PIN unless the user is one.
