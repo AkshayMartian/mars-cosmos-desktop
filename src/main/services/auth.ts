@@ -38,7 +38,7 @@ export function login(staffId: string, pin: string): LoginResult {
     audit(s.id, 'login_failed')
     return lock
       ? { ok: false, error: '5 wrong PINs. Locked for 1 minute.', lockedFor: 60 }
-      : { ok: false, error: `Wrong PIN (${MAX_FAILS - fails} tries left).` }
+      : { ok: false, error: `Wrong PIN (${MAX_FAILS - fails} ${MAX_FAILS - fails === 1 ? 'try' : 'tries'} left).` }
   }
 
   db.prepare('UPDATE staff SET failed_attempts=0, locked_until=0 WHERE id=?').run(s.id)

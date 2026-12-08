@@ -158,7 +158,7 @@ export function Dashboard({ user, go }: { user: StaffPublic; go: (v: MenuId, int
         <Kpi label="Today's sales" value={todaySales} format={formatRupees} note={salesNote} />
         <Kpi label="Bills" value={todayBills} format={(n) => n.toLocaleString('en-IN')} note={billNote} tone={billDiff < 0 ? 'bad' : undefined} />
         <Kpi label="Pieces sold" value={pieces} format={(n) => n.toLocaleString('en-IN')} note={`Avg ${formatRupees(kpi(today.sales, 'Average bill'))} / bill`} />
-        <Kpi label="Low-stock variants" value={low?.length ?? 0} format={String} note={low?.length ? '▼ Reorder soon' : 'All stocked'} tone={low?.length ? 'bad' : undefined} />
+        <Kpi label="Low or out of stock" value={low?.length ?? 0} format={String} note={low?.length ? '▼ Reorder soon' : 'All stocked'} tone={low?.length ? 'bad' : undefined} />
         {/* alteration jobs not yet handed over: the total, and beside it each column of the Alterations board */}
         <div className="kpi lift" aria-label="Alterations" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <div>
@@ -198,7 +198,7 @@ export function Dashboard({ user, go }: { user: StaffPublic; go: (v: MenuId, int
             const name = String(p['name'])
             return (
               <div className="li" key={name}>
-                <Thumb src={photoOf(name)} />
+                <Thumb src={photoOf(name)} kind={product(name)?.categoryIcon} colour={product(name)?.colours[0]} />
                 <div className="t"><b>{name}</b><small>{colours(name) || formatRupees(Number(p['sales'] ?? 0))}</small><Progress pct={(Number(p['pieces'] ?? 0) / topPieces) * 100} i={i} /></div>
                 <b className="n">{Number(p['pieces'] ?? 0)}</b>
               </div>
@@ -214,7 +214,7 @@ export function Dashboard({ user, go }: { user: StaffPublic; go: (v: MenuId, int
           <div className="hd" style={{ marginTop: 12 }}><h3>Low stock</h3><button className="btn sm" onClick={() => go('stock')}>View all</button></div>
           {lowGroups.length ? lowGroups.map((g) => (
             <div className="li" key={g.name + '|' + g.colour}>
-              <Thumb src={photoOf(g.name)} />
+              <Thumb src={photoOf(g.name)} kind={product(g.name)?.categoryIcon} colour={g.colour || product(g.name)?.colours[0]} />
               <div className="t"><b>{g.colour ? `${g.name} · ${g.colour}` : g.name}</b><div>{g.sizes.slice(0, 4).map((s, k) => <span key={k} className={`sz ${s.qty <= 0 ? 'out' : 'low'}`}>{s.size ? `${s.size} · ` : ''}{s.qty}</span>)}</div></div>
             </div>
           )) : <div className="empty" style={{ padding: '10px 0' }}>{low ? 'Nothing is low' : 'Loading…'}</div>}

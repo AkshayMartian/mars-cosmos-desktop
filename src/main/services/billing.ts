@@ -270,7 +270,7 @@ export function createBill(input: NewBillInput, internals: BillInternals = {}): 
     if (have < w.qty) throw new Error(`Only ${have} of ${v.label} in stock.`)
     calcLines.push({ variantId: id, qty: w.qty, price: v.price, disc: w.disc, gst: v.gst })
   }
-  for (const sv of services) calcLines.push({ variantId: SERVICE, qty: 1, price: sv.price, gst: { mode: 'fixed', rate: sv.rate }, inclusive: true })
+  for (const sv of services) calcLines.push({ variantId: SERVICE, qty: 1, price: sv.price, gst: { mode: 'fixed', rate: sv.rate } })
   let c = calc(scheme, calcLines, input.billDisc)
 
   if (input.customerId && !db.prepare('SELECT 1 FROM customers WHERE id=? AND deleted_at IS NULL').get(input.customerId)) throw new Error('Customer not found.')
@@ -329,8 +329,8 @@ export function createBill(input: NewBillInput, internals: BillInternals = {}): 
   db.transaction(() => {
     no = nextBillNo()
     db.prepare(
-      `INSERT INTO bills (id,no,type,status,customer_id,staff_id,sales_by,session_id,at,subtotal,discount,taxable,cgst,sgst,round_off,grand)
-       VALUES (?,?,'sale','completed',?,?,?,?,?,?,?,?,?,?,?,?)`
+      `INSERT INTO bills (id,no,type,status,customer_id,staff_id,sales_by,session_id,at,subtotal,discount,taxable,cgst,sgst,round_off,grand,tax_included)
+       VALUES (?,?,'sale','completed',?,?,?,?,?,?,?,?,?,?,?,?,1)`
     ).run(id, no, input.customerId, actor.id, salesBy, session.id, at, c.subtotal, c.discount, c.taxable, c.cgst, c.sgst, 0, c.grand) // round_off: only older bills have one
     if (input.customerId) {
       const earned = recordSale(input.customerId, id, coinsUsed, c.grand, at)
@@ -386,21 +386,29 @@ export function getBill(id: string): BillDto {
   const db = getDb()
   const b = db
     .prepare(
-      `SELECT b.id,b.no,b.type,b.status,b.at,b.subtotal,b.discount,b.taxable,b.cgst,b.sgst,b.round_off AS roundOff,b.grand,
+      `SELECT b.id,b.no,b.type,b.status,b.at,b.subtotal,b.discount,b.taxable,b.cgst,b.sgst,b.round_off AS roundOff,b.grand,b.tax_included AS taxIncluded,
               b.coins_used AS coinsUsed,b.coins_earned AS coinsEarned,b.customer_id AS custId,
               s.name AS staffName,c.name AS cName,c.mobile AS cMobile,c.gstin AS cGstin,c.wa_consent AS cWa
        FROM bills b JOIN staff s ON s.id=b.staff_id LEFT JOIN customers c ON c.id=b.customer_id WHERE b.id=?`
     )
-    .get(id) as (Omit<BillDto, 'customer' | 'due' | 'lines' | 'payments' | 'alterations' | 'coinValue' | 'coinBalance'> & { custId: string | null; cWa: number | null; cName: string | null; cMobile: string | null; cGstin: string | null }) | undefined
+    .get(id) as (Omit<BillDto, 'customer' | 'due' | 'lines' | 'payments' | 'alterations' | 'coinValue' | 'coinBalance' | 'gstAdded'> & { taxIncluded: number; custId: string | null; cWa: number | null; cName: string | null; cMobile: string | null; cGstin: string | null }) | undefined
   if (!b) throw new Error('Bill not found.')
-  const { cName, cMobile, cGstin, cWa, custId, ...rest } = b
+  const { cName, cMobile, cGstin, cWa, custId, taxIncluded, ...rest } = b
+  const lines = (db.prepare(
+    `SELECT name,colour,size,qty,mrp,price,gst_rate AS rate,total,hsn,item_disc AS itemDisc,offer_percent AS offerPercent,cgst+sgst AS tax,
+            EXISTS (SELECT 1 FROM variants v JOIN products p ON p.id=v.product_id JOIN categories c ON c.id=p.category_id WHERE v.id=l.variant_id AND c.is_service=1) AS service
+     FROM bill_lines l WHERE bill_id=? ORDER BY id`
+  ).all(id) as (Omit<BillDto['lines'][number], 'service'> & { tax: number; service: number })[])
+  // older sale bills added GST on top of every item, but not of an alteration charge (it always included its GST)
+  const gstAdded = b.type === 'sale' && !taxIncluded ? lines.reduce((a, l) => a + (l.service ? 0 : l.tax), 0) : 0
   return {
     ...rest,
-    // what the coins were worth on this bill: total = subtotal − discount − coins, and older bills rounded that total (round_off)
-    ...(b.coinsUsed ? { coinValue: b.subtotal - b.discount + b.cgst + b.sgst - b.grand + b.roundOff } : {}),
+    gstAdded,
+    // what the coins were worth on this bill: total = subtotal − discount − coins (+ GST added on old bills, which could also round the total)
+    ...(b.coinsUsed ? { coinValue: b.subtotal - b.discount + gstAdded - b.grand + b.roundOff } : {}),
     ...(custId && b.type === 'sale' ? { coinBalance: coinBalance(custId) } : {}),
     customer: cName ? { name: cName, mobile: cMobile, gstin: cGstin, waConsent: !!cWa } : null,
-    lines: db.prepare('SELECT name,colour,size,qty,mrp,price,gst_rate AS rate,total,hsn,item_disc AS itemDisc,offer_percent AS offerPercent FROM bill_lines WHERE bill_id=? ORDER BY id').all(id) as BillDto['lines'],
+    lines: lines.map(({ tax: _tax, service, ...l }) => ({ ...l, service: !!service })),
     payments: db.prepare('SELECT mode,amount FROM payments WHERE bill_id=? ORDER BY id').all(id) as BillDto['payments'],
     due: dueOf(id),
     alterations: (db.prepare('SELECT id,no,work,due_at AS dueAt FROM alterations WHERE bill_id=? ORDER BY rowid').all(id) as { id: string; no: string; work: string; dueAt: string }[]).map((a) => ({ ...a, work: a.work.split(', ') }))

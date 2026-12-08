@@ -106,6 +106,7 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
   const discounted = discIn ? discountedPrice(toPaise(f.mrp), discKind, discIn) : null
   const discError = !discIn || discounted !== null ? '' : !toPaise(f.mrp) ? 'Enter the MRP first.' : discKind === 'percent' ? 'The discount must be under 100%.' : 'The discount must be less than the MRP.'
   const sale = discIn ? (discounted === null ? '' : String(discounted / 100)) : f.sale
+  const saleError = toPaise(f.mrp) > 0 && toPaise(sale) > toPaise(f.mrp) ? 'The sale price cannot be more than the MRP.' : ''
   const gst = cat ? gstRate('regular', cat, toPaise(sale || f.mrp)) : 0
   useEffect(() => { setGstIn(cat?.mode === 'fixed' ? String(cat.rate) : ''); setGstOn(cat?.mode !== 'exempt') }, [cat?.id, cat?.mode, cat?.rate])
   const bunchSize = Math.floor(num(bunchIn))
@@ -123,7 +124,7 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
   }
 
   async function save(printStickers: boolean) {
-    if (discError) return setMsg({ ok: false, text: discError })
+    if (discError || saleError) return setMsg({ ok: false, text: discError || saleError })
     setBusy(true)
     const opening: Record<string, number> = {}
     for (const [k, v] of Object.entries(grid)) if (num(v) > 0) opening[k] = Math.floor(num(v))
@@ -182,8 +183,8 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
             <div className="f"><label htmlFor="e-sale">Sale price ₹</label><input id="e-sale" type="number" min="0" value={sale} onChange={(e) => { setDiscIn(''); set('sale')(e) }} /></div>
             <div className="f"><label htmlFor="e-cost">Cost ₹</label><input id="e-cost" type="number" min="0" value={f.cost} onChange={set('cost')} /></div>
           </div>
-          {discError
-            ? <div className="hint" role="alert" style={{ color: 'var(--bad-ink)' }}>{discError}</div>
+          {discError || saleError
+            ? <div className="hint" role="alert" style={{ color: 'var(--bad-ink)' }}>{discError || saleError}</div>
             : discounted !== null && <div className="hint">{formatRupees(toPaise(f.mrp) - discounted)} off the MRP: it sells at <b>{formatRupees(discounted)}</b>.</div>}
           <div className="row" style={{ alignItems: 'flex-start' }}>
             <ChipSelect id="e-sizes" label="Sizes" placeholder="Choose or type a size" value={sizes} options={withUsed(SIZE_CHOICES, used.sizes)} onChange={(v) => setF((x) => ({ ...x, sizes: v.join(', ') }))} />

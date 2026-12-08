@@ -261,7 +261,7 @@ INSERT INTO stock_moves (variant_id,qty,type,ref,reason,staff_id,at) VALUES (?,?
 - **One barcode per size × colour.** EAN-13, prefix `2000`, sequence in `settings.barcode_seq`, check digit computed (`shared/barcode.ts`). Example sequence: `2000000000015`, `2000000000022`, `2000000000039`.
 - **Product names are unique among active products** (case-insensitive). An archived name can be reused; restoring then fails if it clashes.
 - **GST by category**: `auto` = clothing (5% to ₹2,500 per piece, 18% above, decided at billing from the discounted price); `fixed` = 5/12/18%; the Add form shows the rate for the typed price.
-- **Prices are before GST** (GST is added on the bill, since 30 Nov 2026) and stored in paise. Cost is overwritten by each stock in.
+- **Prices include GST** (since 8 Dec 2026) and are stored in paise. The sale price cannot be more than the MRP (Add product, price edit and Excel import refuse it). Cost is overwritten by each stock in.
 - **Opening stock** is a normal stock move (type `opening`); stock is never typed as a number.
 - **Archive, never delete.** Archived items vanish from billing, search, stock lists and counts but history and bills remain.
 - **Import columns:** Product, Internal name, Brand, Category, Size, Colour, MRP, Sale price, Cost, Qty. *Internal name* is optional (up to 60 characters; the first row of a product that has one wins); files without the column still import.
@@ -316,3 +316,4 @@ INSERT INTO stock_moves (variant_id,qty,type,ref,reason,staff_id,at) VALUES (?,?
 | 2026-11-12 | Fixed a corrupted `₹` in the form labels (encoding) | n/a |
 | 2026-12-08 | Add product: Sizes and Colours are chips with a dropdown (`components/ChipSelect.tsx`); typing your own still works | uncommitted |
 | 2026-12-08 | Colour palette in Add product: choose the cloth shade and name it (`components/ColourPalette.tsx`); Esc now closes only the dialog on top | uncommitted |
+| 2026-12-08 | Prices include GST; a sale price above the MRP is refused | uncommitted |

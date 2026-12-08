@@ -154,6 +154,8 @@ export function insertProduct(
   return { id: pid, variantIds }
 }
 
+const SALE_OVER_MRP = 'The sale price cannot be more than the MRP.'
+
 export function createProduct(input: NewProductInput): { id: string; variantIds: string[] } {
   const actor = requireRole('owner', 'manager')
   const db = getDb()
@@ -165,6 +167,7 @@ export function createProduct(input: NewProductInput): { id: string; variantIds:
   if (!sizes.length || !colours.length) throw new Error('Enter at least one size and one colour.')
   if (!(input.mrp > 0)) throw new Error('Enter the MRP.')
   if (input.salePrice < 0 || input.cost < 0) throw new Error('Prices cannot be negative.')
+  if (input.salePrice > input.mrp) throw new Error(SALE_OVER_MRP)
   if (!db.prepare('SELECT 1 FROM categories WHERE id=? AND is_service=0').get(input.categoryId)) throw new Error('Choose a category.')
   const bunchSize = input.bunchSize ?? null
   if (bunchSize !== null && (!Number.isInteger(bunchSize) || bunchSize < 2 || bunchSize > 500)) throw new Error('Pieces per bunch: a whole number from 2 to 500.')
@@ -330,6 +333,7 @@ export function updatePrices(variantId: string, mrp: number, salePrice: number):
   const actor = current()
   if (!(actor.role === 'owner' || actor.role === 'manager' || actor.canChangePrice)) throw new Error('You are not allowed to change prices.')
   if (!(mrp > 0) || salePrice < 0) throw new Error('Enter valid prices.')
+  if (salePrice > mrp) throw new Error(SALE_OVER_MRP)
   const old = getDb().prepare('SELECT mrp,sale_price AS sale FROM variants WHERE id=?').get(variantId) as { mrp: number; sale: number } | undefined
   if (!old) throw new Error('Item not found.')
   getDb().prepare('UPDATE variants SET mrp=?,sale_price=? WHERE id=?').run(mrp, salePrice, variantId)

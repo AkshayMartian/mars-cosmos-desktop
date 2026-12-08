@@ -173,9 +173,9 @@ export function doReturn(input: ReturnInput): ReturnResult {
   const parts = [...picked].map(([id, q]) => {
     const l = byId.get(id)!
     const total = returnPart(l.total, l.qty, l.returned, q)
-    const taxable = returnPart(l.taxable, l.qty, l.returned, q)
     const cgst = returnPart(l.cgst, l.qty, l.returned, q)
-    return { l, q, total, taxable, cgst, sgst: total - taxable - cgst }
+    const sgst = returnPart(l.sgst, l.qty, l.returned, q)
+    return { l, q, total, taxable: total - cgst - sgst, cgst, sgst }
   })
   const refund = parts.reduce((a, p) => a + p.total, 0) // exact (paise) value of what comes back
   const at = new Date().toISOString()

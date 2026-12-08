@@ -14,7 +14,7 @@ export interface SellableVariant {
   label: string
   barcode: string
   mrp: Paise
-  /** selling price, before GST (GST is added on the bill) */
+  /** selling price, GST included */
   price: Paise
   /** what the price is below the MRP; null = sold at the MRP */
   offer: MrpOffer | null
@@ -123,7 +123,7 @@ export interface BillDto {
   at: string
   staffName: string
   customer: { name: string; mobile: string | null; gstin: string | null; /** agreed to get the bill on WhatsApp */ waConsent?: boolean } | null
-  lines: { name: string; colour: string; size: string; qty: number; price: Paise; rate: number; total: Paise; hsn: string; /** this item's own discount (null on bills made before it was kept apart) */ itemDisc?: Paise | null; mrp?: Paise; /** percentage of the discount on the MRP; 0 = it was a flat amount */ offerPercent?: number }[]
+  lines: { name: string; colour: string; size: string; qty: number; price: Paise; rate: number; total: Paise; hsn: string; /** this item's own discount (null on bills made before it was kept apart) */ itemDisc?: Paise | null; mrp?: Paise; /** percentage of the discount on the MRP; 0 = it was a flat amount */ offerPercent?: number; /** an alteration charge, not a piece of stock */ service?: boolean }[]
   subtotal: Paise
   discount: Paise
   taxable: Paise
@@ -132,6 +132,8 @@ export interface BillDto {
   /** only on bills made while totals were rounded to the rupee; 0 on every bill since */
   roundOff: Paise
   grand: Paise
+  /** GST that was added on top of the prices. 0 when the prices include it (all new bills); only bills made before 8 Dec 2026 have it */
+  gstAdded: Paise
   /** coins spent on this bill, their value, coins earned and the customer's balance now */
   coinsUsed?: number
   coinValue?: Paise

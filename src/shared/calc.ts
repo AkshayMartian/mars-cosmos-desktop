@@ -7,25 +7,21 @@ export const APPAREL_THRESHOLD: Paise = 250_000
 export interface CalcLineInput {
   variantId: string
   qty: number
-  /** unit selling price, before GST (GST is added on top) */
+  /** unit selling price, GST included */
   price: Paise
   /** line discount in paise (total for the line) */
   disc?: Paise
   gst: GstRule
-  /** the price already includes GST (alteration charges: the amount the customer is told); GST is taken out of it instead of added */
-  inclusive?: boolean
 }
 
 export interface CalcLine extends CalcLineInput {
   /** share of bill discount + coins allocated to this line */
   share: Paise
-  /** the line after discounts, before GST (= taxable value) */
-  net: Paise
   rate: number
   taxable: Paise
   cgst: Paise
   sgst: Paise
-  /** what the customer pays for the line: net + GST */
+  /** what the customer pays for the line (price after discounts, GST included) = taxable + cgst + sgst */
   total: Paise
 }
 
@@ -43,17 +39,19 @@ export interface CalcResult {
   qty: number
 }
 
-export function gstRate(scheme: GstScheme, rule: GstRule, unitNet: Paise): number {
+/** `unitPrice` = what one piece sells for, GST included. */
+export function gstRate(scheme: GstScheme, rule: GstRule, unitPrice: Paise): number {
   if (scheme !== 'regular') return 0
   if (rule.mode === 'exempt') return 0
   if (rule.mode === 'fixed') return rule.rate
-  return unitNet <= APPAREL_THRESHOLD ? 5 : 18
+  // the threshold is on the value before GST: the price with 5% taken out of it
+  return unitPrice * 100 <= APPAREL_THRESHOLD * 105 ? 5 : 18
 }
 
 /**
- * Prices are before GST. Bill discount and coin value are spread over the lines in
- * proportion to their value (last line takes the remainder so the parts always add up),
- * then GST is added on top of each line's net (lines marked inclusive, i.e. alteration charges, already contain it): ₹2,499 at 18% → GST ₹449.82, the customer pays ₹2,948.82 (to the paisa: the total is not rounded).
+ * Prices include GST. Bill discount and coin value are spread over the lines in proportion to their value (last line takes
+ * the remainder so the parts always add up). The customer pays what is left; the GST inside it is worked out for the invoice:
+ * ₹2,499 at 18% → CGST ₹190.60 + SGST ₹190.60 inside it. CGST and SGST are always equal. The total is not rounded.
  */
 export function calc(
   scheme: GstScheme,
@@ -70,18 +68,10 @@ export function calc(
     const share =
       i === lines.length - 1 ? extra - given : Math.round(extra * (grossSum ? (gross[i] ?? 0) / grossSum : 0))
     given += share
-    const net = (gross[i] ?? 0) - share
-    const rate = gstRate(scheme, l.gst, l.qty ? net / l.qty : 0)
-    if (l.inclusive) {
-      // the charge already includes GST: the customer pays net, GST is backed out of it
-      const taxable = Math.round((net * 100) / (100 + rate))
-      const tax = net - taxable
-      const cgst = Math.floor(tax / 2)
-      return { ...l, share, net: taxable, rate, taxable, cgst, sgst: tax - cgst, total: net }
-    }
-    const tax = Math.round((net * rate) / 100)
-    const cgst = Math.floor(tax / 2)
-    return { ...l, share, net, rate, taxable: net, cgst, sgst: tax - cgst, total: net + tax }
+    const total = (gross[i] ?? 0) - share
+    const rate = gstRate(scheme, l.gst, l.qty ? total / l.qty : 0)
+    const half = Math.round((total * rate) / (2 * (100 + rate)))
+    return { ...l, share, rate, taxable: total - 2 * half, cgst: half, sgst: half, total }
   })
 
   const sum = (f: (l: CalcLine) => number) => out.reduce((a, l) => a + f(l), 0)

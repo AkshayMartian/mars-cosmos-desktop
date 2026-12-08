@@ -137,7 +137,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
   const charges = useMemo(() => cart.filter((l, i) => cart.findIndex((x) => x.v.id === l.v.id) === i && alts[l.v.id] && alts[l.v.id]!.mode === 'bill' && toPaise(alts[l.v.id]!.form.charge) > 0).map((l) => ({ v: l.v, price: toPaise(alts[l.v.id]!.form.charge) })), [cart, alts])
   const calcLines = useMemo(() => [
     ...cart.map((l) => ({ variantId: l.v.id, qty: l.qty, price: l.v.price, disc: toPaise(l.disc), gst: l.v.gst })),
-    ...charges.map((c) => ({ variantId: '__alt' + c.v.id, qty: 1, price: c.price, gst: { mode: 'fixed' as const, rate: altCtx?.cfg.rate ?? 18 }, inclusive: true }))
+    ...charges.map((c) => ({ variantId: '__alt' + c.v.id, qty: 1, price: c.price, gst: { mode: 'fixed' as const, rate: altCtx?.cfg.rate ?? 18 } }))
   ], [cart, charges, altCtx])
   const base = useMemo(() => calc(scheme, calcLines, toPaise(billDisc)), [scheme, calcLines, billDisc])
   // Coins: no more than the balance and the shop's max % of the bill; the box follows the cart if the bill shrinks.
@@ -343,6 +343,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
 
   const exactBarcode = results.length === 1 && results[0]!.barcode === q.trim()
   const gstTotal = totals.cgst + totals.sgst
+  const pieces = cart.reduce((a, l) => a + l.qty, 0) // pieces of stock: an alteration charge is not one
 
   return (
     <>
@@ -387,7 +388,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
         </div>
 
         <div className="card cart" data-cart>
-          <div className="row" style={{ alignItems: 'center' }}><h3>Current bill</h3><span className="muted" style={{ marginLeft: 'auto', fontSize: 11.5 }}>{totals.qty ? `${totals.qty} item${totals.qty === 1 ? '' : 's'}` : 'F9 pay · Esc clear'}</span></div>
+          <div className="row" style={{ alignItems: 'center' }}><h3>Current bill</h3><span className="muted" style={{ marginLeft: 'auto', fontSize: 11.5 }}>{pieces ? `${pieces} item${pieces === 1 ? '' : 's'}` : 'F9 pay · Esc clear'}</span></div>
           {customer ? (
             <div className="bcust">
               <button type="button" className="bcust-pick" title="Change the customer (F4)" onClick={() => setDlg({ t: 'cust' })}>
@@ -432,7 +433,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
               return (
                 // a click anywhere on the item (not on its boxes and buttons) shows all its details
                 <div className="line cl open" key={line.key} onClick={(e) => { if (!(e.target as HTMLElement).closest('input, button, .qty')) setDlg({ t: 'line', key: line.key }) }}>
-                  <Thumb src={photos[line.v.id] ?? null} size={38} kind={line.v.icon} />
+                  <Thumb src={photos[line.v.id] ?? null} size={38} kind={line.v.icon} colour={line.v.colour} />
                   <div className="cmain">
                     <div className="ctop">
                       <button type="button" className="cname" title="Show all details" onClick={() => setDlg({ t: 'line', key: line.key })}>{line.v.name}</button>
@@ -654,7 +655,7 @@ function LineDetails({ line, sums, photo, alteration, onClose }: { line: CartLin
   return (
     <Modal title={v.name} onClose={onClose}>
       <div className="row" style={{ alignItems: 'center', flexWrap: 'nowrap' }}>
-        <Thumb src={photo} size={96} kind={v.icon} />
+        <Thumb src={photo} size={96} kind={v.icon} colour={v.colour} />
         <div className="grow">
           <div><b>{v.colour} · {v.size}</b></div>
           <div className="sub">{line.bunch ? `Bunch ${line.bunch}` : <>Barcode <span className="mono">{v.barcode}</span></>}</div>
@@ -676,9 +677,9 @@ function LineDetails({ line, sums, photo, alteration, onClose }: { line: CartLin
         {v.offer && row('Saved on MRP', formatRupees(v.offer.amount * qty))}
         {itemDisc > 0 && row('Item discount', `−${formatRupees(itemDisc)}`)}
         {sums.share > 0 && row('Share of bill discount and coins', `−${formatRupees(sums.share)}`)}
-        {sums.rate > 0 && row(`CGST ${sums.rate / 2}%`, formatRupees(sums.cgst))}
-        {sums.rate > 0 && row(`SGST ${sums.rate / 2}%`, formatRupees(sums.sgst))}
         <span className="g">Item total</span><span className="g">{formatRupees(sums.total)}</span>
+        {sums.rate > 0 && row(`CGST ${sums.rate / 2}% (included)`, formatRupees(sums.cgst))}
+        {sums.rate > 0 && row(`SGST ${sums.rate / 2}% (included)`, formatRupees(sums.sgst))}
       </div>
       {alteration && <div className="hint">✂ Alteration is added for this item.</div>}
       <div className="mfoot"><button className="btn p" autoFocus onClick={onClose}>Close</button></div>
@@ -743,11 +744,11 @@ const payName = (m: string): string => (m === 'upi' ? 'UPI' : m === 'credit_note
 
 /** The top of the receipt after a sale: an animated tick and what happened, from the saved bill only. */
 function PaidHeader({ bill }: { bill: BillDto }) {
-  const pcs = bill.lines.reduce((a, l) => a + l.qty, 0)
+  const pcs = bill.lines.reduce((a, l) => a + (l.service ? 0 : l.qty), 0)
   const modes = [...new Set(bill.payments.map((p) => payName(p.mode)))].join(' + ')
   const steps = [
     `Bill ${bill.no} saved`,
-    `Stock updated · ${pcs} pc${pcs === 1 ? '' : 's'} taken off`,
+    ...(pcs ? [`Stock updated · ${pcs} pc${pcs === 1 ? '' : 's'} taken off`] : []),
     ...(bill.coinsEarned ? [`${bill.coinsEarned} coins added for ${bill.customer?.name ?? 'the customer'}`] : [])
   ]
   return (
@@ -863,13 +864,13 @@ function BillPreview({ compact, amountsOnly, label = 'To pay', cart, charges, to
         </table>
       </div>}
       <div className="tot" style={compact ? undefined : { marginTop: 8 }}>
-        <span>Items</span><span className="num">{totals.qty}</span>
+        <span>Items</span><span className="num">{cart.reduce((a, l) => a + l.qty, 0)}</span>
         <span>Subtotal</span><span className="num">{formatRupees(totals.subtotal)}</span>
         {totals.lineDisc > 0 && <><span>Item discounts</span><span className="num">−{formatRupees(totals.lineDisc)}</span></>}
         {totals.billDisc > 0 && <><span>Bill discount</span><span className="num">−{formatRupees(totals.billDisc)}</span></>}
         {totals.coinValue > 0 && <><span>Coins ({coinsN})</span><span className="num">−{formatRupees(totals.coinValue)}</span></>}
-        <span className="sub">{scheme === 'regular' ? 'GST' : 'Bill of supply (no GST)'}</span><span className="sub num">{formatRupees(gstTotal)}</span>
         <span className="g">{label}</span><span className="g">{formatRupees(totals.grand)}</span>
+        <span className="sub incl">{scheme === 'regular' ? 'GST included' : 'Bill of supply (no GST)'}</span><span className="sub num">{formatRupees(gstTotal)}</span>
       </div>
       {saved > 0 && <div className="coffer" style={{ textAlign: 'right' }}>Product discount on MRP: <b>{formatRupees(saved)}</b> (already in the price)</div>}
     </div>

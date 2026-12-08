@@ -157,7 +157,7 @@ describe('3. online activation, then the whole first-run', () => {
     const p = createProduct({ name: 'Cotton Kurta', brand: 'Own', categoryId: cat.id, mrp: 99_900, salePrice: 99_900, cost: 50_000, sizes: ['M'], colours: ['Red'], opening: { 'Red|M': 3 } })
     const v = getProduct(p.id).variants[0]!
     setCurrent(null); as('cashier'); openDay(0)
-    const b = createBill({ lines: [{ variantId: v.id, qty: 1, disc: 0 }], customerId: null, billDisc: 0, salesBy: null, payments: [{ mode: 'cash', amount: 104_895 }] }) // 999 + 5% GST (the wizard made the shop GST-registered)
+    const b = createBill({ lines: [{ variantId: v.id, qty: 1, disc: 0 }], customerId: null, billDisc: 0, salesBy: null, payments: [{ mode: 'cash', amount: 99_900 }] }) // 999 with 5% GST inside (the wizard made the shop GST-registered)
     expect(b.status).toBe('completed')
   })
   it('the tour and wizard flags are owner/login safe', () => {

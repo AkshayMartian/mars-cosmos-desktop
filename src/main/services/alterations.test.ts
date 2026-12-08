@@ -29,7 +29,7 @@ function setup() {
   as('cashier'); openDay(0)
   const cust = createCustomer({ mobile: '9876500045', name: 'Rahul Shah', waConsent: false, offersConsent: false })
   const alt = (over: Partial<BillAlteration> = {}): BillAlteration => ({ variantId: shirt.id, work: ['Length'], notes: 'Shorten 1.5 inch', tailorId: tailor.id, dueAt: due(), charge: 0, mode: 'bill', ...over })
-  const sale = (alterations: BillAlteration[], payments = [{ mode: 'cash' as const, amount: 157_395 }], customerId: string | null = cust.id) =>
+  const sale = (alterations: BillAlteration[], payments = [{ mode: 'cash' as const, amount: 149_900 }], customerId: string | null = cust.id) =>
     createBill({ lines: [{ variantId: shirt.id, qty: 1, disc: 0 }], customerId, billDisc: 0, salesBy: null, payments, alterations })
   return { shirt, tailor, cust, alt, sale }
 }
@@ -49,11 +49,11 @@ describe('jobs made with a bill', () => {
 
   it('a charge added to the bill becomes a GST line, takes no stock and the job is paid', () => {
     const { alt, sale, shirt } = setup()
-    const b = sale([alt({ charge: 15_000, mode: 'bill' })], [{ mode: 'cash', amount: 172_395 }])
-    expect(b.grand).toBe(172_395)
+    const b = sale([alt({ charge: 15_000, mode: 'bill' })], [{ mode: 'cash', amount: 164_900 }])
+    expect(b.grand).toBe(164_900)
     expect(b.lines.map((l) => l.name)).toEqual(['Slim Shirt', 'Alteration charge'])
     expect(b.lines[1]).toMatchObject({ rate: 18, total: 15_000 })
-    expect(b.taxable + b.cgst + b.sgst).toBe(b.grand) // shirt 1,499 + 5% GST on top, charge 150 with GST inside
+    expect(b.taxable + b.cgst + b.sgst).toBe(b.grand) // GST is inside both the shirt and the charge
     expect(stockOf(shirt.id)).toBe(9) // the service line moved nothing
     expect(jobsByBill(b.id)[0]).toMatchObject({ chargeMode: 'bill', paid: true, gstRate: 18 })
   })
@@ -61,7 +61,7 @@ describe('jobs made with a bill', () => {
   it('a pickup charge stays off the bill and the job is unpaid', () => {
     const { alt, sale } = setup()
     const b = sale([alt({ charge: 15_000, mode: 'pickup' })])
-    expect(b.grand).toBe(157_395)
+    expect(b.grand).toBe(149_900)
     expect(jobsByBill(b.id)[0]).toMatchObject({ chargeMode: 'pickup', paid: false, charge: 15_000 })
   })
 
@@ -134,7 +134,7 @@ describe('the job flow', () => {
   it('flags late jobs and counts the tiles', () => {
     const { alt, sale } = setup()
     const a = jobsByBill(sale([alt()]).id)[0]!
-    const b = jobsByBill(sale([alt()], [{ mode: 'cash', amount: 157_395 }]).id)[0]!
+    const b = jobsByBill(sale([alt()], [{ mode: 'cash', amount: 149_900 }]).id)[0]!
     getDb().prepare('UPDATE alterations SET due_at=? WHERE id=?').run(new Date(Date.now() - 3600_000).toISOString(), a.id)
     advanceAlteration(b.id); advanceAlteration(b.id)
     const l = listAlterations()
@@ -243,7 +243,7 @@ describe('tailors and rules', () => {
 describe('cancelling and returning bills that have alterations', () => {
   it('cancelling the bill cancels jobs not yet with the tailor and leaves stock right', () => {
     const { alt, sale, shirt } = setup()
-    const b = sale([alt({ charge: 15_000, mode: 'bill' })], [{ mode: 'cash', amount: 172_395 }])
+    const b = sale([alt({ charge: 15_000, mode: 'bill' })], [{ mode: 'cash', amount: 164_900 }])
     as('owner')
     cancelBill({ billId: b.id, reason: 'mistake' })
     expect(jobsByBill(b.id)[0]!.status).toBe('cancelled')
@@ -261,7 +261,7 @@ describe('cancelling and returning bills that have alterations', () => {
 
   it('does not let the alteration charge be returned', () => {
     const { alt, sale } = setup()
-    const b = sale([alt({ charge: 15_000, mode: 'bill' })], [{ mode: 'cash', amount: 172_395 }])
+    const b = sale([alt({ charge: 15_000, mode: 'bill' })], [{ mode: 'cash', amount: 164_900 }])
     const lines = getBillForReturn(b.id).lines
     expect(lines.map((l) => [l.service, l.returnable])).toEqual([[false, 0], [true, 0]]) // the shirt was altered too
     expect(() => doReturn({ billId: b.id, lines: [{ lineId: lines[1]!.id, qty: 1 }], newLines: [], settle: 'cash', payMode: 'cash' })).toThrow('alteration charge')

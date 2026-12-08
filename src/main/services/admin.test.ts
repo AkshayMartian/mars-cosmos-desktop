@@ -220,7 +220,7 @@ describe('Receipt settings reach the receipt', () => {
     const p = createProduct({ name: 'Shirt', brand: 'Own', categoryId: cat, mrp: 100_000, salePrice: 100_000, cost: 50_000, sizes: ['M'], colours: ['Blue'], opening: { 'Blue|M': 5 } })
     const v = getProduct(p.id).variants[0]!
     as('cashier'); openDay(0)
-    return createBill({ lines: [{ variantId: v.id, qty: 1, disc: 0 }], customerId: null, billDisc: 0, salesBy: null, payments: [{ mode: 'cash', amount: 105_000 }] })
+    return createBill({ lines: [{ variantId: v.id, qty: 1, disc: 0 }], customerId: null, billDisc: 0, salesBy: null, payments: [{ mode: 'cash', amount: 100_000 }] })
   }
   it('uses the footer, policy, review link and paper width', () => {
     saveReceipt({ footer: 'See you soon', policy: 'Return in 3 days', review: 'https://g.page/r/abc', returnDays: 3, creditNoteDays: 90, width: '58 mm' })

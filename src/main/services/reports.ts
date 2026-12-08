@@ -81,7 +81,8 @@ function sales(from: string): Part {
     kpis: [
       { label: 'Net sales', value: total, kind: 'money' },
       { label: 'Bills', value: sale.length, kind: 'int' },
-      { label: 'Average bill', value: sale.length ? Math.round(saleSum / sale.length) : null, kind: 'money' },
+      // returns come off, as they do in Net sales
+      { label: 'Average bill', value: sale.length ? Math.max(0, Math.round(total / sale.length)) : null, kind: 'money' },
       { label: 'Returns', value: 0 - returns.reduce((a, b) => a + num(b.grand), 0), kind: 'money' }
     ],
     tables: [pay, day]

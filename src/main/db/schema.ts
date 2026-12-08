@@ -307,5 +307,12 @@ UPDATE bill_lines SET offer_percent=COALESCE((
 ALTER TABLE payments ADD COLUMN session_id TEXT;
 ALTER TABLE payments ADD COLUMN at TEXT;
 `
+  },
+  {
+    // prices include GST from now on; older sale bills added it on top and are shown that way
+    version: 16,
+    sql: /* sql */ `
+ALTER TABLE bills ADD COLUMN tax_included INTEGER NOT NULL DEFAULT 0;
+`
   }
 ]

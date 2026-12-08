@@ -61,6 +61,7 @@ SQLite, money in integer paise, timestamps ISO-8601 text. Migrations are in `src
 | 13 | `roles` (roles the owner makes), `staff.custom_role_id` |
 | 14 | `bill_lines.offer_percent`: the percentage of the product discount as sold (0 = flat), for the receipt; filled in for earlier sales where the product still shows it |
 | 15 | `payments.session_id`, `payments.at`: when money for an unpaid bill is collected later |
+| 16 | `bills.tax_included`: 1 on sales whose prices include GST (0 on earlier sales, which added it on top) |
 
 ## 8. Roles and permissions
 

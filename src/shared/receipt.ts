@@ -13,6 +13,16 @@ export function discountParts(b: BillDto): { item: number; bill: number } | null
   return { item, bill: Math.max(0, b.discount - item) }
 }
 
+/**
+ * Where the GST goes on a bill: `added` rows are part of the sum above the total (old bills only), `included` rows are
+ * the tax already inside the total, shown below it.
+ */
+export function gstRows(b: BillDto): { added: [string, number][]; included: [string, number][] } {
+  const both: [string, number][] = [['CGST', b.cgst], ['SGST', b.sgst]]
+  if (b.gstAdded && b.gstAdded === b.cgst + b.sgst) return { added: both, included: [] }
+  return { added: b.gstAdded ? [['GST', b.gstAdded]] : [], included: both }
+}
+
 export function receiptText(b: BillDto, shop: ShopInfo, scheme: GstScheme, copy = false): string {
   const W = receiptWidth(shop)
   const center = (s: string): string => ' '.repeat(Math.max(0, Math.floor((W - s.length) / 2))) + s
@@ -36,7 +46,7 @@ export function receiptText(b: BillDto, shop: ShopInfo, scheme: GstScheme, copy 
   out.push(line)
   if (first) out.push(lr('ITEM', ''), lr('  QTY x RATE' + (scheme === 'regular' ? '  GST' : ''), 'AMOUNT'), line)
   for (const l of b.lines) {
-    out.push(`${l.name} ${l.colour} ${l.size}`.slice(0, W))
+    out.push((l.service ? l.name : `${l.name} ${l.colour} ${l.size}`).slice(0, W))
     // the discount on the MRP (already in the price below), said the way the product was given it
     const offer = b.type === 'sale' && l.mrp ? mrpOffer(l.mrp, l.price, 'percent', l.offerPercent ?? 0) : null
     if (offer) {
@@ -48,7 +58,8 @@ export function receiptText(b: BillDto, shop: ShopInfo, scheme: GstScheme, copy 
     if (l.itemDisc && b.type === 'sale') out.push(lr('  Item discount', formatPlain(-l.itemDisc)))
   }
   out.push(line)
-  if (first) out.push(lr(`Items ${b.lines.length}`, `Qty ${b.lines.reduce((n, l) => n + l.qty, 0)}`))
+  const goods = b.lines.filter((l) => !l.service)
+  if (first && goods.length) out.push(lr(`Items ${goods.length}`, `Qty ${goods.reduce((n, l) => n + l.qty, 0)}`))
   const parts = discountParts(b)
   if (b.type !== 'return' && (b.discount || scheme === 'regular')) out.push(lr('Subtotal', formatPlain(b.subtotal)))
   if (parts) {
@@ -56,11 +67,13 @@ export function receiptText(b: BillDto, shop: ShopInfo, scheme: GstScheme, copy 
     if (parts.bill) out.push(lr('Bill discount', formatPlain(-parts.bill)))
   } else if (b.discount) out.push(lr('Discount', formatPlain(-b.discount)))
   if (b.coinsUsed && b.coinValue) out.push(lr(`Coins used (${b.coinsUsed})`, formatPlain(-b.coinValue)))
-  if (scheme === 'regular') out.push(lr('CGST', formatPlain(b.cgst)), lr('SGST', formatPlain(b.sgst)))
+  const gst = gstRows(b)
+  if (scheme === 'regular') for (const [label, amount] of gst.added) out.push(lr(label, formatPlain(amount)))
   if (b.roundOff) out.push(lr('Round off', formatPlain(b.roundOff)))
   if (first) out.push(heavy)
   out.push(lr('TOTAL', 'Rs ' + formatPlain(b.grand)))
   if (first) out.push(heavy)
+  if (scheme === 'regular') for (const [label, amount] of gst.included) out.push(lr(`${label} (included)`, formatPlain(amount)))
   if (first && b.discount > 0) out.push(center('You saved Rs ' + formatPlain(b.discount) + '!'))
   out.push(line)
   for (const p of b.payments) out.push(lr('Paid ' + p.mode.replace('_', ' ').toUpperCase(), formatPlain(p.amount)))

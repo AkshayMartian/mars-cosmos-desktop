@@ -29,7 +29,7 @@
 | **Change customer** | button | Clears the customer |
 | *Salesperson (for commission)* | dropdown | Who gets the sale (default: you) |
 | *Bill discount ₹* | number | Discount on the whole bill (rupees) |
-| Totals box | display | Items, Subtotal, **Item discounts**, **Bill discount** (each only when above 0), Coins, GST (added on top), **Total** |
+| Totals box | display | Items, Subtotal, **Item discounts**, **Bill discount** (each only when above 0), Coins, **Total**, then GST included |
 | *Approved by …* | chip | Shown after a manager approved this bill |
 | **Pay (F9)** | button | Starts payment (disabled when the cart is empty or the day is not started) |
 | **F2** | shortcut | Focus the scan box |
@@ -231,10 +231,10 @@ INSERT INTO payments (bill_id,mode,amount) VALUES (?,?,?);
 
 ## 6. Business rules
 
-- **Prices come from the database** (`variants.sale_price`, before GST). The screen cannot send a price.
+- **Prices come from the database** (`variants.sale_price`, GST included). The screen cannot send a price.
 - **GST** (`shared/calc.ts`): scheme `regular` uses each category's rule: `auto` (clothing) = **5% if the discounted price per piece ≤ ₹2,500, else 18%**; `fixed` = category rate (18% for belts/watches/goggles/wallets); `exempt` = 0. Schemes `composition` and `unregistered` charge **0%** (and the receipt says BILL OF SUPPLY / BILL).
 - **Discount spreading:** bill discount is shared over lines in proportion to their value (rounded), the **last line takes the remainder**, so the parts always add up exactly.
-- **GST added on top of the price (since 30 Nov 2026):** `taxable = net` (price × qty − discounts); `tax = round(net × rate / 100)`; `cgst = floor(tax / 2)`, `sgst = tax − cgst`; line total = net + tax. Example: ₹2,499 at 18% → GST ₹449.82 → total ₹2,948.82. Alteration charges are the exception: the charge already includes GST (it is backed out). Bills saved before this change keep their saved figures.
+- **Prices include GST (since 8 Dec 2026; added on top from 30 Nov to then):** line total = price × qty − discounts; `cgst = sgst = round(total × rate / (2 × (100 + rate)))`; `taxable = total − cgst − sgst`. Example: ₹2,499 at 18% → the customer pays ₹2,499, of which CGST ₹190.60 and SGST ₹190.60. Alteration charges work the same way. Clothing is 5% when the value before GST is up to ₹2,500 (a price up to ₹2,625). Bills and receipts show the GST below the total as "(included)". Earlier bills (`bills.tax_included=0`) keep their saved figures and list their added GST above the total.
 - **No round off (since 8 Dec 2026):** the total is charged to the paisa, and so are refunds. Bills saved earlier keep their `round_off` (their receipts still print it); new bills store 0. A bill never goes below ₹0.
 - **Discount limit:** discount % = `round(discount / subtotal × 100)`. Owner and manager unlimited. Cashier up to `staff.max_discount_pct` (10); above → manager approval. Exactly at the limit is allowed.
 - **No sale without stock** (D-13): stock ≤ 0 → refused; qty above stock → refused; same item on two lines is summed first. Approval cannot override.
@@ -303,4 +303,4 @@ INSERT INTO payments (bill_id,mode,amount) VALUES (?,?,?);
 
 ## 2026-11-23: bill preview before payment
 
-The Payment dialog opens with the amounts only above the payment boxes: Items, Subtotal, Item discounts, Bill discount, Coins, GST and **To pay**. The item list (names, serials, discounts) is not repeated there; it is in the side panel of the Billing screen. Display only; nothing is saved by it (`BillPreview` in `Billing.tsx`).
+The Payment dialog opens with the amounts only above the payment boxes: Items, Subtotal, Item discounts, Bill discount, Coins, **To pay** and GST included. The item list (names, serials, discounts) is not repeated there; it is in the side panel of the Billing screen. Display only; nothing is saved by it (`BillPreview` in `Billing.tsx`).

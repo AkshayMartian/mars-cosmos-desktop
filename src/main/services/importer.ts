@@ -81,6 +81,7 @@ export async function previewFile(path: string): Promise<ImportPreview> {
     else if (!catId) error = `Unknown category "${cells['Category']}"`
     else if (!(mrp > 0)) error = 'MRP must be a number above 0'
     else if (cells['Sale price'] && !(sale >= 0)) error = 'Sale price is not a number'
+    else if (cells['Sale price'] && sale > mrp) error = 'Sale price is more than the MRP'
     else if (cells['Cost'] && !(cost >= 0)) error = 'Cost is not a number'
     else if (!Number.isInteger(qty) || qty < 0) error = 'Qty must be a whole number'
     else if (cells['Internal name']!.length > 60) error = 'Internal name can be at most 60 characters'

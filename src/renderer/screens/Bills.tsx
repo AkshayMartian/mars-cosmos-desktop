@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatRupees, mrpOffer, offerText, toPaise } from '@shared/money'
-import { discountParts, receiptText /* WHATSAPP-FUTURE: , whatsappText */ } from '@shared/receipt'
+import { discountParts, gstRows, receiptText /* WHATSAPP-FUTURE: , whatsappText */ } from '@shared/receipt'
 import type { BillDetail, BillListRow, BillPeriod, BillStatusFilter } from '@shared/bills'
 import type { BillDto, BillingContext } from '@shared/billing'
 import type { StaffPublic } from '@shared/types'
@@ -20,9 +20,11 @@ const Row = ({ label, value }: { label: string; value: string }) => <><span>{lab
 function BillTotals({ b }: { b: BillDto }) {
   const parts = discountParts(b)
   const less = (p: number) => formatRupees(-p)
+  const gst = gstRows(b)
+  const pieces = b.lines.reduce((n, l) => n + (l.service ? 0 : l.qty), 0)
   return (
     <div className="tot" aria-label="Bill totals">
-      <Row label="Items" value={String(b.lines.reduce((n, l) => n + l.qty, 0))} />
+      {pieces > 0 && <Row label="Items" value={String(pieces)} />}
       {b.type === 'sale' && <Row label="Subtotal" value={formatRupees(b.subtotal)} />}
       {parts ? (
         <>
@@ -31,10 +33,10 @@ function BillTotals({ b }: { b: BillDto }) {
         </>
       ) : b.discount > 0 && <Row label="Discount" value={less(b.discount)} />}
       {!!b.coinsUsed && !!b.coinValue && <Row label={`Coins used (${b.coinsUsed})`} value={less(b.coinValue)} />}
-      {b.cgst !== 0 && <Row label="CGST" value={formatRupees(b.cgst)} />}
-      {b.sgst !== 0 && <Row label="SGST" value={formatRupees(b.sgst)} />}
+      {gst.added.map(([label, amount]) => amount !== 0 && <Row key={label} label={label} value={formatRupees(amount)} />)}
       {b.roundOff !== 0 && <Row label="Round off" value={formatRupees(b.roundOff)} />}
       <span className="g">Total</span><span className="g">{formatRupees(b.grand)}</span>
+      {gst.included.map(([label, amount]) => amount !== 0 && <Row key={label} label={`${label} (included)`} value={formatRupees(amount)} />)}
     </div>
   )
 }
@@ -147,7 +149,7 @@ export function Bills({ intent }: { user: StaffPublic; intent?: string }) {
                 {b.lines.map((l, i) => {
                   const offer = b.type === 'sale' && l.mrp ? mrpOffer(l.mrp, l.price, 'percent', l.offerPercent ?? 0) : null
                   return (
-                    <tr key={i}><td>{l.name}<div className="sub">{l.colour} · {l.size}</div>
+                    <tr key={i}><td>{l.name}{!l.service && <div className="sub">{l.colour} · {l.size}</div>}
                       {detail.lineSerials?.[i]?.length ? (
                         <div className="sub" aria-label="Serial numbers">Serial {detail.lineSerials[i]!.map((x, k) => <span key={x.serial}>{k > 0 && ', '}<b className="mono">{x.serial}</b>{x.back && b.status === 'completed' ? ' (returned)' : ''}</span>)}</div>
                       ) : null}

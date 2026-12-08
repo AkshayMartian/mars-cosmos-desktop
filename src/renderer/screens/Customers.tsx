@@ -134,7 +134,7 @@ function useBought(mobile: string): Bought[] | null {
       try {
         const bills = (await window.api.bills.list('all', mobile, 'paid')).filter((b) => b.type === 'sale').slice(0, 4)
         const details: BillDto[] = await Promise.all(bills.map((b) => window.api.bills.detail(b.id).then((d) => d.bill)))
-        const out = details.flatMap((d) => d.lines.map((l, i) => ({ key: d.id + i, name: l.name, detail: [l.colour, l.size].filter(Boolean).join(' · '), price: l.price, qty: l.qty, at: d.at })))
+        const out = details.flatMap((d) => d.lines.map((l, i) => ({ key: d.id + i, name: l.name, detail: l.service ? '' : [l.colour, l.size].filter(Boolean).join(' · '), price: l.price, qty: l.qty, at: d.at })))
         if (!stale) setItems(out.slice(0, 6))
       } catch { if (!stale) setItems([]) }
     })()
@@ -143,33 +143,32 @@ function useBought(mobile: string): Bought[] | null {
   return items
 }
 
-/** Photos of the products (by name), read once, for the purchase rows. */
-function usePhotos(names: string[]): Record<string, string> {
-  const [photos, setPhotos] = useState<Record<string, string>>({})
+/** The photo (or the type of item, for its drawing) of the products bought, by name, read once. */
+function usePictures(names: string[]): Record<string, { src: string | null; kind: string }> {
+  const [pictures, setPictures] = useState<Record<string, { src: string | null; kind: string }>>({})
   const key = [...new Set(names)].sort().join('|')
   useEffect(() => {
     if (!key) return
     let stale = false
     void window.api.catalogue.products().then(async (list) => {
       const want = new Set(key.split('|'))
-      const found: Record<string, string> = {}
+      const found: Record<string, { src: string | null; kind: string }> = {}
       for (const pr of list.filter((x) => want.has(x.name))) {
         const ph = await window.api.catalogue.photos(pr.id).catch(() => [])
-        const url = ph.find((x) => x.dataUrl)?.dataUrl
-        if (url) found[pr.name] = url
+        found[pr.name] = { src: ph.find((x) => x.dataUrl)?.dataUrl ?? null, kind: pr.categoryIcon }
       }
-      if (!stale) setPhotos(found)
+      if (!stale) setPictures(found)
     }, () => undefined)
     return () => { stale = true }
   }, [key])
-  return photos
+  return pictures
 }
 
 // WHATSAPP-FUTURE: `shop` and `onSaved` are used again by the WhatsApp offer and the offers switch
 function Detail({ p, canDelete, onBill, onEdit, onDelete }: { p: CustomerProfile; shop?: string; canDelete: boolean; onBill?: () => void; onEdit: () => void; onDelete: () => void; onSaved?: () => void }) {
   const sizes = sizesText(p.sizes)
   const bought = useBought(p.mobile)
-  const photos = usePhotos((bought ?? []).map((x) => x.name))
+  const pictures = usePictures((bought ?? []).map((x) => x.name))
   // WHATSAPP-FUTURE: const [busy, setBusy] = useState(false)
   const dates = [
     ...(p.birthday ? [{ kind: 'Birthday', when: showBirthDate(p.birthday) }] : []),
@@ -221,7 +220,7 @@ function Detail({ p, canDelete, onBill, onEdit, onDelete }: { p: CustomerProfile
         {bought === null ? <div className="hint">Loading…</div> : bought.length
           ? bought.map((x) => (
             <div key={x.key} className="li cli">
-              <Thumb src={photos[x.name] ?? null} size={52} />
+              <Thumb src={pictures[x.name]?.src} kind={pictures[x.name]?.kind} colour={x.detail?.split(' · ')[0]} size={52} />
               <div className="t"><b>{x.name}</b><small>{formatRupees(x.price)} · {x.qty} pc{x.qty === 1 ? '' : 's'}{x.detail ? ` · ${x.detail}` : ''}</small></div>
               <span className="chip">{monthYear(x.at)}</span>
             </div>
