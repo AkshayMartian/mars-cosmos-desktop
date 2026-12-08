@@ -4,7 +4,9 @@ import { formatRupees, toPaise } from '@shared/money'
 import type { CategoryDto, ProductDetail, ProductPhotoDto, ProductPurchaseRow, SupplierDto } from '@shared/catalogue'
 import { SupplierModal } from './SupplierModal'
 import { Garment } from '../components/Garment'
-import { fmtDay, Modal, num, pickPhoto, useMsg } from '../ui'
+import { BillFileField, type BillFile, fmtDay, Modal, num, pickPhoto, useMsg } from '../ui'
+import { SavedPopup } from '../components/SavedPopup'
+import { SupplierDetails } from '../components/SupplierDetails'
 
 
 /** One colour's photo: shown in its row on the right-hand panel. */
@@ -63,8 +65,10 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
   const [suppliers, setSuppliers] = useState<SupplierDto[]>([])
   const [supplierId, setSupplierId] = useState('')
   const [supplierBill, setSupplierBill] = useState('')
+  const [billFile, setBillFile] = useState<BillFile | null>(null)
+  const [saved, setSaved] = useState<{ notice: string; stickers?: string[] } | null>(null)
   const [supDlg, setSupDlg] = useState(false)
-  const { run, node } = useMsg()
+  const { run, setMsg, node } = useMsg()
 
   useEffect(() => {
     void run(() => window.api.catalogue.categories()).then((c) => { if (c) { setCats(c); setF((x) => ({ ...x, categoryId: x.categoryId || c[0]?.id || '' })) } })
@@ -100,16 +104,16 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
     const r = await run(() => window.api.catalogue.create({
       name: f.name, brand: f.brand, categoryId: f.categoryId, mrp: toPaise(f.mrp), salePrice: toPaise(f.sale || f.mrp),
       cost: toPaise(f.cost), sizes, colours, opening, trackSerials: true, gstRate: gstOverride(), bunchSize: bunchSize >= 2 ? bunchSize : null,
-      ...(supplierId ? { supplierId, supplierBillNo: supplierBill } : {}),
+      ...(supplierId ? { supplierId, supplierBillNo: supplierBill, supplierBillFile: billFile?.file ?? null } : {}),
       photos: Object.fromEntries(colours.filter((c) => photos[c]).map((c) => [c, photos[c]!.file]))
     }))
     setBusy(false)
-    if (r) onDone(`Saved ${r.variantIds.length} items.`, printStickers ? r.variantIds : undefined)
+    if (r) setSaved({ notice: `Saved ${r.variantIds.length} items.`, stickers: printStickers ? r.variantIds : undefined }) // leave when the popup closes
   }
 
   return (
     <>
-      <Modal title="Add product" wide onClose={() => onDone()}>
+      <Modal title="Add product" wide onClose={() => { if (!saved) onDone() }}>
         <div className="sub" style={{ marginTop: -6 }}>Each size × colour becomes its own item with its own barcode.</div>
         {node}
         <div className="addp">
@@ -173,7 +177,9 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
                   </select></div>
                 <button className="btn" type="button" onClick={() => setSupDlg(true)}>+ Supplier</button>
                 <div className="f"><label htmlFor="e-supbill">Supplier bill no</label><input id="e-supbill" disabled={!supplierId} value={supplierBill} onChange={(e) => setSupplierBill(e.target.value)} /></div>
+                <BillFileField disabled={!supplierId} value={billFile} onChange={setBillFile} onError={(text) => setMsg({ ok: false, text })} />
               </div>
+              {suppliers.filter((s) => s.id === supplierId).map((s) => <SupplierDetails key={s.id} s={s} />)}
               <div className="hint">{supplierId ? 'The opening stock is saved as a purchase from this supplier. It shows under Bought from on the product.' : 'Pick the supplier these pieces came from, if you know it. You can leave it empty.'}</div>
               <div className="hint">{sizes.length * colours.length} items will be created. Pieces in opening stock: <b>{colours.reduce((sum, c) => sum + sizes.reduce((n, s) => n + (Number(grid[`${c}|${s}`]) || 0), 0), 0)}</b>.</div>
               <div className="f" style={{ maxWidth: 320, marginTop: 8 }}>
@@ -195,6 +201,7 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
           <button className="btn p" disabled={busy} onClick={() => void save(true)}>Save & print stickers</button>
         </div>
       </Modal>
+      {saved && <SavedPopup text="Product saved" onClose={() => onDone(saved.notice, saved.stickers)} />}
       {supDlg && <SupplierModal onClose={() => setSupDlg(false)} onSaved={async (s) => { setSupDlg(false); await loadSuppliers(); setSupplierId(s.id) }} />}
     </>
   )
@@ -210,6 +217,9 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [bought, setBought] = useState<ProductPurchaseRow[]>([]) // read-only: where this product was bought (each stock-in has its own supplier)
   const topRef = useRef<HTMLDivElement>(null)
+  const [suppliers, setSuppliers] = useState<SupplierDto[]>([])
+  useEffect(() => { void window.api.stock.suppliers().then(setSuppliers).catch(() => undefined) }, [])
+  const [saved, setSaved] = useState(false)
   const { run, attempt, setMsg, node } = useMsg()
 
   const load = useCallback(async () => {
@@ -266,17 +276,18 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
         if (pr && (toPaise(pr.mrp) !== v.mrp || toPaise(pr.sale) !== v.salePrice)) await window.api.catalogue.prices(v.id, toPaise(pr.mrp), toPaise(pr.sale))
       }
       return true
-    }, 'Saved')
-    if (ok) await load()
-    topRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) // the message is at the top; the buttons are at the bottom
+    })
+    if (ok) return setSaved(true) // the popup shows, then we go back
+    topRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) // the error is at the top; the buttons are at the bottom
   }
 
   return (
     <>
-      <div className="head">
-        <div><h1>Edit product</h1><div className="sub">{p.name}</div></div>
+      <div className="head" style={{ justifyContent: 'flex-end' }}>
+        <h1>Edit product</h1>
         <button className="btn" onClick={() => onDone()}>Back to products</button>
       </div>
+      {saved && <SavedPopup text="Product saved" onClose={() => onDone()} />}
       <div ref={topRef}>{node}</div>
       {!p.active && <div className="banner">This product is archived: it is hidden from the product list, billing and stock. Click Restore to bring it back.</div>}
       {confirmArchive && (
@@ -328,6 +339,7 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
           </div>
           <div style={{ marginTop: 14 }} aria-label="Bought from">
             <h3 style={{ margin: '0 0 6px', fontSize: 14 }}>Bought from</h3>
+            {[...new Set(bought.map((b) => b.supplierId))].flatMap((sid) => suppliers.filter((s) => s.id === sid)).map((s) => <SupplierDetails key={s.id} s={s} />)}
             {bought.length === 0
               ? <div className="hint">Not bought yet. Add stock in Stock in, and the supplier shows here.</div>
               : (
@@ -339,7 +351,7 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
                       <tbody>
                         {bought.map((b, i) => (
                           <tr key={i}>
-                            <td>{fmtDay(b.at)}</td><td>{b.supplier ?? <span className="muted">No supplier</span>}</td><td>{b.billNo ?? '—'}</td>
+                            <td>{fmtDay(b.at)}</td><td>{b.supplier ?? <span className="muted">No supplier</span>}</td><td>{b.billNo ?? '—'}{b.hasBill && <> <button type="button" className="btn sm" onClick={() => void window.api.stock.openBill(b.purchaseId).catch((e) => window.alert(e instanceof Error ? e.message : 'The bill could not be opened.'))}>View</button></>}</td>
                             <td>{b.colour} · {b.size}</td><td className="r num">{b.qty}</td>
                             {b.cost !== null && <td className="r num">{formatRupees(b.cost)}</td>}
                           </tr>

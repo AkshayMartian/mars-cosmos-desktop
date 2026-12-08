@@ -21,6 +21,7 @@ import { Stickers } from './screens/Stickers'
 import { Stock } from './screens/Stock'
 import defaultLogo from './assets/logo.svg' // shown until the downloaded logo is in the database
 import { StockIn } from './screens/StockIn'
+import { Suppliers } from './screens/Suppliers'
 import { StockOut } from './screens/StockOut'
 import { Dashboard } from './screens/Dashboard'
 import { Shell, type Alert } from './shell/Shell'
@@ -47,6 +48,7 @@ const SCREENS: Partial<Record<MenuId, (p: ScreenProps) => ReactElement>> = {
   settings: () => <Settings />,
   stickers: (p) => <Stickers intent={p.intent} />,
   stockin: (p) => <StockIn canAddProduct={p.user.role === 'owner' || p.user.role === 'manager'} onNewProduct={() => p.go('products', 'new')} onStickers={(id) => p.go('stickers', 'purchase:' + id)} />,
+  suppliers: (p) => <Suppliers onStockIn={() => p.go('stockin')} />,
   customers: (p) => <Customers user={p.user} go={p.go} />,
   dayend: () => <DayEnd />,
   stockout: (p) => <StockOut user={p.user} />,

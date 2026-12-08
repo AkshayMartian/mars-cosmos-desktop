@@ -7,7 +7,7 @@ import type { CategoryDto, NewCategoryInput, NewProductInput, ProductDetail, Pro
 import { assertTemp, promoteAs, readDataUrl, removeFile, saveTemp, slug } from '../photoStore'
 import { audit } from './auth'
 import { requireRole, current } from './session'
-import { addMove } from './stock'
+import { addMove, attachBillFile } from './stock'
 import { receiveBunches, syncPieces } from './serials'
 
 export function listCategories(): CategoryDto[] {
@@ -97,7 +97,7 @@ export function insertProduct(
   p: { name: string; brand: string; categoryId: string; trackSerials?: boolean; gstRate?: number | null; bunchSize?: number | null },
   variants: VariantSpec[],
   source: 'product' | 'import' = 'product',
-  bought?: { supplierId: string; billNo: string }
+  bought?: { supplierId: string; billNo: string; billFile?: string | null }
 ): { id: string; variantIds: string[] } {
   const db = getDb()
   const at = new Date().toISOString()
@@ -123,6 +123,7 @@ export function insertProduct(
     }
     audit(actorId, source === 'import' ? 'product_import' : 'product_create', { id: pid, variants: variantIds.length })
   })()
+  if (purchaseId && bought?.billFile) attachBillFile(purchaseId, bought.billFile)
   return { id: pid, variantIds }
 }
 
@@ -156,7 +157,12 @@ export function createProduct(input: NewProductInput): { id: string; variantIds:
   for (const colour of colours)
     for (const size of sizes)
       variants.push({ size, colour, mrp: input.mrp, salePrice: input.salePrice, cost: input.cost, qty: Math.max(0, Math.floor(Number(input.opening[`${colour}|${size}`] ?? 0))) })
-  const made = insertProduct(actor.id, { name, brand: input.brand, categoryId: input.categoryId, trackSerials: !!input.trackSerials, gstRate, bunchSize }, variants, 'product', supplierId ? { supplierId, billNo: (input.supplierBillNo ?? '').trim() } : undefined)
+  const billFile = supplierId ? input.supplierBillFile || null : null
+  if (billFile) {
+    assertTemp(billFile, true)
+    if (!variants.some((v) => v.qty > 0)) throw new Error('The supplier bill is saved with the opening stock. Type the pieces you received, or remove the bill file.')
+  }
+  const made = insertProduct(actor.id, { name, brand: input.brand, categoryId: input.categoryId, trackSerials: !!input.trackSerials, gstRate, bunchSize }, variants, 'product', supplierId ? { supplierId, billNo: (input.supplierBillNo ?? '').trim(), billFile } : undefined)
   for (const [colour, file] of photos) attachPhoto(made.id, colour, file)
   return made
 }
@@ -341,6 +347,7 @@ export function deleteProduct(id: string): void {
     shared
   if (history) throw new Error(`${p.name} has bills or stock records, so it cannot be deleted without breaking your history. Archive it instead: it is hidden from billing and stock.`)
   const files = (db.prepare('SELECT file_path AS f FROM product_photos WHERE product_id=?').all(id) as { f: string }[]).map((r) => r.f)
+  const billFiles = purchases.map((pid) => (db.prepare('SELECT bill_file AS f FROM purchases WHERE id=?').get(pid) as { f: string | null } | undefined)?.f).filter((f): f is string => !!f)
   db.transaction(() => {
     if (vids.length) {
       db.prepare(`DELETE FROM piece_events WHERE piece_id IN (SELECT id FROM pieces WHERE variant_id IN (${inV}))`).run(...vids)
@@ -355,6 +362,7 @@ export function deleteProduct(id: string): void {
     db.prepare('DELETE FROM products WHERE id=?').run(id)
   })()
   for (const f of files) if (!fileStillUsed(f)) removeFile(f)
+  for (const f of billFiles) removeFile(f)
   audit(actor.id, 'product_delete', { id, name: p.name })
 }
 

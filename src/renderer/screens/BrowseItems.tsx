@@ -42,7 +42,12 @@ function ProductTile({ p, i, onPick }: { p: ProductListRow; i: number; onPick: (
   const [photo, setPhoto] = useState<string | null>(null)
   const [detail, setDetail] = useState<ProductDetail | null>(null)
   const [colour, setColour] = useState(p.colours[0] ?? '')
-  useEffect(() => { void window.api.catalogue.photos(p.id).then((ph) => setPhoto(ph.find((x) => x.colour === colour)?.dataUrl ?? ph.find((x) => x.dataUrl)?.dataUrl ?? null), () => undefined) }, [p.id, colour])
+  useEffect(() => {
+    let stale = false
+    // only this colour's own photo: a colour without one shows the drawn garment
+    void window.api.catalogue.photos(p.id).then((ph) => { if (!stale) setPhoto(ph.find((x) => x.colour === colour)?.dataUrl ?? null) }, () => undefined)
+    return () => { stale = true }
+  }, [p.id, colour])
   // the sizes need each item's stock: read once, when the pointer first comes over the tile
   const load = () => { if (!detail) void window.api.catalogue.product(p.id).then(setDetail, () => undefined) }
   const variantFor = (size: string) => detail?.variants.find((v) => v.size === size && v.colour === colour)

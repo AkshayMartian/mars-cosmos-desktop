@@ -38,12 +38,12 @@ export function Alterations(_props: { user: StaffPublic }) {
       const out: Record<string, string | null> = {}
       for (const pr of list) {
         const ph = await window.api.catalogue.photos(pr.id).catch(() => [])
-        out[pr.name] = ph.find((x) => x.dataUrl)?.dataUrl ?? null
+        for (const x of ph) out[`${pr.name} · ${x.colour}`] = x.dataUrl
       }
       setPhotos(out)
     }, () => undefined)
   }, [])
-  const photoOf = (item: string): string | null => photos[item.split(' · ')[0] ?? item] ?? null
+  const photoOf = (item: string): string | null => photos[item.split(' · ').slice(0, 2).join(' · ')] ?? null // "Name · Colour · Size": that colour's photo
   const [tab, setTab] = useState<Tab>('open')
   const [q, setQ] = useState('')
   const [dlg, setDlg] = useState<Dlg>(null)

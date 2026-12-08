@@ -15,6 +15,7 @@ Start here to review any module. Each module has one note (copy of [_module-temp
 | [Serial numbers](serials/serials.md) | **built** (sticker scan untested) | A serial on every piece: scan pieces, bunches, return / count by serial |
 | [Print stickers](stickers/stickers.md) | **done** (labels) | Barcode labels (receipts and tags print too, see Settings) |
 | [Stock in](stock-in/stock-in.md) | **done** | Purchases and suppliers |
+| [Suppliers](suppliers/suppliers.md) | **done** | Supplier details, their bills and bill files |
 | [Stock out](stock-out/stock-out.md) | **done** | Supplier return, damage, dispatch |
 | [Stock](stock/stock.md) | **done** | Levels, history, adjust, stock count |
 | [Customers](customers/customers.md) | **done** | Profiles, consent, birthdays |
@@ -54,6 +55,7 @@ SQLite, money in integer paise, timestamps ISO-8601 text. Migrations are in `src
 | 7 | `products.gst_rate`: a GST % typed on the product (NULL = follow the category rule) |
 | 8 | `bill_lines.item_disc`: the item's own discount, kept apart from its share of the bill discount (NULL on bills made before) |
 | 9 | `categories.icon`: the "type of item" picture (a key of `GARMENTS`) shown for items without a photo; empty = guessed from the category name |
+| 10 | `suppliers.address`; `purchases.bill_file` (the supplier’s bill, a photo or PDF kept beside the product photos) |
 
 ## 8. Roles and permissions
 

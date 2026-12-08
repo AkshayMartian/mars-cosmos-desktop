@@ -72,6 +72,8 @@ export interface NewProductInput {
   /** optional: who the opening stock was bought from (and their bill no). With a supplier, the opening stock is also recorded as a purchase from them, so Stock in history and the product's "Bought from" show it */
   supplierId?: string | null
   supplierBillNo?: string
+  /** the supplier's bill file (stock:saveBill), kept on the opening-stock purchase */
+  supplierBillFile?: string | null
   /** opening stock keyed "colour|size" */
   opening: Record<string, number>
   /** photo per colour: { colour: file name returned by the photo chooser }. Optional; every colour may have its own */
@@ -112,11 +114,34 @@ export interface MoveRow {
   staff: string | null
 }
 
+/** What the Add / Edit supplier dialog sends. */
+export interface SupplierInput {
+  name: string
+  mobile?: string
+  gstin?: string
+  address?: string
+}
+
+/** One bill of a supplier, as the Suppliers screen shows it. Money is null for store staff. */
+export interface SupplierBill {
+  purchaseId: string
+  billNo: string | null
+  billDate: string | null
+  /** when it was entered */
+  at: string
+  qty: number
+  total: number | null
+  /** what was uploaded: a photo, a PDF, or nothing */
+  file: 'jpg' | 'pdf' | null
+  lines: { label: string; qty: number; cost: number | null }[]
+}
+
 export interface SupplierDto {
   id: string
   name: string
   mobile: string | null
   gstin: string | null
+  address: string | null
 }
 
 export interface StockInInput {
@@ -124,6 +149,8 @@ export interface StockInInput {
   billNo: string
   billDate: string
   lines: { variantId: string; qty: number; cost: Paise; /** pack the pieces received into bunches of this size (2 or more) */ bunchSize?: number }[]
+  /** the supplier's bill, uploaded beforehand (stock:saveBill gives the name) */
+  billFile?: string | null
   /** the same supplier bill number was already entered: save anyway (the owner confirmed) */
   allowDuplicate?: boolean
 }
@@ -140,9 +167,14 @@ export interface ProductPurchaseRow {
   size: string
   qty: number
   cost: Paise | null
+  purchaseId: string
+  supplierId: string | null
+  /** a supplier bill file is attached */
+  hasBill: boolean
 }
 
 export interface PurchaseRow {
+  hasBill: boolean
   id: string
   supplier: string | null
   billNo: string | null

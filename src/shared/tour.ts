@@ -20,6 +20,7 @@ const MENU_TEXT: Partial<Record<MenuId, { title: string; text: string }>> = {
   stockin: { title: 'Stock in', text: 'Enter what arrived from the supplier, or the stock already in the shop on day 1. Then print the stickers.' },
   stockout: { title: 'Stock out', text: 'Pieces that leave without a bill (supplier return, damage, dispatch) are scanned out here, so the count stays right.' },
   stock: { title: 'Stock', text: 'See what is in the shop, its history, and run a stock count. Differences are corrected after approval.' },
+  suppliers: { title: 'Suppliers', text: 'Each supplier\'s mobile, GSTIN and address, every bill they gave you, what was on it, and the uploaded bill file.' },
   customers: { title: 'Customers', text: 'Customer profiles, sizes, birthdays and coins. Add the mobile number at billing to build this list.' },
   reports: { title: 'Reports', text: 'Sales, GST summary, dead stock and staff commission. Export to Excel or PDF for your CA.' },
   dayend: { title: 'Day end', text: 'Count the cash, enter expenses and close the day. A backup is taken when you close.' },

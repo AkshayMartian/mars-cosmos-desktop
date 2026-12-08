@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatRupees, toPaise } from '@shared/money'
 import { DUPLICATE_PURCHASE, type PurchaseRow, type SupplierDto, type VariantSearchRow } from '@shared/catalogue'
-import { fmtDay, num, useMsg, useScanFocus } from '../ui'
+import { BillFileField, fmtDay, num, useMsg, useScanFocus, type BillFile } from '../ui'
 import { SupplierModal } from './SupplierModal'
+import { SupplierDetails } from '../components/SupplierDetails'
 
 interface Line { v: VariantSearchRow; qty: string; cost: string; bunch?: string }
 const today = (): string => {
@@ -15,6 +16,7 @@ export function StockIn({ onNewProduct, canAddProduct, onStickers }: { onNewProd
   const [supplierId, setSupplierId] = useState('')
   const [billNo, setBillNo] = useState('')
   const [billDate, setBillDate] = useState(today())
+  const [billFile, setBillFile] = useState<BillFile | null>(null)
   const [q, setQ] = useState('')
   const [results, setResults] = useState<VariantSearchRow[]>([])
   const [lines, setLines] = useState<Line[]>([])
@@ -59,7 +61,7 @@ export function StockIn({ onNewProduct, canAddProduct, onStickers }: { onNewProd
 
   async function save() {
     setBusy(true)
-    const input = { supplierId: supplierId || null, billNo, billDate, lines: lines.map((l) => ({ variantId: l.v.id, qty: num(l.qty), cost: toPaise(l.cost), ...(num(l.bunch ?? '') >= 2 ? { bunchSize: Math.floor(num(l.bunch ?? '')) } : {}) })) }
+    const input = { supplierId: supplierId || null, billNo, billDate, billFile: billFile?.file ?? null, lines: lines.map((l) => ({ variantId: l.v.id, qty: num(l.qty), cost: toPaise(l.cost), ...(num(l.bunch ?? '') >= 2 ? { bunchSize: Math.floor(num(l.bunch ?? '')) } : {}) })) }
     // the same supplier bill number again: ask before saving it twice
     const r = await run(async () => {
       try { return await window.api.stock.in(input) } catch (e) {
@@ -69,10 +71,12 @@ export function StockIn({ onNewProduct, canAddProduct, onStickers }: { onNewProd
     })
     setBusy(false)
     if (!r) return
-    setLines([]); setBillNo('')
+    setLines([]); setBillNo(''); setBillFile(null)
     await loadRecent()
     setMsg({ ok: true, text: `Saved: ${r.qty} pieces added to stock.` })
   }
+
+  const supplier = suppliers.find((s) => s.id === supplierId)
 
   return (
     <>
@@ -95,7 +99,9 @@ export function StockIn({ onNewProduct, canAddProduct, onStickers }: { onNewProd
             <button className="btn" onClick={() => setDlg(true)}>+ Supplier</button>
             <div className="f"><label htmlFor="pi-b">Supplier bill no</label><input id="pi-b" value={billNo} onChange={(e) => setBillNo(e.target.value)} /></div>
             <div className="f"><label htmlFor="pi-d">Bill date</label><input id="pi-d" type="date" value={billDate} onChange={(e) => setBillDate(e.target.value)} /></div>
+            <BillFileField value={billFile} onChange={setBillFile} onError={(text) => setMsg({ ok: false, text })} />
           </div>
+          {supplier && <SupplierDetails s={supplier} />}
           <div className="f">
             <label htmlFor="piq">Scan or search item</label>
             <input id="piq" ref={scan} onFocus={(e) => e.target.select()} className="big" autoComplete="off" autoFocus value={q} onChange={(e) => setQ(e.target.value)}
@@ -145,7 +151,10 @@ export function StockIn({ onNewProduct, canAddProduct, onStickers }: { onNewProd
             {recent.length ? recent.map((p) => (
               <div key={p.id} className="row" style={{ justifyContent: 'space-between' }}>
                 <span>{p.supplier ?? 'No supplier'} · {p.billNo ?? '—'}<br /><span className="sub">{fmtDay(p.at)} · {p.qty} pcs</span></span>
-                <button className="btn sm" onClick={() => onStickers(p.id)}>Stickers</button>
+                <span className="row" style={{ flexWrap: 'nowrap' }}>
+                  {p.hasBill && <button className="btn sm" onClick={() => void run(() => window.api.stock.openBill(p.id))}>View bill</button>}
+                  <button className="btn sm" onClick={() => onStickers(p.id)}>Stickers</button>
+                </span>
               </div>
             )) : <div className="hint">None yet.</div>}
           </div>

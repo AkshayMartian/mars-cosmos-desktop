@@ -250,5 +250,13 @@ ALTER TABLE bill_lines ADD COLUMN item_disc INTEGER;
     sql: /* sql */ `
 ALTER TABLE categories ADD COLUMN icon TEXT NOT NULL DEFAULT '';
 `
+  },
+  {
+    // supplier address, and the supplier's bill (a photo or PDF file kept beside the product photos) on each stock-in
+    version: 10,
+    sql: /* sql */ `
+ALTER TABLE suppliers ADD COLUMN address TEXT;
+ALTER TABLE purchases ADD COLUMN bill_file TEXT;
+`
   }
 ]

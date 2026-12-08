@@ -1,9 +1,10 @@
 import { likeAll } from './search'
+import { assertTemp, filePath, promoteAs, readDataUrl, removeFile, saveTemp } from '../photoStore'
 import { randomUUID } from 'node:crypto'
 import { getDb } from '../db'
 import {
   DUPLICATE_PURCHASE, variantLabel,
-  type MoveRow, type PieceScan, type ProductPurchaseRow, type PurchaseRow, type StockInInput, type StockRow, type SupplierDto, type VariantSearchRow
+  type MoveRow, type PieceScan, type ProductPurchaseRow, type PurchaseRow, type StockInInput, type StockRow, type SupplierBill, type SupplierDto, type SupplierInput, type VariantSearchRow
 } from '@shared/catalogue'
 import type {
   AdjustInput, AdjustReason, ApprovalInput, CountDto, CountLineDto, MoveFullRow, OutType, StockOutInput
@@ -101,20 +102,107 @@ export function stockHistory(variantId: string, limit = 100): MoveRow[] {
 /* ---------- suppliers & stock in ---------- */
 
 export function listSuppliers(): SupplierDto[] {
-  return getDb().prepare('SELECT id,name,mobile,gstin FROM suppliers ORDER BY name').all() as SupplierDto[]
+  return getDb().prepare('SELECT id,name,mobile,gstin,address FROM suppliers ORDER BY name').all() as SupplierDto[]
 }
 
-export function createSupplier(input: { name: string; mobile?: string; gstin?: string }): SupplierDto {
-  const actor = requireRole('owner', 'manager', 'store')
+/** What was typed about a supplier, checked and tidied. */
+function cleanSupplier(input: SupplierInput): Omit<SupplierDto, 'id'> {
   const name = input.name.trim()
   if (!name) throw new Error('Enter the supplier name.')
   const gstin = (input.gstin ?? '').trim().toUpperCase()
   if (gstin && !/^[0-9A-Z]{15}$/.test(gstin)) throw new Error('GSTIN must be 15 letters and numbers.')
   const mobile = checkMobile(input.mobile, true)
-  const s = { id: randomUUID(), name, mobile: mobile || null, gstin: gstin || null }
-  getDb().prepare('INSERT INTO suppliers (id,name,mobile,gstin) VALUES (?,?,?,?)').run(s.id, s.name, s.mobile, s.gstin)
+  const address = (input.address ?? '').trim()
+  if (address.length > 250) throw new Error('The address can be at most 250 characters.')
+  return { name, mobile: mobile || null, gstin: gstin || null, address: address || null }
+}
+
+export function createSupplier(input: SupplierInput): SupplierDto {
+  const actor = requireRole('owner', 'manager', 'store')
+  const s = { id: randomUUID(), ...cleanSupplier(input) }
+  getDb().prepare('INSERT INTO suppliers (id,name,mobile,gstin,address) VALUES (?,?,?,?,?)').run(s.id, s.name, s.mobile, s.gstin, s.address)
   audit(actor.id, 'supplier_create', { id: s.id })
   return s
+}
+
+export function updateSupplier(id: string, input: SupplierInput): SupplierDto {
+  const actor = requireRole('owner', 'manager', 'store')
+  const s = { id, ...cleanSupplier(input) }
+  const done = getDb().prepare('UPDATE suppliers SET name=?,mobile=?,gstin=?,address=? WHERE id=?').run(s.name, s.mobile, s.gstin, s.address, id)
+  if (!done.changes) throw new Error('Supplier not found.')
+  audit(actor.id, 'supplier_update', { id })
+  return s
+}
+
+/** Every bill of one supplier, newest bill date first, with its items. What the shop paid is only for the owner and manager. */
+export function supplierBills(supplierId: string): SupplierBill[] {
+  const role = requireRole('owner', 'manager', 'store').role
+  const seeCost = role === 'owner' || role === 'manager'
+  const db = getDb()
+  const bills = db
+    .prepare(
+      `SELECT id AS purchaseId,bill_no AS billNo,bill_date AS billDate,at,total,bill_file AS billFile FROM purchases
+       WHERE supplier_id=? ORDER BY COALESCE(NULLIF(bill_date,''),substr(at,1,10)) DESC, rowid DESC`
+    )
+    .all(supplierId) as { purchaseId: string; billNo: string | null; billDate: string | null; at: string; total: number; billFile: string | null }[]
+  const lines = db.prepare(
+    `SELECT pr.name,v.colour,v.size,l.qty,l.cost FROM purchase_lines l JOIN variants v ON v.id=l.variant_id JOIN products pr ON pr.id=v.product_id
+     WHERE l.purchase_id=? ORDER BY l.rowid`
+  )
+  return bills.map(({ billFile, ...b }) => {
+    const items = (lines.all(b.purchaseId) as { name: string; colour: string; size: string; qty: number; cost: number }[])
+      .map((l) => ({ label: variantLabel(l.name, l.colour, l.size), qty: l.qty, cost: seeCost ? l.cost : null }))
+    const file = billFile ? (billFile.endsWith('.pdf') ? ('pdf' as const) : ('jpg' as const)) : null
+    return { ...b, file, total: seeCost ? b.total : null, qty: items.reduce((a, l) => a + l.qty, 0), lines: items }
+  })
+}
+
+/* ---------- the supplier's bill: a photo or PDF of what they gave with the goods ---------- */
+
+const MAX_BILL_BYTES = 10_000_000 // also the most the cloud backup takes
+
+/** Keeps an uploaded bill as a temporary file until the stock-in it belongs to is saved. */
+export function saveBillBytes(bytes: Uint8Array): { file: string } {
+  requireRole('owner', 'manager', 'store')
+  const jpg = bytes instanceof Uint8Array && bytes[0] === 0xff && bytes[1] === 0xd8
+  const pdf = bytes instanceof Uint8Array && Buffer.from(bytes.subarray(0, 5)).toString('latin1') === '%PDF-'
+  if (!jpg && !pdf) throw new Error('Choose a photo or a PDF of the bill.')
+  if (bytes.length > MAX_BILL_BYTES) throw new Error('That file is too large. Use a bill file under 10 MB.')
+  return { file: saveTemp(Buffer.from(bytes), pdf ? 'pdf' : 'jpg') }
+}
+
+/** The bill photo as a picture the screen can show; null for a PDF (opened in the PC's viewer) or a file not on this PC. */
+export function billImage(purchaseId: string): string | null {
+  requireRole('owner', 'manager', 'store')
+  const row = getDb().prepare('SELECT bill_file AS f FROM purchases WHERE id=?').get(purchaseId) as { f: string | null } | undefined
+  return row?.f?.endsWith('.jpg') ? readDataUrl(row.f) : null
+}
+
+/** Adds (or replaces) the bill file of a stock-in saved earlier. */
+export function addBillFile(purchaseId: string, tmpName: string): void {
+  const actor = requireRole('owner', 'manager', 'store')
+  const row = getDb().prepare('SELECT bill_file AS f FROM purchases WHERE id=?').get(purchaseId) as { f: string | null } | undefined
+  if (!row) throw new Error('That purchase was not found.')
+  assertTemp(tmpName, true)
+  attachBillFile(purchaseId, tmpName)
+  const now = (getDb().prepare('SELECT bill_file AS f FROM purchases WHERE id=?').get(purchaseId) as { f: string }).f
+  if (row.f && row.f !== now) removeFile(row.f) // a photo replaced by a PDF, or the other way round
+  audit(actor.id, 'supplier_bill_file', { id: purchaseId })
+}
+
+/** Gives an uploaded bill its permanent name on a saved purchase. */
+export function attachBillFile(purchaseId: string, tmpName: string): void {
+  const file = promoteAs(tmpName, `bill-${purchaseId}.${tmpName.endsWith('.pdf') ? 'pdf' : 'jpg'}`)
+  getDb().prepare('UPDATE purchases SET bill_file=? WHERE id=?').run(file, purchaseId)
+}
+
+/** The bill file of a purchase on this PC, to open it. */
+export function billFilePath(purchaseId: string): string {
+  requireRole('owner', 'manager', 'store')
+  const row = getDb().prepare('SELECT bill_file AS f FROM purchases WHERE id=?').get(purchaseId) as { f: string | null } | undefined
+  const path = row?.f ? filePath(row.f) : null
+  if (!path) throw new Error('The bill file is not on this PC.')
+  return path
 }
 
 export function stockIn(input: StockInInput): { purchaseId: string; qty: number } {
@@ -132,6 +220,8 @@ export function stockIn(input: StockInInput): { purchaseId: string; qty: number 
   const billNo = input.billNo.trim()
   if (billNo && !input.allowDuplicate && db.prepare("SELECT 1 FROM purchases WHERE bill_no=? AND COALESCE(supplier_id,'')=COALESCE(?,'')").get(billNo, input.supplierId))
     throw new Error(`${DUPLICATE_PURCHASE} supplier bill ${billNo} was already entered for this supplier.`)
+
+  if (input.billFile) assertTemp(input.billFile, true) // before anything is saved
 
   const id = randomUUID()
   const at = new Date().toISOString()
@@ -153,6 +243,7 @@ export function stockIn(input: StockInInput): { purchaseId: string; qty: number 
     }
     audit(actor.id, 'stock_in', { id, qty, total })
   })()
+  if (input.billFile) attachBillFile(id, input.billFile)
   return { purchaseId: id, qty }
 }
 
@@ -162,23 +253,24 @@ export function productPurchases(productId: string, limit = 50): ProductPurchase
   const seeCost = role === 'owner' || role === 'manager' // what the shop paid is not for the counter
   const rows = getDb()
     .prepare(
-      `SELECT p.at,s.name AS supplier,p.bill_no AS billNo,v.colour,v.size,l.qty,l.cost
+      `SELECT p.at,s.name AS supplier,p.bill_no AS billNo,v.colour,v.size,l.qty,l.cost,p.id AS purchaseId,p.supplier_id AS supplierId,p.bill_file IS NOT NULL AS hasBill
        FROM purchase_lines l JOIN purchases p ON p.id=l.purchase_id JOIN variants v ON v.id=l.variant_id
        LEFT JOIN suppliers s ON s.id=p.supplier_id
        WHERE v.product_id=? ORDER BY p.at DESC, p.rowid DESC LIMIT ?`
     )
     .all(productId, limit) as ProductPurchaseRow[]
-  return rows.map((r) => ({ ...r, cost: seeCost ? r.cost : null }))
+  return rows.map((r) => ({ ...r, cost: seeCost ? r.cost : null, hasBill: !!r.hasBill }))
 }
 
 export function recentPurchases(limit = 5): PurchaseRow[] {
-  return getDb()
+  const rows = getDb()
     .prepare(
-      `SELECT p.id,s.name AS supplier,p.bill_no AS billNo,p.at,p.total,
+      `SELECT p.id,s.name AS supplier,p.bill_no AS billNo,p.at,p.total,p.bill_file IS NOT NULL AS hasBill,
               (SELECT COALESCE(SUM(qty),0) FROM purchase_lines WHERE purchase_id=p.id) AS qty
        FROM purchases p LEFT JOIN suppliers s ON s.id=p.supplier_id ORDER BY p.at DESC, p.rowid DESC LIMIT ?`
     )
     .all(limit) as PurchaseRow[]
+  return rows.map((r) => ({ ...r, hasBill: !!r.hasBill }))
 }
 
 /* ---------- stock out ---------- */

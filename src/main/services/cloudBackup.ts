@@ -78,12 +78,13 @@ export async function cloudLatest(): Promise<CloudLatest | null> {
 
 /* ---------- product photos: DigitalOcean Spaces, through signed links from the MARS server ---------- */
 
-const PHOTO_NAME = /^[A-Za-z0-9-]+\.jpg$/
+const PHOTO_NAME = /^[A-Za-z0-9-]+\.(jpg|pdf)$/ // product photos and supplier bills
+const isPdf = (f: string): boolean => f.endsWith('.pdf')
 const PARALLEL = 4
 
-/** The photo files the products use that exist on this PC (a colour that shares a file counts it once). */
+/** The product photos and supplier bill files that exist on this PC (a colour that shares a file counts it once). */
 export function localPhotoFiles(): { file: string; size: number }[] {
-  const names = (getDb().prepare('SELECT DISTINCT file_path AS f FROM product_photos').all() as { f: string }[]).map((r) => r.f)
+  const names = (getDb().prepare('SELECT DISTINCT file_path AS f FROM product_photos UNION SELECT bill_file FROM purchases WHERE bill_file IS NOT NULL').all() as { f: string }[]).map((r) => r.f)
   const out: { file: string; size: number }[] = []
   for (const f of names) {
     const size = PHOTO_NAME.test(f) ? photoSize(f) : null
@@ -107,25 +108,38 @@ const reason = (e: unknown): string => (e instanceof Error ? e.message : 'Someth
  * in the result and the next backup tries again.
  */
 export async function backupPhotos(call: <T>(step: string, body: Record<string, unknown>) => Promise<T>): Promise<CloudPhotosInfo> {
-  const files = localPhotoFiles()
+  let files = localPhotoFiles()
   if (!files.length) return { total: 0, uploaded: 0, failed: 0 }
+  let leftOut = 0 // PDF bills an older MARS server does not take yet
   try {
-    const plan = await call<{ uploads: { file: string; url: string }[]; skipped: number }>('photos/plan', { files })
+    type Plan = { uploads: { file: string; url: string }[]; skipped: number }
+    let plan: Plan
+    try { plan = await call<Plan>('photos/plan', { files }) } catch (e) {
+      const jpg = files.filter((f) => !isPdf(f.file))
+      if (jpg.length === files.length || !/expected form/.test(reason(e))) throw e
+      leftOut = files.length - jpg.length
+      files = jpg
+      plan = await call<Plan>('photos/plan', { files })
+    }
     const sizes = new Map(files.map((f) => [f.file, f.size]))
     const sent: { file: string; size: number }[] = []
     const failed = new Set<string>()
     await inParallel(plan.uploads, async (u) => {
       try {
-        const r = await fetch(u.url, { method: 'PUT', headers: { 'content-type': 'image/jpeg' }, body: new Uint8Array(readPhotoFile(u.file)), signal: AbortSignal.timeout(60_000) })
+        const r = await fetch(u.url, { method: 'PUT', headers: { 'content-type': isPdf(u.file) ? 'application/pdf' : 'image/jpeg' }, body: new Uint8Array(readPhotoFile(u.file)), signal: AbortSignal.timeout(60_000) })
         if (!r.ok) throw new Error('HTTP ' + r.status)
         sent.push({ file: u.file, size: sizes.get(u.file)! })
       } catch { failed.add(u.file) }
     })
     const done = await call<{ stored: number; failed: string[] }>('photos/done', { uploaded: sent, keep: files.map((f) => f.file) })
     for (const f of done.failed) failed.add(f)
+    const notes = [
+      failed.size ? `${failed.size} photo${failed.size === 1 ? '' : 's'} could not be uploaded. Back up again to retry.` : '',
+      leftOut ? `${leftOut} PDF bill${leftOut === 1 ? ' was' : 's were'} not saved in the cloud: the MARS server needs an update.` : ''
+    ].filter(Boolean)
     return {
-      total: files.length, uploaded: plan.skipped + done.stored, failed: failed.size,
-      ...(failed.size ? { note: `${failed.size} photo${failed.size === 1 ? '' : 's'} could not be uploaded. Back up again to retry.` } : {})
+      total: files.length + leftOut, uploaded: plan.skipped + done.stored, failed: failed.size + leftOut,
+      ...(notes.length ? { note: notes.join(' ') } : {})
     }
   } catch (e) {
     return { total: files.length, uploaded: 0, failed: files.length, note: 'Photos were not saved in the cloud: ' + reason(e) }
@@ -134,11 +148,13 @@ export async function backupPhotos(call: <T>(step: string, body: Record<string, 
 
 /** On a cloud restore: download the photos this PC does not have from Spaces. A photo that cannot be fetched is skipped (the product shows without it). */
 async function restorePhotos(rows: Row[]): Promise<{ restored: number; missing: number }> {
-  const want = [...new Set(rows.map((r) => String(r['file_path'] ?? '')))].filter((f) => PHOTO_NAME.test(f) && !hasPhotoFile(f))
+  const want = [...new Set(rows.map((r) => String(r['file_path'] ?? r['bill_file'] ?? '')))].filter((f) => PHOTO_NAME.test(f) && !hasPhotoFile(f))
   let restored = 0
+  // photos first, PDF bills in their own requests: a server that cannot give PDFs still gives every photo
+  const batches = [want.filter((f) => !isPdf(f)), want.filter(isPdf)].flatMap((list) => Array.from({ length: Math.ceil(list.length / 200) }, (_, i) => list.slice(i * 200, i * 200 + 200)))
   try {
-    for (let i = 0; i < want.length; i += 200) {
-      const r = await cloudCall<{ downloads: { file: string; url: string }[] }>('photos/urls', { files: want.slice(i, i + 200) }, 'restore from the cloud')
+    for (const batch of batches) {
+      const r = await cloudCall<{ downloads: { file: string; url: string }[] }>('photos/urls', { files: batch }, 'restore from the cloud')
       await inParallel(r.downloads, async (d) => {
         try {
           const res = await fetch(d.url, { signal: AbortSignal.timeout(60_000) })
@@ -179,7 +195,7 @@ export async function buildFromCloud(): Promise<{ file: string; backup: CloudLat
     if (rows.length !== count) throw new Error(`The cloud backup is incomplete (${table}: ${rows.length} of ${count}). Try again.`)
     data[table] = rows
   }
-  const photos = await restorePhotos(data['product_photos'] ?? [])
+  const photos = await restorePhotos([...(data['product_photos'] ?? []), ...(data['purchases'] ?? [])])
   // start from a copy of this database (same tables, current version), then replace its rows with the cloud's
   const file = join(mkdtempSync(join(tmpdir(), 'mars-cloud-')), 'cloud-restore.db')
   getDb().exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`)

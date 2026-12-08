@@ -2,7 +2,7 @@
 
 ## 1. Summary
 
-- **What it does:** records stock that arrives from a supplier. Pick the supplier, type the supplier's bill number and date, scan or search the items, set quantity and cost for each, and save. Stock goes up, each item's **cost** is updated, and the purchase is kept. Suppliers can be added on the spot.
+- **What it does:** records stock that arrives from a supplier. Pick the supplier, type the supplier's bill number and date, scan or search the items, set quantity and cost for each, and save. Stock goes up, each item's **cost** is updated, and the purchase is kept. Suppliers can be added on the spot; their details and bills are on the [Suppliers](../suppliers/suppliers.md) screen.
 - **Screen:** `StockIn` (`src/renderer/screens/StockIn.tsx`) with an *Add supplier* dialog.
 - **Who can use it:** Owner, Manager, Store staff. (Cashier: no.) **+ New product** is shown to Owner/Manager only.
 - **Status:** **done** (2026-11-12). Not included: printing stickers for the received pieces (the **Stickers** button next to each recent purchase opens Print stickers with it loaded).
@@ -14,10 +14,12 @@
 | Control | Type | What it does |
 |---|---|---|
 | **+ New product** (top right) | button (owner/manager) | Opens Products → Add product |
-| *Supplier* | dropdown | Supplier of this purchase (first supplier preselected; "— none —" allowed) |
-| **+ Supplier** | button | Opens *Add supplier*: *Name*, *Mobile*, *GSTIN*, **Cancel**, **Save** |
+| *Supplier* | dropdown | Supplier of this purchase (first supplier preselected; "— none —" allowed). The chosen supplier’s mobile, GSTIN and address show below (also on Add product, and under Bought from on Edit product) |
+| **+ Supplier** | button | Opens *Add supplier*: *Name*, *Mobile*, *GSTIN*, *Address*, **Cancel**, **Save** |
 | *Supplier bill no* | text | The supplier's invoice number (used as the stock-move reference) |
 | *Bill date* | date | Date on the supplier's bill (default today) |
+| *Supplier bill file* → **Upload bill** | file | A photo or PDF of the supplier's bill (optional, under 10 MB; photos are shrunk to 2,000 px). **✕** removes it. Also on Add product, once a supplier is chosen |
+| Recent purchases → **View bill** | button | Opens the attached bill in the PC's own viewer (also **View** under Bought from on the product) |
 | *Scan or search item* | text (auto-focus) | Type a name or scan a barcode (ours or the brand's); **Enter** adds the first match; clicking a result adds it. Message "No item found…" if nothing matches |
 | Line: *Qty* | number | Pieces received (adding the same item again adds 1) |
 | Line: *Cost ₹* | number | Cost per piece (starts from the item's last cost) |
@@ -51,7 +53,9 @@ IPC result `{ ok:true, data }` / `{ ok:false, error:"message" }`.
 
 ### `window.api.stock.addSupplier(input)` · `stock:addSupplier`
 - **Called from:** Add supplier → Save · **Roles:** owner, manager, store.
-- **Request:** `{ "name":"Om Accessories","mobile":"9909033344","gstin":"24ccccc3333c1z2" }`
+- **Request:** `{ "name":"Om Accessories","mobile":"9909033344","gstin":"24ccccc3333c1z2","address":"12 Ring Road, Surat 395002" }`
+
+`address` is optional, at most 250 characters.
 
 | Field | Type | Required | Validation |
 |---|---|---|---|
@@ -61,6 +65,15 @@ IPC result `{ ok:true, data }` / `{ ok:false, error:"message" }`.
 
 - **Response:** `{ "id":"…","name":"Om Accessories","mobile":"9909033344","gstin":"24CCCCC3333C1Z2" }`
 - **Errors:** `Enter the supplier name.` · `GSTIN must be 15 letters and numbers.` · role error. **Tables written:** `suppliers`, `audit_log` (`supplier_create`).
+
+### `window.api.stock.saveBill(bytes)` · `stock:saveBill`
+- **Called from:** Upload bill · **Roles:** owner, manager, store.
+- Takes JPEG or PDF bytes (under 10 MB), keeps them as `tmp-<uuid>.jpg|pdf` and returns `{ "file":"tmp-….pdf" }`. `stock:in` (`billFile`) or `cat:create` (`supplierBillFile`) then renames it to `bill-<purchaseId>.jpg|pdf` and stores the name in `purchases.bill_file`.
+- **Errors:** `Choose a photo or a PDF of the bill.` · `That file is too large. Use a bill file under 10 MB.`
+- **Cloud backup:** bill files are uploaded and restored with the product photos.
+
+### `window.api.stock.openBill(purchaseId)` · `stock:openBill`
+- **Roles:** owner, manager, store. Opens the file with `shell.openPath`. **Errors:** `The bill file is not on this PC.`
 
 ### `window.api.stock.in(input)` · `stock:in`
 - **Called from:** **Save stock in** · **Roles:** owner, manager, store.
@@ -143,4 +156,5 @@ INSERT INTO stock_moves (variant_id,qty,type,ref,reason,staff_id,at) VALUES (?,?
 | 2026-11-12 | Matched the design: + New product, Add supplier dialog with mobile and GSTIN, first supplier preselected, Stickers button | n/a |
 | 2026-11-12 | Scan box looks up again on Enter (fast scanners no longer race the live search) | n/a |
 | 2026-11-12 | Recent purchases ordered by time then insertion (ties) | n/a |
+| 2026-12-08 | Supplier address; supplier bill upload (photo or PDF) with View | uncommitted |
 | 2026-11-16 | Saving the same supplier bill number again asks first ("Duplicate purchase") | uncommitted |

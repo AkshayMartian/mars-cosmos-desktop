@@ -37,7 +37,7 @@
 
 **Add a product** → fill the form → Save → `catalogue.create(...)` → checks → `insertProduct`: one transaction creates the `products` row, one `variants` row per colour × size (each gets the next EAN-13 from `settings.barcode_seq`), and a `stock_moves` row of type `opening` for every cell with a quantity; then each colour's photo (if any) is moved to `<productId>-<colour>.jpg` and a `product_photos` row is written for it → audit `product_create`.
 
-**Edit** → Save changes → `catalogue.update` (name/brand/category) then, for every changed row, `catalogue.prices` → audit `product_update`, `price_change`.
+**Edit** → Save changes → `catalogue.update` (name/brand/category) then, for every changed row, `catalogue.prices` → audit `product_update`, `price_change`. On success a green **Product saved** popup shows over a blurred screen; when it closes (by itself after 1.6 s, or on a click, Enter or Esc) the screen returns to the product list; on an error you stay on the form and the message shows at the top.
 
 **Brand barcode** → leave the box → `catalogue.brandBarcode(variantId, code)` → unique check → `variants.brand_barcode`; billing, stock and counts then accept the brand's own barcode too.
 

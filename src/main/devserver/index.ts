@@ -236,7 +236,7 @@ export async function startDevServer(root: string, log: (m: string) => void = co
   }
 
   /* ---------- product photos in DigitalOcean Spaces (same as the backend's /v1/backup/cloud/photos/*) ---------- */
-  const PHOTO = /^[A-Za-z0-9-]{1,120}.jpg$/
+  const PHOTO = /^[A-Za-z0-9-]{1,120}\.(jpg|pdf)$/
   const storage = (): SpacesConfig => { if (!cfg!.spaces) throw new HttpError(503, 'Photo storage is not set up on the MARS server yet. Your data was backed up; photos stay on this PC.'); return cfg!.spaces }
   const photoList = (v: unknown, withSize: boolean): Doc[] => {
     if (!Array.isArray(v) || v.length > 5000) throw new HttpError(400, 'The backup data was not in the expected form. Update the app and try again.')

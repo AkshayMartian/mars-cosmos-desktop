@@ -17,7 +17,7 @@ import type {
 } from '@shared/billing'
 import type {
   CategoryDto, ImportPreview, ImportResult, MoveRow, NewCategoryInput, NewProductInput, PieceScan, ProductPhotoDto, ProductDetail, ProductListRow, ProductPurchaseRow, PurchaseRow,
-  StockInInput, StockRow, SupplierDto, VariantSearchRow
+  StockInInput, StockRow, SupplierBill, SupplierDto, SupplierInput, VariantSearchRow
 } from '@shared/catalogue'
 
 /** Unwraps the main process's {ok,data|error}; failures become thrown Errors with a readable message. */
@@ -180,7 +180,13 @@ const api = {
     levels: (q = '', lowOnly = false) => call<StockRow[]>('stock:levels', q, lowOnly),
     history: (variantId: string) => call<MoveRow[]>('stock:history', variantId),
     suppliers: () => call<SupplierDto[]>('stock:suppliers'),
-    addSupplier: (s: { name: string; mobile?: string; gstin?: string }) => call<SupplierDto>('stock:addSupplier', s),
+    addSupplier: (s: SupplierInput) => call<SupplierDto>('stock:addSupplier', s),
+    updateSupplier: (id: string, s: SupplierInput) => call<SupplierDto>('stock:updateSupplier', id, s),
+    supplierBills: (supplierId: string) => call<SupplierBill[]>('stock:supplierBills', supplierId),
+    saveBill: (bytes: Uint8Array) => call<{ file: string }>('stock:saveBill', bytes),
+    openBill: (purchaseId: string) => call<void>('stock:openBill', purchaseId),
+    billImage: (purchaseId: string) => call<string | null>('stock:billImage', purchaseId),
+    addBillFile: (purchaseId: string, file: string) => call<void>('stock:addBillFile', purchaseId, file),
     in: (input: StockInInput) => call<{ purchaseId: string; qty: number }>('stock:in', input),
     recent: () => call<PurchaseRow[]>('stock:recent'),
     productPurchases: (productId: string) => call<ProductPurchaseRow[]>('stock:productPurchases', productId),

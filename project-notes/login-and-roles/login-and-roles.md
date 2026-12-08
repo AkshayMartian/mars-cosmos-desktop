@@ -16,8 +16,7 @@
 | PIN dots | display | Shows how many digits are typed (at least 4 dots, grows to 6) |
 | Number pad 0–9 | buttons | Types a digit (max 6) |
 | ⌫ | button | Deletes the last digit |
-| **OK** | button | Sends the PIN. Also **Enter** on the keyboard |
-| Physical keyboard digits / Backspace / Enter | keys | Work on the pad when no text box has focus |
+| Physical keyboard digits / Backspace | keys | Work on the pad when no text box has focus. There is no OK button: the 4th digit sends the PIN |
 | Set your own PIN: *New PIN*, *Confirm new PIN* | password fields | Only shown when the account still must change its PIN (off now). Enter in *Confirm* saves |
 | **Save PIN and continue** | button | Saves the new PIN |
 | **Lock** (top bar) | button | Logs out and returns to the login screen |
@@ -28,7 +27,7 @@
 
 ## 3. Flows
 
-**Log in** → user taps a name, types the PIN, presses OK → `window.api.auth.login(staffId, pin)` → channel `auth:login` → `login()`: reads the `staff` row; if `locked_until` is in the future → locked message; verifies PIN with scrypt; wrong → `failed_attempts+1` (5th wrong sets `locked_until = now + 60 s`, resets the counter) and writes `login_failed`; right → resets counters, writes `login`, and sets the session (`setCurrent`). If `must_change_pin=1` the session is only *pending*: no action works until the PIN is changed. → tables: **read/write `staff`, write `audit_log`**.
+**Log in** → user taps a name, types the PIN (the 4th digit sends it) → `window.api.auth.login(staffId, pin)` → channel `auth:login` → `login()`: reads the `staff` row; if `locked_until` is in the future → locked message; verifies PIN with scrypt; wrong → `failed_attempts+1` (5th wrong sets `locked_until = now + 60 s`, resets the counter) and writes `login_failed`; right → resets counters, writes `login`, and sets the session (`setCurrent`). If `must_change_pin=1` the session is only *pending*: no action works until the PIN is changed. → tables: **read/write `staff`, write `audit_log`**.
 
 **Change PIN** → `window.api.auth.changePin(pin)` → `changePin()`: needs a pending login; PIN length 6 for owner, 4 for others; weak PINs refused; saves a new scrypt hash, clears `must_change_pin`, makes the session active → **write `staff`, `audit_log` (`pin_change`)**.
 
@@ -56,7 +55,7 @@ All calls return `{ ok:true, data }` or `{ ok:false, error:"message" }` at the I
 - **Example:** four tiles: Owner, Manager, Cashier, Store staff.
 
 ### `window.api.auth.login(staffId, pin)` · channel `auth:login`
-- **Called from:** Login → OK · **Roles:** anyone.
+- **Called from:** Login, on the 4th digit · **Roles:** anyone.
 - **Request:** `{ "staffId":"3b6f…", "pin":"1111" }`
 
 | Field | Type | Required | Validation |

@@ -39,7 +39,7 @@ export interface AppInfo {
 
 export type MenuId =
   | 'dashboard' | 'billing' | 'bills' | 'returns' | 'alterations'
-  | 'products' | 'stickers' | 'stockin' | 'stockout' | 'stock'
+  | 'products' | 'stickers' | 'stockin' | 'stockout' | 'stock' | 'suppliers'
   | 'customers' | 'reports' | 'dayend' | 'settings'
 
 export const MENU: { id: MenuId; label: string; key?: string; roles: Role[]; group: number }[] = [
@@ -53,6 +53,7 @@ export const MENU: { id: MenuId; label: string; key?: string; roles: Role[]; gro
   { id: 'stockin', label: 'Stock in', roles: ['owner', 'manager', 'store'], group: 2 },
   { id: 'stockout', label: 'Stock out', roles: ['owner', 'manager', 'store'], group: 2 },
   { id: 'stock', label: 'Stock', roles: ['owner', 'manager', 'store'], group: 2 },
+  { id: 'suppliers', label: 'Suppliers', roles: ['owner', 'manager', 'store'], group: 2 },
   { id: 'customers', label: 'Customers', roles: ['owner', 'manager', 'cashier'], group: 3 },
   { id: 'reports', label: 'Reports', roles: ['owner', 'manager'], group: 3 },
   { id: 'dayend', label: 'Day end', roles: ['owner', 'manager', 'cashier'], group: 3 },
@@ -63,7 +64,7 @@ export const MENU: { id: MenuId; label: string; key?: string; roles: Role[]; gro
  * Menu items switched on right now. The others stay defined in MENU above but are hidden until their
  * milestone is ready: add an id here to show it (and register its screen in renderer/App.tsx).
  */
-export const ENABLED: MenuId[] = ['dashboard', 'billing', 'bills', 'returns', 'alterations', 'products', 'stickers', 'stockin', 'stockout', 'stock', 'customers', 'dayend', 'reports', 'settings']
+export const ENABLED: MenuId[] = ['dashboard', 'billing', 'bills', 'returns', 'alterations', 'products', 'stickers', 'stockin', 'stockout', 'stock', 'suppliers', 'customers', 'dayend', 'reports', 'settings']
 
 export const menuFor = (role: Role) => MENU.filter((m) => ENABLED.includes(m.id) && m.roles.includes(role))
 

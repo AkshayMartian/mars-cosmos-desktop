@@ -106,7 +106,8 @@ function ProductCard({ p, i, canEdit, onOpen }: { p: ProductListRow; i: number; 
     return () => { stale = true }
   }, [p.id])
 
-  const photo = (colour && photos[colour]) || photos[p.colours.find((c) => photos[c]) ?? ''] || null
+  // a chosen colour shows only its own photo; "all colours" shows the first photo there is
+  const photo = (colour ? photos[colour] : photos[p.colours.find((c) => photos[c]) ?? '']) ?? null
   const sizes = p.sizes.map((size) => {
     const vs = p.variants.filter((v) => v.size === size && (!colour || v.colour === colour))
     return { size, stock: vs.reduce((a, v) => a + Math.max(0, v.stock), 0), low: vs.some((v) => v.stock <= v.minStock) }

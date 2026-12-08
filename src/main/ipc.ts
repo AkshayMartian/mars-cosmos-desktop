@@ -1,5 +1,5 @@
 import { cloudBackupNow, cloudLatest } from './services/cloudBackup'
-import { ipcMain } from 'electron'
+import { ipcMain, shell } from 'electron'
 import { chooseImportFile, saveImportTemplate } from './dialogs'
 import { changePin, listActiveStaff, login, logout } from './services/auth'
 import * as licence from './services/licence'
@@ -181,6 +181,15 @@ export function registerIpc(): void {
   h('stock:history', stock.stockHistory)
   h('stock:suppliers', stock.listSuppliers)
   h('stock:addSupplier', stock.createSupplier)
+  h('stock:updateSupplier', stock.updateSupplier)
+  h('stock:supplierBills', stock.supplierBills)
+  h('stock:billImage', stock.billImage)
+  h('stock:addBillFile', stock.addBillFile)
+  h('stock:saveBill', stock.saveBillBytes)
+  h('stock:openBill', async (purchaseId: string) => {
+    const problem = await shell.openPath(stock.billFilePath(purchaseId)) // opens in the PC's own photo or PDF viewer
+    if (problem) throw new Error('The bill could not be opened. Check that this PC has a viewer for it.')
+  })
   h('stock:in', stock.stockIn)
   h('stock:recent', stock.recentPurchases)
   h('stock:productPurchases', stock.productPurchases)

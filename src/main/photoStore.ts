@@ -14,7 +14,7 @@ export function setPhotoDir(d: string): void {
   mkdirSync(dir, { recursive: true })
 }
 
-const SAFE = /^[A-Za-z0-9-]+\.jpg$/ // file names only, never paths
+const SAFE = /^[A-Za-z0-9-]+\.(jpg|pdf)$/ // file names only, never paths (.pdf: supplier bills)
 
 /** "Dark Blue" → "dark-blue"; always safe in a file name. */
 export function slug(text: string): string {
@@ -22,22 +22,22 @@ export function slug(text: string): string {
   return s || 'colour'
 }
 
-export function saveTemp(jpeg: Buffer): string {
-  const name = `tmp-${randomUUID()}.jpg`
-  writeFileSync(join(dir, name), jpeg)
+export function saveTemp(bytes: Buffer, ext: 'jpg' | 'pdf' = 'jpg'): string {
+  const name = `tmp-${randomUUID()}.${ext}`
+  writeFileSync(join(dir, name), bytes)
   return name
 }
 
 /** Throws unless this is a photo the chooser really made (checked before anything is saved, so nothing is half-done). */
-export function assertTemp(tmpName: string): void {
-  if (!SAFE.test(tmpName) || !tmpName.startsWith('tmp-')) throw new Error('That photo is not valid. Choose it again.')
+export function assertTemp(tmpName: string, pdfOk = false): void {
+  if (!SAFE.test(tmpName) || !tmpName.startsWith('tmp-') || (!pdfOk && !tmpName.endsWith('.jpg'))) throw new Error('That photo is not valid. Choose it again.')
   if (!existsSync(join(dir, tmpName))) throw new Error('The chosen photo was not found. Choose it again.')
 }
 
 /** Give a chosen (temporary) photo its permanent name, replacing any file already called that. */
 export function promoteAs(tmpName: string, finalName: string): string {
   if (!SAFE.test(finalName) || finalName.startsWith('tmp-')) throw new Error('That photo is not valid. Choose it again.')
-  assertTemp(tmpName)
+  assertTemp(tmpName, finalName.endsWith('.pdf'))
   renameSync(join(dir, tmpName), join(dir, finalName))
   return finalName
 }
@@ -57,6 +57,9 @@ export function writePhotoFile(name: string, bytes: Buffer): void {
   if (!SAFE.test(name) || name.startsWith('tmp-')) throw new Error('That photo name is not valid.')
   writeFileSync(join(dir, name), bytes)
 }
+
+/** Where a kept file is on this PC, or null when it is not there. */
+export function filePath(name: string): string | null { return SAFE.test(name) && existsSync(join(dir, name)) ? join(dir, name) : null }
 
 export function removeFile(name: string): void {
   if (SAFE.test(name)) rmSync(join(dir, name), { force: true })

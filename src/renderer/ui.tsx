@@ -62,6 +62,24 @@ export function useMsg() {
 }
 
 const MAX_PHOTO_PX = 1200
+const MAX_BILL_PX = 2000 // a bill must stay readable
+
+/** Decodes a picture with the browser engine (camera rotation respected), shrinks it to `max` px and returns JPEG bytes. */
+async function toJpeg(f: File, max: number): Promise<Uint8Array> {
+  const bmp = await createImageBitmap(f)
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(bmp.width * k))
+  canvas.height = Math.max(1, Math.round(bmp.height * k))
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = '#fff' // transparent PNGs become white, not black
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height)
+  bmp.close()
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', 0.85))
+  if (!blob) throw new Error('encode failed')
+  return new Uint8Array(await blob.arrayBuffer())
+}
 
 /**
  * Opens the file picker, decodes the picture with the browser engine (JPG, PNG, WebP, BMP, GIF, AVIF; camera
@@ -78,19 +96,7 @@ export function pickPhoto(): Promise<{ file: string; dataUrl: string; name: stri
       if (!f) return resolve(null)
       let jpeg: Uint8Array
       try {
-        const bmp = await createImageBitmap(f)
-        const k = Math.min(1, MAX_PHOTO_PX / Math.max(bmp.width, bmp.height))
-        const canvas = document.createElement('canvas')
-        canvas.width = Math.max(1, Math.round(bmp.width * k))
-        canvas.height = Math.max(1, Math.round(bmp.height * k))
-        const ctx = canvas.getContext('2d')!
-        ctx.fillStyle = '#fff' // transparent PNGs become white, not black
-        ctx.fillRect(0, 0, canvas.width, canvas.height)
-        ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height)
-        bmp.close()
-        const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', 0.85))
-        if (!blob) throw new Error('encode failed')
-        jpeg = new Uint8Array(await blob.arrayBuffer())
+        jpeg = await toJpeg(f, MAX_PHOTO_PX)
       } catch {
         return reject(new Error('That file could not be read as a photo. Choose a JPG, PNG or WebP picture.'))
       }
@@ -98,6 +104,46 @@ export function pickPhoto(): Promise<{ file: string; dataUrl: string; name: stri
     }
     input.click()
   })
+}
+
+export interface BillFile { file: string; name: string }
+
+/** Asks for a photo or PDF of a supplier bill and uploads it as a temporary file. Nothing happens if the picker is cancelled. */
+export function pickBillFile(onPicked: (v: BillFile) => void, onError: (text: string) => void): void {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = 'image/*,application/pdf'
+  input.onchange = async () => {
+    const f = input.files?.[0]
+    if (!f) return
+    let bytes: Uint8Array
+    try {
+      bytes = f.type === 'application/pdf' || /\.pdf$/i.test(f.name) ? new Uint8Array(await f.arrayBuffer()) : await toJpeg(f, MAX_BILL_PX)
+    } catch {
+      return onError('That file could not be read. Choose a JPG, PNG or PDF of the bill.')
+    }
+    try { onPicked({ ...(await window.api.stock.saveBill(bytes)), name: f.name }) } catch (e) { onError(e instanceof Error ? e.message : 'The bill could not be uploaded.') }
+  }
+  input.click()
+}
+
+/** The "Supplier bill file" box: a photo or a PDF of the bill, uploaded now and kept when the stock is saved. */
+export function BillFileField({ value, onChange, onError, disabled }: { value: BillFile | null; onChange: (v: BillFile | null) => void; onError: (text: string) => void; disabled?: boolean }) {
+  const pick = () => pickBillFile(onChange, onError)
+  return (
+    <div className="f">
+      <label>Supplier bill file</label>
+      <div className="row" style={{ alignItems: 'center', flexWrap: 'nowrap' }}>
+        <button type="button" className="btn" disabled={disabled} onClick={pick}>{value ? 'Change file' : 'Upload bill'}</button>
+        {value && !disabled && (
+          <>
+            <span className="sub" title={value.name} style={{ maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value.name}</span>
+            <button type="button" className="btn sm" aria-label="Remove bill file" onClick={() => onChange(null)}>✕</button>
+          </>
+        )}
+      </div>
+    </div>
+  )
 }
 
 export const num = (s: string): number => (s.trim() === '' ? 0 : Number(s))

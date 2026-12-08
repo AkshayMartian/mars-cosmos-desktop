@@ -1,10 +1,15 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { existsSync, mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setPhotoDir } from '../photoStore'
+import { localPhotoFiles } from './cloudBackup'
 import { getDb, openDb } from '../db'
 import { changePin, login } from './auth'
 import { archiveProduct, createCategory, createProduct, deleteCategory, deleteProduct, getProduct, listCategories, listProducts, restoreProduct, setBrandBarcode, setCategoryIcon, updatePrices } from './catalogue'
 import { setCurrent } from './session'
 import { sellableByIds } from './billing'
-import { createSupplier, productPurchases, recentPurchases, searchVariants, stockHistory, stockIn, stockLevels } from './stock'
+import { addBillFile, billFilePath, billImage, createSupplier, listSuppliers, supplierBills, updateSupplier, saveBillBytes, productPurchases, recentPurchases, searchVariants, stockHistory, stockIn, stockLevels } from './stock'
 
 const staffId = (role: string) => (getDb().prepare('SELECT id FROM staff WHERE role=?').get(role) as { id: string }).id
 const as = (role: string) => setCurrent(staffId(role))
@@ -136,6 +141,51 @@ describe('stock in', () => {
     as('cashier')
     expect(productPurchases(v.productId)[1]).toMatchObject({ supplier: 'Om Accessories', cost: null })
   })
+  it('a supplier shows only their own bills with items, newest bill date first; money only for the owner and manager', () => {
+    as('owner')
+    const v = getProduct(createProduct(shirt()).id).variants[0]!
+    const sup = createSupplier({ name: 'Om Accessories' })
+    const other = createSupplier({ name: 'Shree Textiles' })
+    stockIn({ supplierId: sup.id, billNo: 'OM/2', billDate: '2026-11-20', lines: [{ variantId: v.id, qty: 2, cost: 60_000 }] })
+    stockIn({ supplierId: sup.id, billNo: 'OM/1', billDate: '2026-11-01', lines: [{ variantId: v.id, qty: 4, cost: 50_000 }] })
+    stockIn({ supplierId: other.id, billNo: 'ST/1', billDate: '2026-11-25', lines: [{ variantId: v.id, qty: 1, cost: 10_000 }] })
+    const r = supplierBills(sup.id)
+    expect(r.map((b) => b.billNo)).toEqual(['OM/2', 'OM/1'])
+    expect(r[1]).toMatchObject({ qty: 4, total: 200_000, file: null, lines: [{ qty: 4, cost: 50_000 }] })
+    as('store')
+    expect(supplierBills(sup.id)[1]).toMatchObject({ qty: 4, total: null, lines: [{ cost: null }] })
+    as('cashier')
+    expect(() => supplierBills(sup.id)).toThrow()
+  })
+  it('a bill file can be added to an old stock-in, shown as a picture, and replaced by a PDF', () => {
+    setPhotoDir(mkdtempSync(join(tmpdir(), 'bill-')))
+    as('owner')
+    const v = getProduct(createProduct(shirt()).id).variants[0]!
+    const sup = createSupplier({ name: 'BB' })
+    const { purchaseId } = stockIn({ supplierId: sup.id, billNo: 'S1', billDate: '', lines: [{ variantId: v.id, qty: 1, cost: 100 }] })
+    expect(billImage(purchaseId)).toBeNull()
+    addBillFile(purchaseId, saveBillBytes(new Uint8Array([0xff, 0xd8, 0xff, 0xd9])).file)
+    expect(supplierBills(sup.id)[0]).toMatchObject({ file: 'jpg' })
+    expect(billImage(purchaseId)).toMatch(/^data:image\/jpeg;base64,/)
+    const photo = billFilePath(purchaseId)
+    addBillFile(purchaseId, saveBillBytes(new TextEncoder().encode('%PDF-1.4 x')).file)
+    expect(supplierBills(sup.id)[0]).toMatchObject({ file: 'pdf' })
+    expect(billImage(purchaseId)).toBeNull()
+    expect(existsSync(photo)).toBe(false)
+    expect(() => addBillFile('nope', 'tmp-x.jpg')).toThrow('That purchase was not found.')
+    as('cashier')
+    expect(() => billImage(purchaseId)).toThrow()
+  })
+  it('a saved supplier can be changed, with the same checks as a new one', () => {
+    as('store')
+    const sup = createSupplier({ name: 'Om Accessories' })
+    updateSupplier(sup.id, { name: 'Om Traders', mobile: '9909033344', gstin: '24ccccc3333c1z2', address: '12 Ring Road, Surat' })
+    expect(listSuppliers()).toEqual([{ id: sup.id, name: 'Om Traders', mobile: '9909033344', gstin: '24CCCCC3333C1Z2', address: '12 Ring Road, Surat' }])
+    expect(() => updateSupplier(sup.id, { name: ' ' })).toThrow('Enter the supplier name.')
+    expect(() => updateSupplier('nope', { name: 'X' })).toThrow('Supplier not found.')
+    as('cashier')
+    expect(() => updateSupplier(sup.id, { name: 'X' })).toThrow()
+  })
   it('opening stock with a supplier is saved as a purchase from them and shows under Bought from', () => {
     as('store')
     const sup = createSupplier({ name: 'Om Accessories' })
@@ -228,5 +278,38 @@ describe('stock in', () => {
     createProduct(shirt())
     // opening stock is Blue|S 5, White|M 3, the other two 0; minimum is 2
     expect(stockLevels('', true).map((r) => r.qty)).toEqual([0, 0])
+  })
+})
+
+describe('supplier address and bill file', () => {
+  const pdf = new TextEncoder().encode('%PDF-1.4 test bill')
+  beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setPhotoDir(mkdtempSync(join(tmpdir(), 'bills-'))); setCurrent(null); as('owner') })
+
+  it('keeps the address', () => {
+    createSupplier({ name: 'Om', address: '  12 Ring Road, Surat  ' })
+    expect(listSuppliers()[0]).toMatchObject({ name: 'Om', address: '12 Ring Road, Surat' })
+    expect(() => createSupplier({ name: 'X', address: 'a'.repeat(251) })).toThrow('250 characters')
+  })
+
+  it('keeps the uploaded bill on the opening-stock purchase and removes it with the product', () => {
+    const sup = createSupplier({ name: 'Om' })
+    const cat = listCategories()[0]!
+    const input = { name: 'Shirt A', brand: '', categoryId: cat.id, mrp: 100_000, salePrice: 100_000, cost: 50_000, sizes: ['M'], colours: ['Blue'], supplierId: sup.id }
+    expect(() => createProduct({ ...input, opening: {}, supplierBillFile: saveBillBytes(pdf).file })).toThrow('opening stock')
+    const made = createProduct({ ...input, opening: { 'Blue|M': 3 }, supplierBillFile: saveBillBytes(pdf).file })
+    const bought = productPurchases(made.id)[0]!
+    expect(bought.hasBill).toBe(true)
+    expect(recentPurchases()[0]!.hasBill).toBe(true)
+    const path = billFilePath(bought.purchaseId)
+    expect(path.endsWith(`bill-${bought.purchaseId}.pdf`)).toBe(true)
+    expect(localPhotoFiles().map((f) => f.file)).toContain(`bill-${bought.purchaseId}.pdf`) // goes to the cloud backup
+    deleteProduct(made.id)
+    expect(existsSync(path)).toBe(false)
+  })
+
+  it('refuses a file that is not a photo or PDF, and cashiers', () => {
+    expect(() => saveBillBytes(new TextEncoder().encode('hello'))).toThrow('photo or a PDF')
+    as('cashier')
+    expect(() => saveBillBytes(pdf)).toThrow('not allowed')
   })
 })

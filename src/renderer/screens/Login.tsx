@@ -41,6 +41,9 @@ export function Login({ logo, onDone }: { logo?: string; onDone: (s: StaffPublic
     onDone(r.staff)
   }
 
+  // No OK button: the 4th digit signs in.
+  useEffect(() => { if (sel && !newPin && !forgot && pin.length === len) void submit(pin) }, [pin]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Physical keyboard on the PIN pad (only while no text box has focus).
   useEffect(() => {
     if (!sel || newPin) return
@@ -48,7 +51,6 @@ export function Login({ logo, onDone }: { logo?: string; onDone: (s: StaffPublic
       if (/INPUT|SELECT|TEXTAREA/.test((document.activeElement?.tagName ?? ''))) return
       if (/^\d$/.test(e.key)) setPin((p) => (p.length < 4 ? p + e.key : p))
       else if (e.key === 'Backspace') setPin((p) => p.slice(0, -1))
-      else if (e.key === 'Enter') void submit()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -91,9 +93,9 @@ export function Login({ logo, onDone }: { logo?: string; onDone: (s: StaffPublic
             <div className={`dots${err ? ' err' : ''}`} key={err} aria-label="PIN entered">{Array.from({ length: Math.max(4, pin.length) }, (_, i) => <i key={i} className={i < pin.length ? 'on' : ''} />)}</div>
             <div className="pad">
               {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => <button key={n} onClick={() => setPin((p) => (p.length < 4 ? p + n : p))}>{n}</button>)}
-              <button aria-label="Delete" onClick={() => setPin((p) => p.slice(0, -1))}>⌫</button>
+              <span />
               <button onClick={() => setPin((p) => (p.length < 4 ? p + '0' : p))}>0</button>
-              <button className="ok" onClick={() => void submit()}>OK</button>
+              <button aria-label="Delete" onClick={() => setPin((p) => p.slice(0, -1))}>⌫</button>
             </div>
           </>
         ) : <p className="sub" style={{ textAlign: 'center' }}>Tap your name, then type your PIN (keyboard works too).</p>}
