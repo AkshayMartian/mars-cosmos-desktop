@@ -470,7 +470,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
 
           <BillPreview amountsOnly cart={cart} charges={charges} totals={totals} scheme={scheme} gstTotal={gstTotal} coinsN={coinsN} customer={null} label="Total" />
           {approval.current && <span className="chip good">Approved by {ctx?.approvers.find((a) => a.id === approval.current?.staffId)?.name}</span>}
-          <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+          <div className="row cacts" style={{ gap: 6, flexWrap: 'nowrap' }}>
             <button className="btn grow" onClick={() => void hold()}>Hold</button>
             <button className="btn grow" onClick={() => setDlg({ t: 'disc' })}>Discount{totals.billDisc > 0 || coinsN > 0 ? ' ✓' : ''}</button>
             <button className="btn grow" title="Clear the bill (Esc)" onClick={clearBill}>Clear</button>
