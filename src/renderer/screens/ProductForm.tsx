@@ -4,6 +4,8 @@ import { formatRupees, toPaise, cleanAmountInput, discountedPrice, type Discount
 import type { CategoryDto, ProductDetail, ProductPhotoDto, ProductPurchaseRow, SupplierDto } from '@shared/catalogue'
 import { SupplierModal } from './SupplierModal'
 import { Garment } from '../components/Garment'
+import { ChipSelect } from '../components/ChipSelect'
+import { colourOf } from '../colourDot'
 import { BillFileField, type BillFile, fmtDay, Modal, num, pickPhoto, useMsg } from '../ui'
 import { SavedPopup } from '../components/SavedPopup'
 import { SupplierDetails } from '../components/SupplierDetails'
@@ -47,10 +49,22 @@ function PhotosPanel({ rows, editable, onAdd, onRemove, children, bare, kind }: 
   )
 }
 
+/** Ready choices for the Sizes and Colours boxes; the ones the shop has already used are added to them. */
+const SIZE_CHOICES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '28', '30', '32', '34', '36', '38', '40', '42', '44', '6', '7', '8', '9', '10', '11', 'Free']
+const COLOUR_CHOICES = ['Black', 'White', 'Blue', 'Navy', 'Sky', 'Grey', 'Red', 'Maroon', 'Green', 'Olive', 'Yellow', 'Mustard', 'Orange', 'Pink', 'Purple', 'Brown', 'Tan', 'Beige', 'Cream', 'Multi']
+const withUsed = (ready: string[], used: string[]): string[] => {
+  const known = new Set(ready.map((x) => x.toLowerCase()))
+  return [...ready, ...used.filter((u) => u && !known.has(u.toLowerCase()) && !!known.add(u.toLowerCase()))]
+}
+
 const split = (s: string): string[] => [...new Set(s.split(',').map((x) => x.trim()).filter(Boolean))]
 
 export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone: (notice?: string, stickers?: string[]) => void; backLabel?: string }) {
   const [cats, setCats] = useState<CategoryDto[]>([])
+  const [used, setUsed] = useState<{ sizes: string[]; colours: string[] }>({ sizes: [], colours: [] })
+  useEffect(() => {
+    void window.api.catalogue.products('').then((list) => setUsed({ sizes: list.flatMap((x) => x.sizes), colours: list.flatMap((x) => x.colours) }), () => undefined)
+  }, [])
   const [f, setF] = useState({ name: '', internalName: '', brand: '', categoryId: '', mrp: '', sale: '', cost: '', sizes: 'S, M, L, XL', colours: 'Blue' })
   /** discount on the MRP: while one is typed it decides the sale price */
   const [discKind, setDiscKind] = useState<DiscountKind>('percent')
@@ -166,9 +180,9 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
           {discError
             ? <div className="hint" role="alert" style={{ color: 'var(--bad-ink)' }}>{discError}</div>
             : discounted !== null && <div className="hint">{formatRupees(toPaise(f.mrp) - discounted)} off the MRP: it sells at <b>{formatRupees(discounted)}</b>.</div>}
-          <div className="row">
-            <div className="f"><label htmlFor="e-sizes">Sizes (comma separated)</label><input id="e-sizes" value={f.sizes} onChange={set('sizes')} /></div>
-            <div className="f"><label htmlFor="e-cols">Colours (comma separated)</label><input id="e-cols" value={f.colours} onChange={set('colours')} /></div>
+          <div className="row" style={{ alignItems: 'flex-start' }}>
+            <ChipSelect id="e-sizes" label="Sizes" placeholder="Choose or type a size" value={sizes} options={withUsed(SIZE_CHOICES, used.sizes)} onChange={(v) => setF((x) => ({ ...x, sizes: v.join(', ') }))} />
+            <ChipSelect id="e-cols" label="Colours" placeholder="Choose or type a colour" value={colours} options={withUsed(COLOUR_CHOICES, used.colours)} dot={colourOf} onChange={(v) => setF((x) => ({ ...x, colours: v.join(', ') }))} />
           </div>
           <div className="hint" style={{ marginTop: 4 }}>Every piece gets its own serial number. Stickers carry the barcode and the serial, so Billing scans each piece and a piece cannot be sold twice.</div>
           <h2>Opening stock</h2>
