@@ -457,6 +457,7 @@ a.btn{text-decoration:none;color:inherit}a.btn.p{color:var(--on-pri)}
 .sc{animation:fadeUp .42s var(--ease) backwards;animation-delay:calc(var(--i,0)*50ms)}
 .sc .ph{height:190px;border-radius:calc(var(--r) - 8px);background:var(--tile-bg);display:grid;place-items:center;overflow:hidden;color:var(--muted)}
 .sc .ph img{width:100%;height:100%;object-fit:cover}
+.sc .ph>svg{width:170px;height:170px}
 .sc .ph .phzoom{width:100%;height:100%;min-height:0;padding:0;border:0;background:none;cursor:zoom-in;overflow:hidden}
 .zoomph{display:block;max-width:100%;max-height:75vh;margin:0 auto;object-fit:contain;border-radius:14px}
 .sws{display:flex;align-items:center;gap:6px;margin:8px 0}
@@ -542,7 +543,7 @@ a.btn{text-decoration:none;color:inherit}a.btn.p{color:var(--on-pri)}
 [data-theme=pill] .panel .prod{background:var(--soft)}
 .prod .ph{aspect-ratio:1/0.9;border-radius:calc(var(--r) - 8px);display:grid;place-items:center;background:var(--tile-bg);position:relative;overflow:hidden;color:var(--muted)}
 .prod .ph img{width:100%;height:100%;object-fit:cover;transition:transform .3s}.prod:hover .ph img,.prod:hover .ph>svg{transform:scale(1.07) rotate(-1deg)}
-.prod .ph>svg{transition:transform .3s}
+.prod .ph>svg,.fly>svg{width:84%;height:auto;transition:transform .3s}
 .prod .nm{font-weight:800;margin:6px 4px 0}
 .prod .pr{display:flex;align-items:center;padding:0 4px 2px;font-weight:800;gap:6px}
 .badge{position:absolute;top:8px;left:8px;background:var(--accent);color:var(--on-accent);font-size:10px;font-weight:800;padding:3px 8px;border-radius:99px;z-index:2}

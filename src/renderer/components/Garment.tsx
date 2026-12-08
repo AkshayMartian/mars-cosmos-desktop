@@ -1,6 +1,7 @@
-import { GARMENTS, isGarment } from '@shared/garments'
+import { GARMENTS, isGarment, type GarmentKey } from '@shared/garments'
+import { colourOf } from '../colourDot'
 
-/** A drawn garment (flat, light grey) for items without a photo. The shapes are fixed strings from this file, never user text. */
+/** A drawn garment (flat, in colour) for items without a photo. The shapes are fixed strings from this file, never user text. */
 function shade(hex: string, p: number): string {
   const n = parseInt(hex.slice(1), 16)
   let r = n >> 16, g = (n >> 8) & 255, b = n & 255
@@ -40,8 +41,18 @@ function shapes(kind: string, c: string): string {
   }
 }
 
-/** The picture of one type of item; `colour` is the garment colour (neutral grey by default). */
-export function Garment({ kind, size = 64, colour = '#CDCDD4' }: { kind?: string | null; size?: number; colour?: string }) {
+/** The colour of each type of item when the item's own colour is not known. */
+const DEFAULTS: Record<GarmentKey, string> = {
+  shirt: '#4C7BD9', tee: '#F26B3A', jeans: '#3F6EA8', trouser: '#C49A6C', shorts: '#2FA58E', kurta: '#D9485F',
+  jacket: '#3E8E5E', shoe: '#E0503F', belt: '#9A5B34', wallet: '#B5703F', watch: '#4A58B8', goggles: '#7C4DE0', other: '#2F9FB0'
+}
+const UNKNOWN = colourOf('')
+
+/** The picture of one type of item; `colour` is the item's colour name ("Navy"), if it has one. */
+export function Garment({ kind, size = 64, colour }: { kind?: string | null; size?: number; colour?: string }) {
   const k = kind && isGarment(kind) ? kind : 'other'
-  return <svg viewBox="0 0 100 100" width={size} height={size} role="img" aria-label={GARMENTS.find((g) => g.key === k)?.label} dangerouslySetInnerHTML={{ __html: shapes(k, colour) }} />
+  const own = colour ? colourOf(colour) : ''
+  // the shading needs a #rrggbb value, so a name with no known one (or "multi") gets the type's colour
+  const fill = /^#[0-9a-f]{6}$/i.test(own) && own !== UNKNOWN ? own : DEFAULTS[k]
+  return <svg viewBox="0 0 100 100" width={size} height={size} role="img" aria-label={GARMENTS.find((g) => g.key === k)?.label} dangerouslySetInnerHTML={{ __html: shapes(k, fill) }} />
 }

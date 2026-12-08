@@ -284,6 +284,7 @@ INSERT INTO payments (bill_id,mode,amount) VALUES (?,?,?);
 | 2026-11-17 | Found in a full test: Hold → Resume lost the customer, bill discount and salesperson (now kept); receipt and cash drawer now run by themselves after Save when a receipt printer is chosen; WhatsApp bill link needs the customer's WhatsApp consent | uncommitted |
 | 2026-11-17 | Barcode scanner fix: when the scan box has lost focus (after a click on a button or empty space) a typed digit or letter now goes to the scan box (also on Print stickers, Stock in, Stock out, Stock count); an unknown barcode empties the box so the next scan is not glued onto it; Enter reads the box's own value | uncommitted |
 | 2026-11-17 | Receipt no longer prints when the bill is saved: it prints only when staff press Print receipt (`print:afterSale` removed). Printed receipt text is now bold black so it is not faint on thermal paper | uncommitted |
+| 2026-12-08 | A customer must be selected before payment: without one, Confirm payment (F9) opens the customer picker | uncommitted |
 
 ## 2026-11-23: customer search and discounts shown apart
 

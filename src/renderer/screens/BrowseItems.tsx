@@ -66,7 +66,7 @@ function ProductTile({ p, i, onPick }: { p: ProductListRow; i: number; onPick: (
     <div className="card prod lift" style={{ '--i': i } as CSSProperties} onMouseEnter={load} onFocus={load}>
       <div className="ph">
         {p.stock <= 3 && <span className="badge">Low</span>}
-        {photo ? <img src={photo} alt="" /> : <Garment kind={p.categoryIcon} size={96} />}
+        {photo ? <img src={photo} alt="" /> : <Garment kind={p.categoryIcon} colour={colour} size={96} />}
         <div className="szs">
           {p.sizes.map((s) => {
             const v = variantFor(s)

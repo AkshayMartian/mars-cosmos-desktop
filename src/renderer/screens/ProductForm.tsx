@@ -26,7 +26,7 @@ function PhotosPanel({ rows, editable, onAdd, onRemove, children, bare, kind }: 
         <div className="photo-rows">
           {rows.map((r) => (
             <div className="photo-row" key={r.colour}>
-              <div className="thumb">{r.dataUrl ? <img src={r.dataUrl} alt={`${r.colour} photo`} /> : kind ? <Garment kind={kind} size={34} /> : null}</div>
+              <div className="thumb">{r.dataUrl ? <img src={r.dataUrl} alt={`${r.colour} photo`} /> : kind ? <Garment kind={kind} colour={r.colour} size={34} /> : null}</div>
               <div className="photo-name">
                 <b>{r.colour}</b>
                 <div className="sub" title={r.fileName ?? undefined}>{r.fileName ?? 'No photo'}</div>

@@ -119,7 +119,7 @@ function ProductCard({ p, i, canEdit, onOpen }: { p: ProductListRow; i: number; 
   return (
     <div className={`card sc lift${canEdit ? ' click' : ''}`} style={{ '--i': i } as CSSProperties} role={canEdit ? 'button' : undefined} tabIndex={canEdit ? 0 : undefined}
       onClick={open} onKeyDown={open ? (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open() } } : undefined}>
-      <div className="ph">{photo ? <img src={photo} alt="" /> : <Garment kind={p.categoryIcon} size={96} />}</div>
+      <div className="ph">{photo ? <img src={photo} alt="" /> : <Garment kind={p.categoryIcon} colour={colour || p.colours[0]} size={96} />}</div>
       <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
         <div className="grow"><b className="scn">{p.name}</b>{p.internalName && <div className="sub" title="Internal name">{p.internalName}</div>}<div className="muted" style={{ fontSize: 12 }}>{[p.brand, p.categoryName].filter(Boolean).join(' · ')} · {p.stock} pcs</div></div>
         <b className="num">{formatRupees(p.mrp)}</b>

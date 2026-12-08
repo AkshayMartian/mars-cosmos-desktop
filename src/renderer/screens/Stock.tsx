@@ -155,7 +155,7 @@ function StockCard({ g, i, product, canPhoto, onMsg, onHistory, onAdjust, onZoom
     <div className="card sc lift" style={{ '--i': i } as CSSProperties}>
       <div className="ph">{photo
         ? <button type="button" className="phzoom" title="Show full photo" aria-label={`Show full photo of ${g.name}`} onClick={() => onZoom({ src: photo, title: colour ? `${g.name} · ${colour}` : g.name })}><img src={photo} alt="" /></button>
-        : <Garment kind={product?.categoryIcon} size={96} />}</div>
+        : <Garment kind={product?.categoryIcon} colour={colour} size={96} />}</div>
       <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
         <div className="grow"><b className="scn">{g.name}</b><div className="muted" style={{ fontSize: 12 }}>{sizes[0]?.barcode && g.rows.length === 1 ? sizes[0].barcode + ' · ' : ''}{pcs} pcs{g.rows.some((r) => r.tracked) ? ' · serials' : ''}</div></div>
         <b className="num">{product ? formatRupees(product.mrp) : formatRupees(g.rows.reduce((a, r) => a + r.costValue, 0))}</b>
