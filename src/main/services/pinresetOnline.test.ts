@@ -84,7 +84,7 @@ describe('owner forgot PIN, online', () => {
     status = { status: 'ready', pinHash: hashPin('4826') }
     expect(await checkOwnerReset()).toEqual({ status: 'applied' })
     expect(seen.at(-1)).toMatchObject({ method: 'POST', path: '/v1/pin-reset/applied', body: { resetId: 'R-1' } })
-    expect(login(owner().id, '4826')).toMatchObject({ ok: true, mustChangePin: false })
+    expect(login(owner().id, '4826').ok).toBe(true)
     expect(getDb().prepare("SELECT details FROM audit_log WHERE action='pin_reset'").get()).toEqual({ details: JSON.stringify({ id: owner().id, by: 'email_link' }) })
     await expect(checkOwnerReset()).rejects.toThrow('Start the PIN reset again') // the reset is over
   })

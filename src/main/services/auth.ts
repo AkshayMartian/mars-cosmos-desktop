@@ -1,7 +1,7 @@
 import { getDb } from '../db'
 import type { LoginResult, StaffPublic } from '@shared/types'
-import { hashPin, isWeakPin, verifyPin } from './pin'
-import { pending, setCurrent, setPending } from './session'
+import { verifyPin } from './pin'
+import { setCurrent } from './session'
 
 interface StaffRow {
   id: string; name: string; role: StaffPublic['role']; pin_hash: string
@@ -35,24 +35,8 @@ export function login(staffId: string, pin: string): LoginResult {
 
   db.prepare('UPDATE staff SET failed_attempts=0, locked_until=0 WHERE id=?').run(s.id)
   audit(s.id, 'login')
-  // A default PIN gets no working session until it has been changed.
-  if (s.must_change_pin) setPending(s.id)
-  else setCurrent(s.id)
-  return { ok: true, staff: { id: s.id, name: s.name, role: s.role }, mustChangePin: !!s.must_change_pin }
-}
-
-export function changePin(pin: string): { ok: boolean; error?: string; staff?: StaffPublic } {
-  const id = pending()
-  if (!id) return { ok: false, error: 'Log in again first.' }
-  const s = getDb().prepare('SELECT id,name,role FROM staff WHERE id=?').get(id) as StaffPublic
-  if (!/^\d{4}$/.test(pin)) return { ok: false, error: 'PIN must be 4 digits.' }
-  if (isWeakPin(pin)) return { ok: false, error: 'Choose a PIN that is harder to guess.' }
-  const old = getDb().prepare('SELECT pin_hash AS h FROM staff WHERE id=?').get(id) as { h: string }
-  if (verifyPin(pin, old.h)) return { ok: false, error: 'Choose a different PIN: it cannot be the one you were given.' }
-  getDb().prepare('UPDATE staff SET pin_hash=?, must_change_pin=0 WHERE id=?').run(hashPin(pin), id)
-  audit(id, 'pin_change')
-  setCurrent(id)
-  return { ok: true, staff: s }
+  setCurrent(s.id)
+  return { ok: true, staff: { id: s.id, name: s.name, role: s.role } }
 }
 
 export function logout(): void {

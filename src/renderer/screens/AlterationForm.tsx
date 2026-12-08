@@ -19,11 +19,11 @@ export interface AltForm {
 const pad = (n: number): string => String(n).padStart(2, '0')
 export const toLocalInput = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 
-/** Default ready-by: today + N days at 6 pm. */
-export function defaultDue(days: number): string {
-  const d = new Date()
-  d.setDate(d.getDate() + days)
-  d.setHours(18, 0, 0, 0)
+/** Default ready-by: N × 24 hours from now (1 = this time tomorrow). 0 days = today at 6 pm. */
+export function defaultDue(days: number, now = new Date()): string {
+  const d = new Date(now)
+  if (days > 0) d.setDate(d.getDate() + days)
+  else d.setHours(18, 0, 0, 0)
   return toLocalInput(d)
 }
 
@@ -47,6 +47,7 @@ export function altFormError(f: AltForm): string | null {
   const missing = ALT_WORKS.find((w) => f.work.includes(w) && !(f.measures[w] ?? '').trim())
   if (missing) return `Add the measurement or instruction for ${missing}.`
   if (!f.due || Number.isNaN(new Date(f.due).getTime())) return 'Choose the ready-by date and time.'
+  if (f.due < toLocalInput(new Date())) return 'The ready-by date and time cannot be in the past.'
   const c = Number(f.charge || 0)
   if (!(c >= 0) || !Number.isInteger(c)) return 'Enter the charge in whole rupees (0 = free).'
   return null
@@ -83,7 +84,7 @@ export function AltFields({ ctx, value, onChange }: { ctx: AltContext; value: Al
             {!ctx.tailors.some((t) => t.active) && <option value="">No tailor yet</option>}
             {ctx.tailors.filter((t) => t.active).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select></div>
-        <div className="f"><label htmlFor="al-due">Ready by</label><input id="al-due" type="datetime-local" value={value.due} onChange={(e) => set({ due: e.target.value })} /></div>
+        <div className="f"><label htmlFor="al-due">Ready by</label><input id="al-due" type="datetime-local" min={toLocalInput(new Date())} value={value.due} onChange={(e) => set({ due: e.target.value })} /></div>
         <div className="f"><label htmlFor="al-c">Charge ₹ (0 = free)</label><input id="al-c" type="number" min="0" value={value.charge} onChange={(e) => set({ charge: e.target.value })} /></div>
       </div>
     </>

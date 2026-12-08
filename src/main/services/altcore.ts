@@ -9,7 +9,7 @@ import { getSetting } from './settings'
  * Nothing here imports another service, so there is no import cycle.
  */
 
-const DEFAULTS: AltConfig = { dueDays: 2, rate: 18, tagPrinter: 'sticker' }
+const DEFAULTS: AltConfig = { dueDays: 1, rate: 18, tagPrinter: 'sticker' }
 
 export const alterationConfig = (): AltConfig => ({ ...DEFAULTS, ...getSetting<Partial<AltConfig>>('alterations', {}) })
 

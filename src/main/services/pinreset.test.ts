@@ -14,7 +14,7 @@ describe('forgot PIN: approved by a manager or the owner', () => {
     reset('cashier', 'manager', '2222')
     const r = login(id('cashier'), '5821')
     expect(r.ok).toBe(true)
-    expect(r.mustChangePin).toBe(true)
+    expect(r.ok).toBe(true)
     expect(login(id('cashier'), '3333').ok).toBe(false) // the old PIN no longer works
   })
 
@@ -63,7 +63,7 @@ describe('forgot PIN: owner recovery code', () => {
   it('the code sets a new owner PIN once, then is used up', () => {
     const code = makeCode()
     resetOwnerPin(code.toLowerCase().replace(/-/g, ' '), '5821') // forgiving about case and spacing
-    expect(login(id('owner'), '5821')).toMatchObject({ ok: true, mustChangePin: false })
+    expect(login(id('owner'), '5821').ok).toBe(true)
     expect(login(id('owner'), '1111').ok).toBe(false)
     expect(hasRecoveryCode()).toBe(false)
     expect(() => resetOwnerPin(code, '6192')).toThrow(/no recovery code/i)

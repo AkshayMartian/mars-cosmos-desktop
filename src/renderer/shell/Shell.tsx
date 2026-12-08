@@ -54,9 +54,6 @@ export function Shell(props: {
   const [alerts, setAlerts] = useState(false)
   const [q, setQ] = useState('')
   const prof = useRef<HTMLDivElement>(null)
-  const search = useRef<HTMLInputElement>(null)
-  // Minimal Pills: the search box opens from the search icon
-  const [searchOpen, setSearchOpen] = useState(false)
 
   useEffect(() => {
     if (!menu) return
@@ -103,15 +100,14 @@ export function Shell(props: {
             </div>
           )}
           {props.canSearch && (
-            <label className={`search${searchOpen ? ' open' : ''}`}>
-              <Icon name="srch" />
-              <input ref={search} placeholder="Search items…" aria-label="Search items" value={q} onChange={(e) => setQ(e.target.value)}
-                onBlur={() => { if (!q.trim()) setSearchOpen(false) }}
-                onKeyDown={(e) => { if (e.key === 'Enter' && q.trim()) { props.onSearch(q.trim()); setQ(''); setSearchOpen(false) } else if (e.key === 'Escape') { setQ(''); setSearchOpen(false) } }} />
-            </label>
+            // always open; the magnifying glass (or Enter) shows the matching products in the Products list
+            <form className="search topsearch" role="search" onSubmit={(e) => { e.preventDefault(); props.onSearch(q.trim()); setQ('') }}>
+              <input placeholder="Search products…" aria-label="Search products" value={q} onChange={(e) => setQ(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Escape') setQ('') }} />
+              <button type="submit" title="Search products" aria-label="Show matching products"><Icon name="srch" /></button>
+            </form>
           )}
           <div className="ibtns">
-            {props.canSearch && <button className="ib" title="Search items" aria-label="Search items" onClick={() => { setSearchOpen(true); requestAnimationFrame(() => search.current?.focus()) }}><Icon name="srch" /></button>}
             <button className="ib" title="Alerts" aria-label="Alerts" onClick={() => setAlerts(true)}><Icon name="bell" />{props.alerts.length > 0 && <span className="dot" />}</button>
           </div>
           <div className="prof" ref={prof} data-tour="lock" role="button" tabIndex={0} aria-haspopup="menu" aria-expanded={menu}

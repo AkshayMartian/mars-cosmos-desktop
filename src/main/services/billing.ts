@@ -95,7 +95,7 @@ export function sellableSearch(q: string): SellableVariant[] {
   const db = getDb()
   const exact = db.prepare(`${SELL} AND (v.barcode=? OR v.brand_barcode=?)`).all(q, q) as SellRow[]
   if (exact.length) return exact.map(toSellable)
-  const m = likeAll(q, ['p.name', 'p.brand', 'v.colour', 'v.size', 'v.barcode'])
+  const m = likeAll(q, ['p.name', 'p.internal_name', 'p.brand', 'v.colour', 'v.size', 'v.barcode'])
   return (db.prepare(`${SELL} AND ${m.sql} ORDER BY p.name, v.rowid LIMIT 8`).all(...m.args) as SellRow[]).map(toSellable)
 }
 
@@ -108,7 +108,7 @@ export function archivedMatches(q: string): string[] {
   const rows = getDb()
     .prepare(
       `SELECT DISTINCT p.name FROM products p JOIN variants v ON v.product_id=p.id
-       WHERE p.active=0 AND (p.name LIKE ? OR p.brand LIKE ? OR v.barcode=? OR v.brand_barcode=?) ORDER BY p.name LIMIT 3`
+       WHERE p.active=0 AND (p.name LIKE ? OR p.internal_name || ' ' || p.brand LIKE ? OR v.barcode=? OR v.brand_barcode=?) ORDER BY p.name LIMIT 3`
     )
     .all(like, like, q, q) as { name: string }[]
   return rows.map((r) => r.name)

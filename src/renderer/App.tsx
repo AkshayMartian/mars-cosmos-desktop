@@ -87,6 +87,7 @@ export function App() {
   const [from, setFrom] = useState<MenuId | null>(null)
   const go = useCallback((v: MenuId, i?: string) => { setFrom(null); setIntent(i); setView(v) }, [])
   const jump = useCallback((v: MenuId, i?: string) => { setFrom(v === view ? null : view); setIntent(i); setView(v) }, [view])
+  const [searchNo, setSearchNo] = useState(0) // each top-bar search reloads the screen, even for the same words
   const [clock, setClock] = useState(clockText())
   // "Today" in the top bar (owner and manager): today's net sales and bills, read again on every screen change and after a sale
   const [today, setToday] = useState<{ sales: string; bills: number } | null>(null)
@@ -182,8 +183,8 @@ export function App() {
           title={wizard ? 'Set up your shop' : items.find((m) => m.id === view)?.label ?? ''}
           onNav={(id) => { if (wizard) leaveWizard(); go(id) }}
           onTour={() => setTour(true)}
-          canSearch={canBill}
-          onSearch={(text) => { if (wizard) leaveWizard(); go('billing', 'q:' + text) }}
+          canSearch={items.some((m) => m.id === 'products')}
+          onSearch={(text) => { if (wizard) leaveWizard(); setSearchNo((n) => n + 1); go('products', 'q:' + text) }}
           user={{ name: user.name, roleName: roleName[user.role] }}
           shop={info?.shopName ?? ''}
           clock={clock}
@@ -193,7 +194,7 @@ export function App() {
           logo={logo ?? defaultLogo}
           onLock={lock}
         >
-          <div className="work" key={wizard ? 'wizard' : view + (intent ?? '')}>
+          <div className="work" key={wizard ? 'wizard' : view + (intent ?? '') + searchNo}>
             {alerts.map((a, i) => (
               <div className="notice" role="status" key={i}>
                 <span>{a.text}</span>

@@ -49,12 +49,12 @@ const announceSale = () => window.dispatchEvent(new Event('mars:sale-saved'))
 interface Draft { userId: string; cart: CartLine[]; mobile: string; customer: CustomerDto | null; billDisc: string; coinsUse: string; salesBy: string; alts: Record<string, AltDraft> }
 let draft: Draft | null = null
 
-/** intent 'q:<text>' (the top-bar search): starts with that text in the item search; 'cust:<mobile>' (Customers → Start bill): starts with that customer. */
+/** intent 'cust:<mobile>' (Customers → Start bill): starts with that customer. */
 export function Billing({ user, intent }: { user: StaffPublic; intent?: string }) {
   const saved = draft && draft.userId === user.id ? draft : null
   const [ctx, setCtx] = useState<BillingContext | null>(null)
   const [cart, setCart] = useState<CartLine[]>(saved?.cart ?? [])
-  const [q, setQ] = useState(intent?.startsWith('q:') ? intent.slice(2) : '')
+  const [q, setQ] = useState('')
   const [results, setResults] = useState<SellableVariant[]>([])
   const [mobile, setMobile] = useState(saved?.mobile ?? '')
   const [customer, setCustomer] = useState<CustomerDto | null>(saved?.customer ?? null)
@@ -266,7 +266,6 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
   function startPay() {
     if (!cart.length || !ctx?.session) return
     setMsg(null)
-    if (!customer) return setDlg({ t: 'cust' }) // no payment without a customer: ask for one first
     const reasons = approvalReasons()
     if (reasons.length && !approval.current) return setDlg({ t: 'approval', reasons })
     setDlg({ t: 'pay' })
@@ -399,13 +398,13 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
                   {notes.length > 0 && <span className="sub">Credit notes: <b>{formatRupees(notes.reduce((a, n) => a + n.balance, 0))}</b></span>}
                 </span>
               </button>
-              <button className="btn sm" aria-label="Remove the customer" title="Remove the customer from this bill" onClick={dropCustomer}>✕</button>
+              <button className="btn sm" aria-label="Remove the customer (walk-in)" title="Walk-in: no customer on this bill" onClick={dropCustomer}>✕</button>
             </div>
           ) : (
             <div className="bcust">
               <button type="button" className="bcust-pick" title="Add a customer (F4)" onClick={() => setDlg({ t: 'cust' })}>
-                <span className="av">+</span>
-                <span className="grow"><b>No customer</b><span className="muted"> · tap to add (needed to pay)</span></span>
+                <span className="av">WI</span>
+                <span className="grow"><b>Walk-in customer</b><span className="muted"> · tap to add</span></span>
               </button>
             </div>
           )}
@@ -482,9 +481,9 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
             onPick={(cu) => { setMobile(cu.mobile); setMiss(false); void findCustomer(cu.mobile).then((ok) => { if (ok) setDlg(null) }) }} />
           {miss && <div className="row" style={{ alignItems: 'center' }}><span className="sub grow">No customer with this number.</span><button className="btn sm p" onClick={() => setDlg({ t: 'customer' })}>Add customer</button></div>}
           {!mobile.trim() && <CustomerList onPick={(m) => { setMobile(m); setMiss(false); void findCustomer(m).then((ok) => { if (ok) setDlg(null) }) }} />}
-          <div className="hint">Select or add a customer. A bill cannot be paid without one.</div>
+          <div className="hint">Walk-in? Leave it empty. The mobile is needed only for an alteration, coins, a credit note.{ctx?.coins.on ? ' Add it to earn coins.' : ''}</div>
           <div className="mfoot">
-            <button className="btn" onClick={() => setDlg(null)}>Cancel</button>
+            <button className="btn" onClick={() => { dropCustomer(); setDlg(null) }}>Walk-in customer</button>
             <button className="btn p" onClick={() => setDlg({ t: 'customer' })}>+ New customer</button>
           </div>
         </Modal>

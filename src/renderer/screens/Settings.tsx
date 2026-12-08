@@ -281,8 +281,7 @@ function StaffModal({ form, onClose, onSaved }: { form: StaffForm; onClose: () =
       </div>
       <label className="check"><input type="checkbox" checked={f.canChangePrice} onChange={(e) => setF({ ...f, canChangePrice: e.target.checked })} /> Can change price</label>
       <label className="check"><input type="checkbox" disabled={isOwner} checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Active</label>
-      {!f.id && <div className="f"><label htmlFor="st-pin">PIN (4 digits) *</label><PinInput id="st-pin" value={f.pin} onChange={(pin) => setF({ ...f, pin })} />
-        <div className="hint">They must choose their own PIN at the first login.</div></div>}
+      {!f.id && <div className="f"><label htmlFor="st-pin">PIN (4 digits) *</label><PinInput id="st-pin" value={f.pin} onChange={(pin) => setF({ ...f, pin })} /></div>}
       {f.id && newPin !== null && (
         <div className="f"><label htmlFor="st-np">New PIN (4 digits)</label>
           <div style={{ display: 'flex', gap: 8 }}>
@@ -304,7 +303,7 @@ function AlterTab() {
   const [ctx, setCtx] = useState<AltContext | null>(null)
   const [tailors, setTailors] = useState<TailorDto[]>([])
   const [f, setF] = useState({ name: '', mobile: '', kind: 'In-house' as 'In-house' | 'Outside', rate: '60' })
-  const [cfg, setCfg] = useState({ dueDays: '2', rate: '18', tagPrinter: 'sticker' as 'sticker' | 'receipt' })
+  const [cfg, setCfg] = useState({ dueDays: '1', rate: '18', tagPrinter: 'sticker' as 'sticker' | 'receipt' })
   const [editT, setEditT] = useState<TailorDto | null>(null)
   const { run, node } = useMsg()
   const load = useCallback(async () => {
@@ -342,7 +341,7 @@ function AlterTab() {
       {editT && <TailorModal t={editT} onClose={() => setEditT(null)} onSaved={(l) => { setTailors(l); setEditT(null) }} />}
       <h2>Rules</h2>
       <div className="row">
-        <div className="f"><label htmlFor="al-d">Default ready in (days)</label><input id="al-d" type="number" min="0" value={cfg.dueDays} onChange={(e) => setCfg({ ...cfg, dueDays: e.target.value })} /></div>
+        <div className="f"><label htmlFor="al-d">Default ready in (days, 1 = 24 hours)</label><input id="al-d" type="number" min="0" value={cfg.dueDays} onChange={(e) => setCfg({ ...cfg, dueDays: e.target.value })} /></div>
         <div className="f"><label htmlFor="al-r">GST on alteration charge %</label><input id="al-r" type="number" min="0" value={cfg.rate} onChange={(e) => setCfg({ ...cfg, rate: e.target.value })} /></div>
         <div className="f"><label htmlFor="al-p">Print tailor tag on</label>
           <select id="al-p" value={cfg.tagPrinter} onChange={(e) => setCfg({ ...cfg, tagPrinter: e.target.value as 'sticker' | 'receipt' })}>

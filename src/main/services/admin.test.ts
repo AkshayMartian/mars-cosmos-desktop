@@ -96,17 +96,17 @@ describe('Receipt, printers, coins', () => {
 
 describe('Staff', () => {
   const base = { name: 'Priya', role: 'cashier' as const, maxDiscountPct: 10, commissionPct: 1, canCancel: false, canChangePrice: false, active: true }
-  it('adds a person who must change the PIN at first login', () => {
+  it('adds a person who goes straight in with the PIN given, even a simple one', () => {
     const rows = saveStaff({ ...base, pin: '4821' })
     const p = rows.find((s) => s.name === 'Priya')!
     expect(p).toMatchObject({ role: 'cashier', maxDiscountPct: 10, active: true })
-    const r = login(p.id, '4821')
-    expect(r).toMatchObject({ ok: true, mustChangePin: true })
+    const simple = saveStaff({ ...base, name: 'Ravi', pin: '1111' }).find((s) => s.name === 'Ravi')!
+    expect(login(p.id, '4821')).toMatchObject({ ok: true, staff: { name: 'Priya' } })
+    expect(login(simple.id, '1111').ok).toBe(true)
   })
   it('checks name, PIN and limits; there is one owner', () => {
     expect(() => saveStaff({ ...base, name: '', pin: '4821' })).toThrow('Name')
     expect(() => saveStaff({ ...base, pin: '12' })).toThrow('4 digits')
-    expect(() => saveStaff({ ...base, pin: '1234' })).toThrow('harder')
     expect(() => saveStaff({ ...base, pin: '4821', maxDiscountPct: 120 })).toThrow('0 to 100')
     expect(() => saveStaff({ ...base, role: 'owner', pin: '4821' })).toThrow('one owner')
   })
@@ -123,15 +123,14 @@ describe('Staff', () => {
   it('the owner sets a PIN; the person logs in with it and must change it', () => {
     const cashier = id('cashier')
     expect(() => setStaffPin(cashier, '12')).toThrow('4 digits')
-    expect(() => setStaffPin(cashier, '0000')).toThrow('harder')
     setStaffPin(cashier, '7391')
-    expect(login(cashier, '7391')).toMatchObject({ ok: true, mustChangePin: true })
+    expect(login(cashier, '7391').ok).toBe(true)
     setCurrent(null); as('owner')
     expect(() => setStaffPin(id('owner'), '482915')).toThrow('4 digits') // every PIN is exactly 4 digits, the owner's too
     expect(() => setStaffPin(id('owner'), '48291')).toThrow('4 digits')
     expect(() => setStaffPin(id('owner'), '48a1')).toThrow('4 digits')
     setStaffPin(id('owner'), '4829')
-    expect(login(id('owner'), '4829')).toMatchObject({ ok: true, mustChangePin: false })
+    expect(login(id('owner'), '4829').ok).toBe(true)
   })
 })
 
@@ -151,7 +150,7 @@ describe('Backup', () => {
 
 describe('Alterations tab uses the existing rules', () => {
   it('shows the tailors and rules the owner can save', () => {
-    expect(alterationContext().cfg).toMatchObject({ dueDays: 2, rate: 18 })
+    expect(alterationContext().cfg).toMatchObject({ dueDays: 1, rate: 18 })
   })
 })
 

@@ -13,6 +13,8 @@ export interface CategoryDto extends GstRule {
 export interface ProductListRow {
   id: string
   name: string
+  /** the shop's own name or code ('' = none) */
+  internalName: string
   brand: string
   categoryId: string
   categoryName: string
@@ -46,6 +48,7 @@ export interface VariantDto {
 export interface ProductDetail {
   id: string
   name: string
+  internalName: string
   brand: string
   categoryId: string
   active: boolean
@@ -56,6 +59,7 @@ export interface ProductDetail {
 
 export interface NewProductInput {
   name: string
+  internalName?: string
   brand: string
   categoryId: string
   mrp: Paise

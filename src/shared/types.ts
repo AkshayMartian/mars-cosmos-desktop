@@ -16,7 +16,6 @@ export interface StaffPublic {
 export interface LoginResult {
   ok: boolean
   staff?: StaffPublic
-  mustChangePin?: boolean
   error?: string
   /** seconds until the account unlocks, when locked */
   lockedFor?: number

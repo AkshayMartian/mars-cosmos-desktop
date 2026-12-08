@@ -51,7 +51,7 @@ const split = (s: string): string[] => [...new Set(s.split(',').map((x) => x.tri
 
 export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone: (notice?: string, stickers?: string[]) => void; backLabel?: string }) {
   const [cats, setCats] = useState<CategoryDto[]>([])
-  const [f, setF] = useState({ name: '', brand: '', categoryId: '', mrp: '', sale: '', cost: '', sizes: 'S, M, L, XL', colours: 'Blue' })
+  const [f, setF] = useState({ name: '', internalName: '', brand: '', categoryId: '', mrp: '', sale: '', cost: '', sizes: 'S, M, L, XL', colours: 'Blue' })
   const [grid, setGrid] = useState<Record<string, string>>({})
   const [photos, setPhotos] = useState<Record<string, { file: string; dataUrl: string; name: string }>>({}) // by colour
   const [busy, setBusy] = useState(false)
@@ -102,7 +102,7 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
     const opening: Record<string, number> = {}
     for (const [k, v] of Object.entries(grid)) if (num(v) > 0) opening[k] = Math.floor(num(v))
     const r = await run(() => window.api.catalogue.create({
-      name: f.name, brand: f.brand, categoryId: f.categoryId, mrp: toPaise(f.mrp), salePrice: toPaise(f.sale || f.mrp),
+      name: f.name, internalName: f.internalName, brand: f.brand, categoryId: f.categoryId, mrp: toPaise(f.mrp), salePrice: toPaise(f.sale || f.mrp),
       cost: toPaise(f.cost), sizes, colours, opening, trackSerials: true, gstRate: gstOverride(), bunchSize: bunchSize >= 2 ? bunchSize : null,
       ...(supplierId ? { supplierId, supplierBillNo: supplierBill, supplierBillFile: billFile?.file ?? null } : {}),
       photos: Object.fromEntries(colours.filter((c) => photos[c]).map((c) => [c, photos[c]!.file]))
@@ -121,6 +121,7 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
             <div className="f"><label htmlFor="e-name">Product name</label><input id="e-name" autoFocus value={f.name} onChange={set('name')} /></div>
             <div className="f"><label htmlFor="e-brand">Brand</label><input id="e-brand" value={f.brand} onChange={set('brand')} /></div>
           </div>
+          <div className="f"><label htmlFor="e-int">Internal name (optional)</label><input id="e-int" maxLength={60} placeholder="Your own name or code, only your team sees it" value={f.internalName} onChange={set('internalName')} /></div>
           <div className="row" style={{ alignItems: 'flex-start' }}>
             <div className="f">
               <label htmlFor="e-cat">Category</label>
@@ -210,7 +211,7 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
 export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: boolean; onDone: (notice?: string, stickers?: string[]) => void }) {
   const [p, setP] = useState<ProductDetail | null>(null)
   const [cats, setCats] = useState<CategoryDto[]>([])
-  const [head, setHead] = useState({ name: '', brand: '', categoryId: '' })
+  const [head, setHead] = useState({ name: '', internalName: '', brand: '', categoryId: '' })
   const [prices, setPrices] = useState<Record<string, { mrp: string; sale: string }>>({})
   const [photoByColour, setPhotoByColour] = useState<Record<string, ProductPhotoDto>>({})
   const [confirmArchive, setConfirmArchive] = useState(false)
@@ -227,7 +228,7 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
     let d: ProductDetail
     try { d = await window.api.catalogue.product(id) } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) }); return }
     setP(d)
-    setHead({ name: d.name, brand: d.brand, categoryId: d.categoryId })
+    setHead({ name: d.name, internalName: d.internalName, brand: d.brand, categoryId: d.categoryId })
     setPrices(Object.fromEntries(d.variants.map((v) => [v.id, { mrp: String(v.mrp / 100), sale: String(v.salePrice / 100) }])))
     const list = await window.api.catalogue.photos(id).catch(() => [] as ProductPhotoDto[])
     setPhotoByColour(Object.fromEntries(list.map((p) => [p.colour, p])))
@@ -314,6 +315,7 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
             <div className="f"><label htmlFor="h-name">Product name</label><input id="h-name" disabled={!canEdit} value={head.name} onChange={(e) => setHead({ ...head, name: e.target.value })} /></div>
             <div className="f"><label htmlFor="h-brand">Brand</label><input id="h-brand" disabled={!canEdit} value={head.brand} onChange={(e) => setHead({ ...head, brand: e.target.value })} /></div>
           </div>
+          <div className="f"><label htmlFor="h-int">Internal name (optional)</label><input id="h-int" maxLength={60} disabled={!canEdit} placeholder="Your own name or code, only your team sees it" value={head.internalName} onChange={(e) => setHead({ ...head, internalName: e.target.value })} /></div>
           <div className="row">
             <div className="f"><label htmlFor="h-cat">Category</label>
               <select id="h-cat" disabled={!canEdit} value={head.categoryId} onChange={(e) => setHead({ ...head, categoryId: e.target.value })}>

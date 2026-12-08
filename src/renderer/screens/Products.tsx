@@ -21,6 +21,8 @@ export function Products({ user, intent, back: returnTo, onStickers }: { user: S
   const [notice, setNotice] = useState<string | null>(null) // shown on the list after Save / Archive
   // the Add product form opened from another screen returns there (Back, or Save without stickers)
   const [returning, setReturning] = useState(intent === 'new' && !!returnTo)
+  // intent 'q:<text>' = the top-bar search: the list opens already filtered by that text
+  const searched = intent?.startsWith('q:') ? intent.slice(2) : ''
   // `stickers` = the items to print labels for: leave this screen for Print stickers with them in the list
   const back = (text?: string, stickers?: string[]) => {
     if (stickers?.length) return onStickers(stickers)
@@ -31,15 +33,15 @@ export function Products({ user, intent, back: returnTo, onStickers }: { user: S
   // Add product is a popup over the list (or over the screen it was opened from: Back / the × return there)
   if (mode.k === 'new') return <><ProductList key="behind" canEdit={canEdit} notice={notice} onNew={() => undefined} onOpen={() => undefined} onStickers={onStickers} /><NewProduct onDone={back} backLabel={returning && returnTo ? 'Back to ' + returnTo.label : undefined} /></>
   if (mode.k === 'edit') return <EditProduct id={mode.id} canEdit={canEdit} onDone={back} />
-  return <ProductList key="list" canEdit={canEdit} notice={notice} onNew={() => { setReturning(false); setMode({ k: 'new' }) }} onOpen={(id) => setMode({ k: 'edit', id })} onStickers={onStickers} />
+  return <ProductList key="list" search={searched} canEdit={canEdit} notice={notice} onNew={() => { setReturning(false); setMode({ k: 'new' }) }} onOpen={(id) => setMode({ k: 'edit', id })} onStickers={onStickers} />
 }
 
 type Show = 'active' | 'archived'
 
-function ProductList({ canEdit, notice, onNew, onOpen, onStickers }: { canEdit: boolean; notice: string | null; onNew: () => void; onOpen: (id: string) => void; onStickers: (variantIds: string[]) => void }) {
+function ProductList({ search = '', canEdit, notice, onNew, onOpen, onStickers }: { search?: string; canEdit: boolean; notice: string | null; onNew: () => void; onOpen: (id: string) => void; onStickers: (variantIds: string[]) => void }) {
   const [rows, setRows] = useState<ProductListRow[]>([])
   const [cats, setCats] = useState<CategoryDto[]>([])
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(search)
   const [cat, setCat] = useState('')
   const [show, setShow] = useState<Show>('active')
   const [dlg, setDlg] = useState<'cats' | 'import' | null>(null)
@@ -119,7 +121,7 @@ function ProductCard({ p, i, canEdit, onOpen }: { p: ProductListRow; i: number; 
       onClick={open} onKeyDown={open ? (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open() } } : undefined}>
       <div className="ph">{photo ? <img src={photo} alt="" /> : <Garment kind={p.categoryIcon} size={96} />}</div>
       <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
-        <div className="grow"><b className="scn">{p.name}</b><div className="muted" style={{ fontSize: 12 }}>{[p.brand, p.categoryName].filter(Boolean).join(' · ')} · {p.stock} pcs</div></div>
+        <div className="grow"><b className="scn">{p.name}</b>{p.internalName && <div className="sub" title="Internal name">{p.internalName}</div>}<div className="muted" style={{ fontSize: 12 }}>{[p.brand, p.categoryName].filter(Boolean).join(' · ')} · {p.stock} pcs</div></div>
         <b className="num">{formatRupees(p.mrp)}</b>
       </div>
       {named.length > 0 && (

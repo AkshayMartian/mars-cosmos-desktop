@@ -3,12 +3,6 @@ import { randomUUID } from 'node:crypto'
 import { garmentFor } from '@shared/garments'
 import { hashPin } from '../services/pin'
 
-/**
- * TEMPORARY while developing: default PINs work as-is. Before go-live set this to true so
- * every staff member must choose their own PIN at first login (the flow is built and tested).
- */
-const FORCE_PIN_CHANGE = false
-
 /** The sample team that earlier versions created on first run (name, role, default PIN). New shops start with the owner only. */
 const SAMPLE_TEAM = [['Manager', 'manager', '2222', 30, 1, 1, 1], ['Cashier', 'cashier', '3333', 10, 1, 0, 0], ['Store staff', 'store', '4444', 0, 1, 0, 0]] as const
 
@@ -19,7 +13,7 @@ export function seedIfEmpty(db: Database.Database): void {
 
   const staff = db.prepare(
     `INSERT INTO staff (id,name,role,pin_hash,must_change_pin,max_discount_pct,commission_pct,can_cancel,can_change_price)
-     VALUES (?,?,?,?,${FORCE_PIN_CHANGE ? 1 : 0},?,?,?,?)`
+     VALUES (?,?,?,?,0,?,?,?,?)`
   )
   const cat0 = db.prepare('INSERT INTO categories (id,name,hsn,gst_mode,gst_rate,is_service,icon) VALUES (?,?,?,?,?,?,?)')
   const cat = { run: (id: string, name: string | undefined, hsn: string | undefined, mode: string, rate: number, service: number) => cat0.run(id, name, hsn, mode, rate, service, service ? '' : garmentFor(name ?? '')) }

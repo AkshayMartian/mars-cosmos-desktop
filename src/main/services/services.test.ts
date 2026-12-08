@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { setPhotoDir } from '../photoStore'
 import { localPhotoFiles } from './cloudBackup'
 import { getDb, openDb } from '../db'
-import { changePin, login } from './auth'
-import { archiveProduct, createCategory, createProduct, deleteCategory, deleteProduct, getProduct, listCategories, listProducts, restoreProduct, setBrandBarcode, setCategoryIcon, updatePrices } from './catalogue'
+import { login } from './auth'
+import { archiveProduct, createCategory, createProduct, deleteCategory, deleteProduct, getProduct, listCategories, listProducts, restoreProduct, setBrandBarcode, setCategoryIcon, updatePrices, updateProduct } from './catalogue'
 import { setCurrent } from './session'
 import { sellableByIds } from './billing'
 import { addBillFile, billFilePath, billImage, createSupplier, listSuppliers, supplierBills, updateSupplier, saveBillBytes, productPurchases, recentPurchases, searchVariants, stockHistory, stockIn, stockLevels } from './stock'
@@ -23,14 +23,9 @@ const shirt = () => ({
 beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null) })
 
 describe('login', () => {
-  it('gives no session until a default PIN is changed', () => {
-    getDb().prepare("UPDATE staff SET must_change_pin=1 WHERE role='cashier'").run() // seed has it off while developing
-    const r = login(staffId('cashier'), '3333')
-    expect(r.mustChangePin).toBe(true)
-    expect(() => listProducts()).not.toThrow() // reads are open
-    expect(() => createProduct(shirt())).toThrow('Not logged in')
-    expect(changePin('3333').ok).toBe(false) // the PIN they were given is not allowed
-    expect(changePin('7391').ok).toBe(true)
+  it('a person signs in at once, with no PIN change asked, and keeps their role', () => {
+    getDb().prepare("UPDATE staff SET must_change_pin=1 WHERE role='cashier'").run() // set by an earlier version: ignored now
+    expect(login(staffId('cashier'), '3333').ok).toBe(true)
     expect(() => createProduct(shirt())).toThrow('not allowed') // cashier cannot create products
   })
   it('locks after 5 wrong PINs', () => {
@@ -185,6 +180,18 @@ describe('stock in', () => {
     expect(() => updateSupplier('nope', { name: 'X' })).toThrow('Supplier not found.')
     as('cashier')
     expect(() => updateSupplier(sup.id, { name: 'X' })).toThrow()
+  })
+  it('a product can have an internal name: optional, searchable, kept unless changed', () => {
+    as('owner')
+    const plain = createProduct(shirt())
+    expect(getProduct(plain.id).internalName).toBe('')
+    updateProduct(plain.id, { name: 'Slim Shirt', internalName: ' RACK-7A ', brand: '', categoryId: getProduct(plain.id).categoryId })
+    expect(getProduct(plain.id).internalName).toBe('RACK-7A')
+    expect(listProducts('rack-7a')).toMatchObject([{ id: plain.id, internalName: 'RACK-7A' }])
+    expect(searchVariants('rack-7a').length).toBeGreaterThan(0)
+    updateProduct(plain.id, { name: 'Slim Shirt', brand: '', categoryId: getProduct(plain.id).categoryId })
+    expect(getProduct(plain.id).internalName).toBe('RACK-7A')
+    expect(() => updateProduct(plain.id, { name: 'Slim Shirt', internalName: 'x'.repeat(61), brand: '', categoryId: getProduct(plain.id).categoryId })).toThrow('at most 60')
   })
   it('opening stock with a supplier is saved as a purchase from them and shows under Bought from', () => {
     as('store')

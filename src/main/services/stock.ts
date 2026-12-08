@@ -67,12 +67,12 @@ export function searchVariants(q: string): VariantSearchRow[] {
   const db = getDb()
   const exact = db.prepare(`${SEARCH_SELECT} AND (v.barcode=? OR v.brand_barcode=?)`).all(q, q) as SearchRaw[]
   if (exact.length) return exact.map(toSearchRow)
-  const m = likeAll(q, ['p.name', 'p.brand', 'v.colour', 'v.size', 'v.barcode'])
+  const m = likeAll(q, ['p.name', 'p.internal_name', 'p.brand', 'v.colour', 'v.size', 'v.barcode'])
   return (db.prepare(`${SEARCH_SELECT} AND ${m.sql} ORDER BY p.name LIMIT 12`).all(...m.args) as SearchRaw[]).map(toSearchRow)
 }
 
 export function stockLevels(q = '', lowOnly = false): StockRow[] {
-  const m = likeAll(q, ['p.name', 'p.brand', 'v.colour', 'v.size', 'v.barcode'])
+  const m = likeAll(q, ['p.name', 'p.internal_name', 'p.brand', 'v.colour', 'v.size', 'v.barcode'])
   const rows = getDb()
     .prepare(
       `SELECT v.id AS variantId,p.name,v.colour,v.size,v.barcode,COALESCE(s.qty,0) AS qty,v.min_stock AS minStock,v.cost,p.track_serials AS tracked

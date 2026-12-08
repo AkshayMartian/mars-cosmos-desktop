@@ -41,7 +41,6 @@ const api = {
   auth: {
     staff: () => call<StaffPublic[]>('auth:staff'),
     login: (id: string, pin: string) => call<LoginResult>('auth:login', id, pin),
-    changePin: (pin: string) => call<{ ok: boolean; error?: string; staff?: StaffPublic }>('auth:changePin', pin),
     logout: () => call<void>('auth:logout'),
     resetPin: (i: { staffId: string; approverId: string; approverPin: string; newPin: string }) => call<true>('auth:resetPin', i),
     resetOwnerPin: (code: string, newPin: string) => call<true>('auth:resetOwnerPin', code, newPin),
@@ -61,7 +60,7 @@ const api = {
     setCategoryIcon: (id: string, icon: string) => call<void>('cat:setCategoryIcon', id, icon),
     deleteCategory: (id: string) => call<void>('cat:deleteCategory', id),
     create: (input: NewProductInput) => call<{ id: string; variantIds: string[] }>('cat:create', input),
-    update: (id: string, patch: { name: string; brand: string; categoryId: string }) => call<void>('cat:update', id, patch),
+    update: (id: string, patch: { name: string; internalName?: string; brand: string; categoryId: string }) => call<void>('cat:update', id, patch),
     prices: (variantId: string, mrp: number, salePrice: number) => call<void>('cat:prices', variantId, mrp, salePrice),
     brandBarcode: (variantId: string, code: string) => call<void>('cat:brandBarcode', variantId, code),
     trackSerials: (id: string, on: boolean) => call<{ newSerials: number }>('cat:trackSerials', id, on),

@@ -18,7 +18,7 @@
 - **App id / product name** `Mars Cosmos`; per-machine or per-user install to decide.
 - **The database must never be inside the install folder** and the uninstaller must not delete `%APPDATA%\mars-pos` (offer "keep my data").
 - The packaged app must not need the dev-only environment (no `ELECTRON_RUN_AS_NODE`).
-- Before go-live: set `FORCE_PIN_CHANGE = true` (README K-10), remove sample/demo data, check Content-Security-Policy in the packaged build.
+- Before go-live: remove sample/demo data, check Content-Security-Policy in the packaged build.
 - Code signing and auto-update: later (SmartScreen will warn on an unsigned installer).
 - Version number in `package.json` is the app version; a migration is added for every schema change and runs on first start of the new version.
 

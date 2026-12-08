@@ -14,11 +14,8 @@ export interface Actor {
 }
 
 let currentId: string | null = null
-let pendingId: string | null = null // logged in with default PIN; must change it first
 
-export const setCurrent = (id: string | null): void => { currentId = id; pendingId = null }
-export const setPending = (id: string): void => { currentId = null; pendingId = id }
-export const pending = (): string | null => pendingId
+export const setCurrent = (id: string | null): void => { currentId = id }
 
 export function current(): Actor {
   if (!currentId) throw new Error('Not logged in.')

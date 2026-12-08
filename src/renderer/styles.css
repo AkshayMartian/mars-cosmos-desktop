@@ -587,9 +587,10 @@ a.btn{text-decoration:none;color:inherit}a.btn.p{color:var(--on-pri)}
 .today small{font-size:11px;font-weight:700;color:var(--muted)}.today b{font-size:14px;font-weight:800}.today span{font-size:11px;font-weight:700;color:var(--good)}
 [data-theme=pill] .qa{display:flex;gap:8px;flex:none}
 [data-glass=on][data-theme=pill] .today{background:var(--card);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:1px solid var(--glass-border)}
-/* the search box opens from the search icon */
-[data-theme=pill] .bar .search{display:none}
-[data-theme=pill] .bar .search.open{display:flex;min-width:220px;animation:pop .18s backwards}
+/* top-bar product search: always open, the magnifying glass is its button */
+.bar .topsearch{flex:0 1 220px;min-width:140px;padding:4px 4px 4px 14px}
+.bar .topsearch button{display:grid;place-items:center;flex:none;width:30px;height:30px;border:0;border-radius:999px;background:none;color:var(--text);cursor:pointer}
+.bar .topsearch button:hover{background:var(--soft)}
 @media (max-width:1300px){[data-theme=pill] .today{display:none}}
 [data-theme=pill] .prof small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px;display:block}
 /* Settings → Receipt: how to get the Google review link */

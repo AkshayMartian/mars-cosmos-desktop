@@ -37,8 +37,8 @@ Open → `window.api.settings.get()` → `settings:get` → `getAllSettings`. Ea
 - `settings:savePrinters` · `savePrinters({ receipt, drawer })`.
 - `settings:saveCoins` · `saveCoins({ on, per, value, expiryMonths, maxPct })`. Errors per field (whole number, worth more than ₹0, 1-60 months, 0-100%).
 - `settings:staff` · `staff()`: every staff row including inactive.
-- `settings:saveStaff` · `saveStaff({ id?, name, role, maxDiscountPct, commissionPct, canCancel, canChangePrice, active, pin? })`. Errors: "Name is required." · "PIN must be 4 digits." · "Choose a PIN that is harder to guess." · "There is one owner…" · "You cannot make yourself inactive." The owner stays owner and active.
-- `settings:setPin` · `setPin(staffId, pin)`: 4 digits (6 for the owner), not a weak PIN; the person must change it at the next login (not when it is the owner's own PIN); lockout cleared.
+- `settings:saveStaff` · `saveStaff({ id?, name, role, maxDiscountPct, commissionPct, canCancel, canChangePrice, active, pin? })`. Errors: "Name is required." · "PIN must be 4 digits." · "There is one owner…" · "You cannot make yourself inactive." The owner stays owner and active.
+- `settings:setPin` · `setPin(staffId, pin)`: any 4 digits; used as it is at the next login; lockout cleared.
 - `settings:backups` · `backups()`: `{ folder, isDefault, copies, keep, list:[{file, at, sizeBytes}] }`.
 - `settings:saveBackupFolder` · `saveBackupFolder(folder)`: empty means the default folder.
 - `settings:backupNow` · `backupNow()`: runs a backup now (same as Day end's). Audit `backup`.
@@ -60,7 +60,7 @@ No new table. Writes `settings` keys `shop` (name, phone, address, gstin, state)
 
 - Owner only; changes are audited (`settings_change`, `staff_save`, `pin_change`, `backup`).
 - A new GST type affects **new** bills only. The return window and credit note days apply to new returns at once.
-- New staff get a 4-digit PIN and must choose their own at first login. A PIN set by the owner has the same rule.
+- New staff get any 4-digit PIN and sign in with it; no change is asked.
 - There is one owner: the role cannot be given or taken here, and the owner cannot be made inactive.
 - The backup folder should be a USB drive or second disk. Day end backs up there too; the newest 30 copies are kept.
 
@@ -71,9 +71,9 @@ No new table. Writes `settings` keys `shop` (name, phone, address, gstin, state)
 | Owner only | manager, cashier, store refused everywhere | pass | 2026-11-16 |
 | Shop save, top bar, validation | saved; name, GSTIN, phone checked | pass | 2026-11-16 |
 | GST type, receipt, printers, coins | saved and validated; Returns reads the window | pass | 2026-11-16 |
-| Add staff, first login | must change PIN | pass | 2026-11-16 |
+| Add staff, first login | goes straight in | pass | 2026-12-08 |
 | Edit, deactivate, owner protected | owner stays owner and active | pass | 2026-11-16 |
-| Owner sets a PIN | weak or wrong length refused; login works | pass | 2026-11-16 |
+| Owner sets a PIN | wrong length refused; login works | pass | 2026-12-08 |
 | Backup folder and back up now | file written, listed | pass | 2026-11-16 |
 | Receipt settings on the receipt | footer, policy, review link, 32 or 48 characters wide (58 / 80 mm) | pass | 2026-11-16 |
 | Restore checks | real backup accepted; junk, missing and newer files refused | pass | 2026-11-16 |

@@ -135,8 +135,7 @@ describe('3. online activation, then the whole first-run', () => {
     expect(listCategories().some((c) => c.id === cat.id)).toBe(true)
     expect(savePrinters({ receipt: 'POS-80', drawer: true })).toEqual({ receipt: 'POS-80', drawer: true })
 
-    // wizard 5: the owner's own PIN (the default and weak PINs are refused), 6: staff
-    expect(() => setStaffPin(id('owner'), '1111')).toThrow('harder')
+    // wizard 5: the owner's own PIN (any 4 digits), 6: staff
     expect(() => setStaffPin(id('owner'), '12')).toThrow('4 digits')
     setStaffPin(id('owner'), '4826')
     expect(login(id('owner'), '1111').ok).toBe(false)
@@ -144,7 +143,6 @@ describe('3. online activation, then the whole first-run', () => {
     as('owner')
     const staff = saveStaff({ name: 'Priya', role: 'cashier', maxDiscountPct: 10, commissionPct: 1, canCancel: false, canChangePrice: false, active: true, pin: '7391' })
     expect(staff.some((s) => s.name === 'Priya')).toBe(true)
-    expect(() => saveStaff({ name: 'Bad', role: 'cashier', maxDiscountPct: 0, commissionPct: 0, canCancel: false, canChangePrice: false, active: true, pin: '1111' })).toThrow('harder')
     expect(listStaffAdmin().find((s) => s.name === 'Priya')!.role).toBe('cashier')
 
     // finish (or skip) the wizard, then the tour is marked once

@@ -99,7 +99,7 @@
 ## 6. Business rules
 
 - A customer with a mobile is required (tag and ready message). One job per item on a bill. Work, tailor (active) and ready-by are required; charges are whole rupees.
-- Default ready-by: today + `dueDays` (2) at 6 pm. **Late** = past ready-by and not ready, delivered or cancelled.
+- Past dates and times cannot be chosen for ready-by. Default ready-by: `dueDays` × 24 hours from now (default 1 = 24 hours; 0 = today 6 pm). **Late** = past ready-by and not ready, delivered or cancelled.
 - A charge collected at pickup makes its own bill at hand-over (needs an open day); a charge added to the bill is paid with it.
 - **Cancelling the bill** cancels jobs still *received*; once a job is with the tailor, ready or delivered the bill cannot be cancelled. A charge line is a service: cancel puts no stock back for it. The charge line cannot be returned.
 - GST of the charge: the `alterations.rate` rule (default 18%), kept on each job. Confirm rate and SAC code with the CA (Q-1).

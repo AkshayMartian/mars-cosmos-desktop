@@ -19,13 +19,19 @@ export function listCategories(): CategoryDto[] {
     .map((c) => ({ ...c, icon: garmentOf(c.icon, c.name) }))
 }
 
+function cleanInternal(text: string | undefined): string {
+  const t = (text ?? '').trim()
+  if (t.length > 60) throw new Error('The internal name can be at most 60 characters.')
+  return t
+}
+
 /** `archived` = show only archived products (hidden from the normal list, billing and stock). */
 export function listProducts(q = '', categoryId = '', archived = false): ProductListRow[] {
-  const m = likeAll(q, ['p.name', 'p.brand'])
+  const m = likeAll(q, ['p.name', 'p.internal_name', 'p.brand'])
   const exact = q.trim()
   const rows = getDb()
     .prepare(
-      `SELECT p.id,p.name,p.brand,p.category_id AS categoryId,c.name AS categoryName,c.icon AS categoryIcon,
+      `SELECT p.id,p.name,p.internal_name AS internalName,p.brand,p.category_id AS categoryId,c.name AS categoryName,c.icon AS categoryIcon,
               v.size,v.colour,v.mrp,v.cost,v.min_stock AS minStock,COALESCE(s.qty,0) AS stock
        FROM products p
        JOIN categories c ON c.id=p.category_id
@@ -37,7 +43,7 @@ export function listProducts(q = '', categoryId = '', archived = false): Product
        ORDER BY p.name, v.rowid`
     )
     .all(archived ? 0 : 1, categoryId, categoryId, ...m.args, exact, exact) as {
-    id: string; name: string; brand: string; categoryId: string; categoryName: string; categoryIcon: string
+    id: string; name: string; internalName: string; brand: string; categoryId: string; categoryName: string; categoryIcon: string
     size: string; colour: string; mrp: number; cost: number; minStock: number; stock: number
   }[]
   const role = (() => { try { return current().role } catch { return null } })()
@@ -47,7 +53,7 @@ export function listProducts(q = '', categoryId = '', archived = false): Product
   for (const r of rows) {
     let p = out.get(r.id)
     if (!p) {
-      p = { id: r.id, name: r.name, brand: r.brand, categoryId: r.categoryId, categoryName: r.categoryName, categoryIcon: garmentOf(r.categoryIcon, r.categoryName), sizes: [], colours: [], stock: 0, mrp: r.mrp, cost: seeCost ? r.cost : null, costMax: seeCost ? r.cost : null, variants: [] }
+      p = { id: r.id, name: r.name, internalName: r.internalName, brand: r.brand, categoryId: r.categoryId, categoryName: r.categoryName, categoryIcon: garmentOf(r.categoryIcon, r.categoryName), sizes: [], colours: [], stock: 0, mrp: r.mrp, cost: seeCost ? r.cost : null, costMax: seeCost ? r.cost : null, variants: [] }
       out.set(r.id, p)
     }
     if (!p.sizes.includes(r.size)) p.sizes.push(r.size)
@@ -61,7 +67,7 @@ export function listProducts(q = '', categoryId = '', archived = false): Product
 
 export function getProduct(id: string): ProductDetail {
   const db = getDb()
-  const row = db.prepare('SELECT id,name,brand,category_id AS categoryId,active,track_serials AS trackSerials FROM products WHERE id=?').get(id) as
+  const row = db.prepare('SELECT id,name,internal_name AS internalName,brand,category_id AS categoryId,active,track_serials AS trackSerials FROM products WHERE id=?').get(id) as
     | (Omit<ProductDetail, 'variants' | 'active' | 'trackSerials'> & { active: number; trackSerials: number })
     | undefined
   if (!row) throw new Error('Product not found.')
@@ -94,7 +100,7 @@ export const productNameTaken = (name: string): boolean =>
 /** One product + its variants + opening stock, all or nothing. Shared by the Add product form and Excel import. */
 export function insertProduct(
   actorId: string,
-  p: { name: string; brand: string; categoryId: string; trackSerials?: boolean; gstRate?: number | null; bunchSize?: number | null },
+  p: { name: string; internalName?: string; brand: string; categoryId: string; trackSerials?: boolean; gstRate?: number | null; bunchSize?: number | null },
   variants: VariantSpec[],
   source: 'product' | 'import' = 'product',
   bought?: { supplierId: string; billNo: string; billFile?: string | null }
@@ -109,7 +115,7 @@ export function insertProduct(
       const total = variants.reduce((a, v) => a + v.qty * v.cost, 0)
       db.prepare('INSERT INTO purchases (id,supplier_id,bill_no,bill_date,total,staff_id,at) VALUES (?,?,?,?,?,?,?)').run(purchaseId, bought.supplierId, bought.billNo || null, null, total, actorId, at)
     }
-    db.prepare('INSERT INTO products (id,name,brand,category_id,active,created_at,track_serials,gst_rate) VALUES (?,?,?,?,1,?,?,?)').run(pid, p.name.trim(), p.brand.trim(), p.categoryId, at, p.trackSerials ? 1 : 0, p.gstRate ?? null)
+    db.prepare('INSERT INTO products (id,name,internal_name,brand,category_id,active,created_at,track_serials,gst_rate) VALUES (?,?,?,?,?,1,?,?,?)').run(pid, p.name.trim(), cleanInternal(p.internalName), p.brand.trim(), p.categoryId, at, p.trackSerials ? 1 : 0, p.gstRate ?? null)
     const ins = db.prepare('INSERT INTO variants (id,product_id,size,colour,barcode,mrp,sale_price,cost) VALUES (?,?,?,?,?,?,?,?)')
     for (const v of variants) {
       const vid = randomUUID()
@@ -162,7 +168,7 @@ export function createProduct(input: NewProductInput): { id: string; variantIds:
     assertTemp(billFile, true)
     if (!variants.some((v) => v.qty > 0)) throw new Error('The supplier bill is saved with the opening stock. Type the pieces you received, or remove the bill file.')
   }
-  const made = insertProduct(actor.id, { name, brand: input.brand, categoryId: input.categoryId, trackSerials: !!input.trackSerials, gstRate, bunchSize }, variants, 'product', supplierId ? { supplierId, billNo: (input.supplierBillNo ?? '').trim(), billFile } : undefined)
+  const made = insertProduct(actor.id, { name, internalName: input.internalName, brand: input.brand, categoryId: input.categoryId, trackSerials: !!input.trackSerials, gstRate, bunchSize }, variants, 'product', supplierId ? { supplierId, billNo: (input.supplierBillNo ?? '').trim(), billFile } : undefined)
   for (const [colour, file] of photos) attachPhoto(made.id, colour, file)
   return made
 }
@@ -284,13 +290,14 @@ export function setCategoryIcon(id: string, icon: string): void {
   audit(actor.id, 'category_icon', { id, icon })
 }
 
-export function updateProduct(id: string, patch: { name: string; brand: string; categoryId: string }): void {
+export function updateProduct(id: string, patch: { name: string; internalName?: string; brand: string; categoryId: string }): void {
   const actor = requireRole('owner', 'manager')
   const name = patch.name.trim()
   if (!name) throw new Error('Enter a product name.')
   const dup = getDb().prepare('SELECT 1 FROM products WHERE lower(name)=lower(?) AND active=1 AND id<>?').get(name, id)
   if (dup) throw new Error('A product with this name already exists.')
-  getDb().prepare('UPDATE products SET name=?,brand=?,category_id=? WHERE id=?').run(name, patch.brand.trim(), patch.categoryId, id)
+  const internal = patch.internalName === undefined ? null : cleanInternal(patch.internalName) // not sent = keep it
+  getDb().prepare('UPDATE products SET name=?,internal_name=COALESCE(?,internal_name),brand=?,category_id=? WHERE id=?').run(name, internal, patch.brand.trim(), patch.categoryId, id)
   audit(actor.id, 'product_update', { id })
 }
 

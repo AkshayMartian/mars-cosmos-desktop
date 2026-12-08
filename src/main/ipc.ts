@@ -1,7 +1,7 @@
 import { cloudBackupNow, cloudLatest } from './services/cloudBackup'
 import { ipcMain, shell } from 'electron'
 import { chooseImportFile, saveImportTemplate } from './dialogs'
-import { changePin, listActiveStaff, login, logout } from './services/auth'
+import { listActiveStaff, login, logout } from './services/auth'
 import * as licence from './services/licence'
 import { listApprovers } from './services/approval'
 import { addExpense, closeDay, daySummary } from './services/dayend'
@@ -61,7 +61,6 @@ export function registerIpc(): void {
   h('licence:trialOtp', licence.trialSendOtp)
   h('licence:trialVerify', licence.trialVerify)
   h('licence:refresh', () => licence.refreshLicence(true))
-  h('auth:changePin', changePin)
   h('auth:logout', logout)
   h('auth:resetPin', resetPinByApprover)
   h('auth:resetOwnerPin', resetOwnerPin)

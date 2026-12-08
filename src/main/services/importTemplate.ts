@@ -6,7 +6,7 @@ import ExcelJS from 'exceljs'
  * produce exactly the same file. The importer reads the FIRST sheet, so "Products" must stay first.
  */
 
-export const COLUMNS = ['Product', 'Brand', 'Category', 'Size', 'Colour', 'MRP', 'Sale price', 'Cost', 'Qty'] as const
+export const COLUMNS = ['Product', 'Internal name', 'Brand', 'Category', 'Size', 'Colour', 'MRP', 'Sale price', 'Cost', 'Qty'] as const
 
 export interface TemplateCategory {
   name: string
@@ -28,7 +28,7 @@ export async function buildTemplate(categories: TemplateCategory[], rows: (strin
   head.font = { bold: true, color: { argb: 'FFFFFFFF' } }
   head.eachCell((c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFB4441F' } }; c.alignment = { vertical: 'middle' } })
   head.height = 22
-  const widths = [28, 16, 20, 10, 14, 11, 12, 11, 8]
+  const widths = [28, 22, 16, 20, 10, 14, 11, 12, 11, 8]
   ws.columns = widths.map((width, i) => ({ key: COLUMNS[i]!, width }))
 
   for (const r of rows) ws.addRow(r)
@@ -36,12 +36,12 @@ export async function buildTemplate(categories: TemplateCategory[], rows: (strin
   // Category dropdown (from the Categories sheet) and number checks, so mistakes are caught while typing.
   const catRange = categories.length ? `Categories!$A$2:$A$${categories.length + 1}` : null
   for (let r = 2; r <= MAX_ROWS; r++) {
-    if (catRange) ws.getCell(`C${r}`).dataValidation = { type: 'list', allowBlank: true, formulae: [catRange], showErrorMessage: true, errorTitle: 'Category', error: 'Pick a category from the list (see the Categories sheet).' }
-    for (const col of ['F', 'G', 'H']) {
+    if (catRange) ws.getCell(`D${r}`).dataValidation = { type: 'list', allowBlank: true, formulae: [catRange], showErrorMessage: true, errorTitle: 'Category', error: 'Pick a category from the list (see the Categories sheet).' }
+    for (const col of ['G', 'H', 'I']) {
       ws.getCell(`${col}${r}`).dataValidation = { type: 'decimal', operator: 'greaterThanOrEqual', allowBlank: true, formulae: [0], showErrorMessage: true, errorTitle: 'Amount', error: 'Enter an amount in rupees, 0 or more. No ₹ sign or commas needed.' }
       ws.getCell(`${col}${r}`).numFmt = '0.00'
     }
-    ws.getCell(`I${r}`).dataValidation = { type: 'whole', operator: 'greaterThanOrEqual', allowBlank: true, formulae: [0], showErrorMessage: true, errorTitle: 'Qty', error: 'Enter a whole number of pieces, 0 or more.' }
+    ws.getCell(`J${r}`).dataValidation = { type: 'whole', operator: 'greaterThanOrEqual', allowBlank: true, formulae: [0], showErrorMessage: true, errorTitle: 'Qty', error: 'Enter a whole number of pieces, 0 or more.' }
   }
 
   /* 2 · How to fill */
@@ -54,6 +54,7 @@ export async function buildTemplate(categories: TemplateCategory[], rows: (strin
     ['How it works', 'Fill the "Products" sheet: one row for each size and colour of a product. Save the file. In Mars Cosmos go to Products > Import from Excel > Choose file.'],
     ['Check first', 'The app shows every row before importing. Rows with mistakes are skipped and tell you why; good rows are imported.'],
     ['Product *', 'Product name. Repeat the same name on every row of that product (one row per size and colour). Names that already exist in the app are skipped.'],
+    ['Internal name', 'Optional. Your own name or code for the product (up to 60 characters). Only your team sees it; it is not printed. Writing it on one row of a product is enough.'],
     ['Brand', 'Optional.'],
     ['Category *', 'Pick from the dropdown. It must match a category in the app (see the Categories sheet). Add new ones in the app: Products > Categories.'],
     ['Size *', 'For example S, M, L, XL or 30, 32. Use "Free" when there is no size.'],
@@ -87,10 +88,10 @@ export async function buildTemplate(categories: TemplateCategory[], rows: (strin
   const pick = (name: string): string => categories.find((c) => c.name.toLowerCase() === name.toLowerCase())?.name ?? categories[0]?.name ?? name
   const c1 = pick('Shirts')
   const c2 = pick('Trousers')
-  ex.addRow(['Formal Shirt', 'Own', c1, '40', 'Sky', 1299, 1299, 650, 6])
-  ex.addRow(['Formal Shirt', 'Own', c1, '42', 'Sky', 1299, 1299, 650, 5])
-  ex.addRow(['Formal Shirt', 'Own', c1, '40', 'White', 1299, 1199, 650, 4])
-  ex.addRow(['Chino Trouser', 'Denimo', c2, '32', 'Khaki', 1799, '', 950, 3])
+  ex.addRow(['Formal Shirt', 'RACK-7A', 'Own', c1, '40', 'Sky', 1299, 1299, 650, 6])
+  ex.addRow(['Formal Shirt', '', 'Own', c1, '42', 'Sky', 1299, 1299, 650, 5])
+  ex.addRow(['Formal Shirt', '', 'Own', c1, '40', 'White', 1299, 1199, 650, 4])
+  ex.addRow(['Chino Trouser', '', 'Denimo', c2, '32', 'Khaki', 1799, '', 950, 3])
   ex.addRow([])
   ex.addRow(['These rows are only examples. They are not imported: the app reads the "Products" sheet.'])
 

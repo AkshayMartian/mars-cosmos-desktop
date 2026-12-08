@@ -258,5 +258,12 @@ ALTER TABLE categories ADD COLUMN icon TEXT NOT NULL DEFAULT '';
 ALTER TABLE suppliers ADD COLUMN address TEXT;
 ALTER TABLE purchases ADD COLUMN bill_file TEXT;
 `
+  },
+  {
+    // the shop's own name or code for a product (optional): searchable, never printed on bills or stickers
+    version: 11,
+    sql: /* sql */ `
+ALTER TABLE products ADD COLUMN internal_name TEXT NOT NULL DEFAULT '';
+`
   }
 ]

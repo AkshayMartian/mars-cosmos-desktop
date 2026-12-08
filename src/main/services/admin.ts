@@ -12,7 +12,7 @@ import { audit } from './auth'
 import { backupFolder, runBackup } from './backup'
 import { cloudEnabled, lastCloudBackup } from './cloudBackup'
 import { markShopForSync, syncShopProfile } from './shopSync'
-import { hashPin, isWeakPin } from './pin'
+import { hashPin } from './pin'
 import { requireRole } from './session'
 import { getSetting } from './settings'
 
@@ -134,23 +134,21 @@ export function saveStaff(i: StaffSaveInput): StaffAdminRow[] {
     if (i.role === 'owner') throw new Error('There is one owner. Choose Manager, Cashier or Store staff.')
     const pin = i.pin ?? ''
     if (!/^\d{4}$/.test(pin)) throw new Error('PIN must be 4 digits.')
-    if (isWeakPin(pin)) throw new Error('Choose a PIN that is harder to guess.')
     const id = randomUUID()
-    db.prepare('INSERT INTO staff (id,name,role,pin_hash,must_change_pin,max_discount_pct,commission_pct,can_cancel,can_change_price,active) VALUES (?,?,?,?,1,?,?,?,?,?)')
+    db.prepare('INSERT INTO staff (id,name,role,pin_hash,must_change_pin,max_discount_pct,commission_pct,can_cancel,can_change_price,active) VALUES (?,?,?,?,0,?,?,?,?,?)')
       .run(id, name, i.role, hashPin(pin), i.maxDiscountPct, i.commissionPct, i.canCancel ? 1 : 0, i.canChangePrice ? 1 : 0, i.active ? 1 : 0)
     audit(a.id, 'staff_save', { id, name, new: true })
   }
   return listStaffAdmin()
 }
 
-/** The owner sets a new PIN for someone; that person must change it at the next login (every PIN is exactly 4 digits). */
+/** The owner sets a new PIN for someone (any 4 digits). */
 export function setStaffPin(staffId: string, pin: string): void {
   const a = owner()
   const s = getDb().prepare('SELECT role,name FROM staff WHERE id=?').get(staffId) as { role: Role; name: string } | undefined
   if (!s) throw new Error('Staff member not found.')
   if (!/^\d{4}$/.test(pin)) throw new Error('PIN must be 4 digits.')
-  if (isWeakPin(pin)) throw new Error('Choose a PIN that is harder to guess.')
-  getDb().prepare('UPDATE staff SET pin_hash=?,must_change_pin=?,failed_attempts=0,locked_until=0 WHERE id=?').run(hashPin(pin), staffId === a.id ? 0 : 1, staffId)
+  getDb().prepare('UPDATE staff SET pin_hash=?,must_change_pin=0,failed_attempts=0,locked_until=0 WHERE id=?').run(hashPin(pin), staffId)
   audit(a.id, 'pin_change', { id: staffId, by: 'owner' })
 }
 

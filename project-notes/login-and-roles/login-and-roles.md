@@ -5,7 +5,7 @@
 - **What it does:** staff pick their name and type a PIN. The main process remembers who is logged in and checks the role on every action. A cashier needing a big discount, or store staff adjusting stock, asks a **manager/owner to approve by name + PIN**. The app locks itself after 10 minutes of no clicks or keys. The top bar shows the shop name, counter, clock, **"My sales today"** and a **Lock** button.
 - **Screens:** Login screen (`src/renderer/screens/Login.tsx`), the shell (`src/renderer/App.tsx`: top bar, side menu, idle lock, F1).
 - **Who can use it:** everyone (the login); see the permission table in the [main README](../README.md#8-roles-and-permissions).
-- **Status:** **done** (2026-11-12; approval lockout added 2026-11-13). Known gaps: K-02 (some read calls need no login), `FORCE_PIN_CHANGE` is off.
+- **Status:** **done** (2026-11-12; approval lockout added 2026-11-13). Known gaps: K-02 (some read calls need no login).
 - **Code:** `src/main/services/session.ts`, `auth.ts`, `pin.ts`, `approval.ts`, `settings.ts`, `db/seed.ts`; `src/preload/index.ts`; `src/shared/types.ts` (roles, menu); tests in `src/main/services/services.test.ts` (login group), `stockops.test.ts`, `billing.test.ts` (approval).
 
 ## 2. Screen controls
@@ -17,8 +17,6 @@
 | Number pad 0–9 | buttons | Types a digit (max 6) |
 | ⌫ | button | Deletes the last digit |
 | Physical keyboard digits / Backspace | keys | Work on the pad when no text box has focus. There is no OK button: the 4th digit sends the PIN |
-| Set your own PIN: *New PIN*, *Confirm new PIN* | password fields | Only shown when the account still must change its PIN (off now). Enter in *Confirm* saves |
-| **Save PIN and continue** | button | Saves the new PIN |
 | **Lock** (top bar) | button | Logs out and returns to the login screen |
 | Top bar chip **My sales today ₹x** | display | Today's completed sales where *you* are the salesperson; refreshes on screen change, every 20 s and right after a bill is saved |
 | Side menu | buttons | Only items in `ENABLED` and allowed for the role |
@@ -27,9 +25,7 @@
 
 ## 3. Flows
 
-**Log in** → user taps a name, types the PIN (the 4th digit sends it) → `window.api.auth.login(staffId, pin)` → channel `auth:login` → `login()`: reads the `staff` row; if `locked_until` is in the future → locked message; verifies PIN with scrypt; wrong → `failed_attempts+1` (5th wrong sets `locked_until = now + 60 s`, resets the counter) and writes `login_failed`; right → resets counters, writes `login`, and sets the session (`setCurrent`). If `must_change_pin=1` the session is only *pending*: no action works until the PIN is changed. → tables: **read/write `staff`, write `audit_log`**.
-
-**Change PIN** → `window.api.auth.changePin(pin)` → `changePin()`: needs a pending login; PIN length 6 for owner, 4 for others; weak PINs refused; saves a new scrypt hash, clears `must_change_pin`, makes the session active → **write `staff`, `audit_log` (`pin_change`)**.
+**Log in** → user taps a name, types the PIN (the 4th digit sends it) → `window.api.auth.login(staffId, pin)` → channel `auth:login` → `login()`: reads the `staff` row; if `locked_until` is in the future → locked message; verifies PIN with scrypt; wrong → `failed_attempts+1` (5th wrong sets `locked_until = now + 60 s`, resets the counter) and writes `login_failed`; right → resets counters, writes `login`, and sets the session (`setCurrent`). Nobody is asked to change their PIN after logging in. → tables: **read/write `staff`, write `audit_log`**.
 
 **Lock / idle lock** → `window.api.auth.logout()` → `logout()` clears the session in the main process. The screen then shows the login.
 
@@ -63,7 +59,7 @@ All calls return `{ ok:true, data }` or `{ ok:false, error:"message" }` at the I
 | staffId | string | yes | an active staff id |
 | pin | string | yes | compared with the stored scrypt hash |
 
-- **Response (success):** `{ "ok":true, "staff":{ "id":"3b6f…","name":"Owner","role":"owner" }, "mustChangePin":false }`
+- **Response (success):** `{ "ok":true, "staff":{ "id":"3b6f…","name":"Owner","role":"owner" } }`
 - **Response (failure).** A wrong PIN is *not* an IPC error: the call succeeds and the result itself says `ok:false`: `{ "ok":false, "error":"Wrong PIN (4 tries left)." }`. When locked it also has `"lockedFor":60` (seconds).
 
 | When | Message |
@@ -74,21 +70,7 @@ All calls return `{ ok:true, data }` or `{ ok:false, error:"message" }` at the I
 | 5th wrong PIN | `5 wrong PINs. Locked for 1 minute.` (`lockedFor: 60`) |
 
 - **Tables:** read/write `staff`; write `audit_log` (`login`, `login_failed`). **Side effects:** sets the session in the main process.
-- **Example:** Owner types `1111` → `{ ok:true, staff:{name:"Owner",role:"owner"}, mustChangePin:false }`; `audit_log` gets `login`.
-
-### `window.api.auth.changePin(pin)` · channel `auth:changePin`
-- **Called from:** "Set your own PIN" → Save · **Roles:** a user who has just logged in with a default PIN.
-- **Request:** `{ "pin":"7391" }` (every PIN, owner included, is exactly 4 digits).
-- **Response:** `{ "ok":true, "staff":{ "id":"…","name":"Cashier","role":"cashier" } }`
-
-| When | Message |
-|---|---|
-| no pending login | `Log in again first.` |
-| wrong length or not digits | `PIN must be 4 digits.` |
-| weak (0000, 1111, 2222, 3333, 4444, 1234, 123456, 111111, 000000, or one repeated digit) | `Choose a PIN that is harder to guess.` |
-
-- **Tables:** write `staff` (`pin_hash`, `must_change_pin=0`), `audit_log` (`pin_change`). **Steps:** check pending id → length → weak list → hash → update → activate session.
-- **Example:** Cashier sends `7391` → saved; session becomes active.
+- **Example:** Owner types `1111` → `{ ok:true, staff:{name:"Owner",role:"owner"} }`; `audit_log` gets `login`.
 
 ### `window.api.auth.logout()` · channel `auth:logout`
 - **Called from:** Lock button, idle lock · **Roles:** anyone · **Request:** none · **Response:** `null`.
@@ -96,10 +78,10 @@ All calls return `{ ok:true, data }` or `{ ok:false, error:"message" }` at the I
 
 ### `window.api.auth.resetPin({ staffId, approverId, approverPin, newPin })` · channel `auth:resetPin`
 - **Called from:** no screen now (the Login "Forgot PIN?" button is for the owner only, and goes online). The service stays for a future Settings → Staff use · **Roles:** nobody is logged in; an owner/manager approves by name + PIN.
-- **Rules:** the owner resets a manager, cashier or store staff; a manager resets only cashier or store staff; nobody approves their own reset; the owner's own PIN cannot be reset here (use the recovery code). `newPin` is the *temporary* PIN: 4 digits, not weak. The person must choose their own at the next login (`must_change_pin=1`).
+- **Rules:** the owner resets a manager, cashier or store staff; a manager resets only cashier or store staff; nobody approves their own reset; the owner's own PIN cannot be reset here (use the recovery code). `newPin`: 4 digits, not weak. It is used as it is (no change asked at the next login).
 - **Approver check:** `checkApprover()`, so wrong approver PINs are counted and lock exactly like other approvals (5 wrong = locked 1, 2, 4... up to 15 min; the right PIN is refused while locked). Works before anyone is logged in (audit actor is then empty).
 - **Errors:** `Unknown staff member.` · `The owner PIN can only be reset with the recovery code.` · `Only the owner can reset a manager PIN.` · `Someone else must approve your PIN reset.` · `The new PIN must be 4 digits.` · `Choose a PIN that is harder to guess.` · approval messages.
-- **Tables:** write `staff` (`pin_hash`, `must_change_pin=1`, failed counters cleared), `approval_attempts`, `audit_log` (`pin_reset`, `approval_failed`).
+- **Tables:** write `staff` (`pin_hash`, `must_change_pin=0`, failed counters cleared), `approval_attempts`, `audit_log` (`pin_reset`, `approval_failed`).
 
 ### `window.api.auth.resetOwnerPin(code, newPin)` · channel `auth:resetOwnerPin`
 - **Called from:** no screen now (Login → Owner → *Forgot PIN?* uses the online reset above). Kept as the offline recovery path · **Roles:** nobody is logged in.
@@ -171,8 +153,8 @@ Seed (first run only): the Owner only, PIN 1111 (max discount 100, cancel ✔, p
 
 - **Lockout:** 5 wrong PINs → account locked for 60 s (per staff member). The counter resets on a successful login.
 - **PIN length** when changing: exactly 4 digits for everyone (owner included, since 2026-11-23). The login pad takes at most 4 typed digits.
-- **Default PINs** work without change while `FORCE_PIN_CHANGE=false` (`seed.ts`). Set to `true` before go-live (the change-PIN flow is built and tested).
-- **Session lives in the main process** (`session.ts`). A "pending" session (default PIN not changed) allows nothing but `changePin`.
+- **PINs are used as given.** No screen asks for a new PIN after login; the `staff.must_change_pin` column is no longer read.
+- **Session lives in the main process** (`session.ts`).
 - **Idle lock:** 10 minutes (`security.idleMinutes`), checked every 20 s in the screen; it calls `logout`.
 - **Roles per action:** table in the main README (section 8). `requireRole(...)` throws `You are not allowed to do this.`; with no session `Not logged in.`
 - **Approvals** name the approver; owner/manager need none. **Wrong approver PINs are limited** (D-25): 5 wrong → locked 1 minute, doubling up to 15 minutes, per approver, separate from login.
@@ -182,7 +164,7 @@ Seed (first run only): the Owner only, PIN 1111 (max discount 100, cancel ✔, p
 
 | Test | Expected result | Pass / fail | Date tested |
 |---|---|---|---|
-| login › gives no session until a default PIN is changed | After logging in with a default PIN, actions fail with "Not logged in."; after `changePin('7391')` the session works, but a cashier still cannot create a product ("not allowed") | pass | 2026-11-13 |
+| login › a person signs in at once, with no PIN change asked | An old `must_change_pin=1` is ignored; the role still applies | pass | 2026-12-08 |
 | login › locks after 5 wrong PINs | 4 wrong tries say "tries left"; the 5th returns `lockedFor: 60`; even the right PIN is refused while locked | pass | 2026-11-13 |
 | discount and stock approval › asks a cashier for approval above their limit, and checks the approver PIN | Wrong PIN, and a cashier as approver, are both refused ("not correct"); manager `2222` is accepted; `approve` is written to `audit_log` with the manager's id | pass | 2026-11-13 |
 | stock out › needs approval for store staff to go below zero, but not owner or manager | Store staff cannot approve themselves; manager PIN works; owner needs none | pass | 2026-11-13 |
@@ -213,4 +195,9 @@ Seed (first run only): the Owner only, PIN 1111 (max discount 100, cancel ✔, p
 
 ## 2026-11-23: every PIN is exactly 4 digits
 
-The owner's PIN is no longer 6 digits: a PIN for anyone, owner included, must be exactly 4 digits (digits only), when a user sets their own (`auth:changePin`) and when the owner sets one for someone (`settings:setPin`, error `PIN must be 4 digits.`). The boxes accept digits only and stop at 4 (new PIN, confirm PIN, Settings → Staff, the approver's PIN dialog); the login pad takes at most 4. Weak PINs (0000, 1234, …) are still refused. A PIN of 6 digits made earlier no longer works at the login pad: set a new 4-digit one from Settings → Staff.
+The owner's PIN is no longer 6 digits: a PIN for anyone, owner included, must be exactly 4 digits (digits only), when the owner sets one for someone (`settings:setPin`, error `PIN must be 4 digits.`). The boxes accept digits only and stop at 4 (new PIN, confirm PIN, Settings → Staff, the approver's PIN dialog); the login pad takes at most 4. Weak PINs (0000, 1234, …) are still refused. A PIN of 6 digits made earlier no longer works at the login pad: set a new 4-digit one from Settings → Staff.
+
+## 2026-12-08: no PIN change after login; simple PINs allowed for the team
+
+- The "Set your own PIN" screen and the `auth:changePin` call are removed.
+- Settings → Staff (add a person, **Set PIN**) accepts any 4 digits, including 1111 or 1234. The "harder to guess" check remains only in the owner's Forgot PIN flows (recovery code, web page).

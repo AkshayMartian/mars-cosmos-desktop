@@ -9,9 +9,7 @@ export function Login({ logo, onDone }: { logo?: string; onDone: (s: StaffPublic
   const [staff, setStaff] = useState<StaffPublic[]>([])
   const [sel, setSel] = useState<StaffPublic | null>(null)
   const [pin, setPin] = useState('')
-  const [pin2, setPin2] = useState('')
   const [err, setErr] = useState('')
-  const [newPin, setNewPin] = useState(false)
   const [forgot, setForgot] = useState(false)
   const [note, setNote] = useState('')
   const busy = useRef(false)
@@ -30,23 +28,15 @@ export function Login({ logo, onDone }: { logo?: string; onDone: (s: StaffPublic
     if (!r) return setErr('Could not log in.')
     if (!r.ok) return setErr(r.error ?? 'Could not log in.')
     setErr('')
-    if (r.mustChangePin) return setNewPin(true)
     onDone(r.staff!)
   }
 
-  async function saveNewPin() {
-    if (pin !== pin2) return setErr('The two PINs do not match.')
-    const r = await window.api.auth.changePin(pin)
-    if (!r.ok || !r.staff) { setPin(''); setPin2(''); return setErr(r.error ?? 'Could not save PIN.') }
-    onDone(r.staff)
-  }
-
   // No OK button: the 4th digit signs in.
-  useEffect(() => { if (sel && !newPin && !forgot && pin.length === len) void submit(pin) }, [pin]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (sel && !forgot && pin.length === len) void submit(pin) }, [pin]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Physical keyboard on the PIN pad (only while no text box has focus).
   useEffect(() => {
-    if (!sel || newPin) return
+    if (!sel) return
     const onKey = (e: KeyboardEvent) => {
       if (/INPUT|SELECT|TEXTAREA/.test((document.activeElement?.tagName ?? ''))) return
       if (/^\d$/.test(e.key)) setPin((p) => (p.length < 4 ? p + e.key : p))
@@ -57,24 +47,6 @@ export function Login({ logo, onDone }: { logo?: string; onDone: (s: StaffPublic
   })
 
   if (forgot && sel) return <ForgotPin who={sel} onBack={(m) => { setForgot(false); setPin(''); setErr(''); setNote(m ?? '') }} />
-
-  if (newPin && sel) {
-    return (
-      <div className="login">
-        <div className="lcard">
-          <div><div className="sub">{sel.name} · {roleName[sel.role]}</div><h1>Set your own PIN</h1></div>
-          <p>You are using the default PIN. Choose a new {len}-digit PIN that only you know.</p>
-          <div className="f"><label htmlFor="np1">New PIN</label>
-            <input id="np1" type="password" inputMode="numeric" maxLength={len} className="big" autoFocus value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} /></div>
-          <div className="f"><label htmlFor="np2">Confirm new PIN</label>
-            <input id="np2" type="password" inputMode="numeric" maxLength={len} className="big" value={pin2} onChange={(e) => setPin2(e.target.value.replace(/\D/g, ''))}
-              onKeyDown={(e) => e.key === 'Enter' && void saveNewPin()} /></div>
-          <div className="err" role="alert">{err}</div>
-          <button className="btn p lg" onClick={() => void saveNewPin()}>Save PIN and continue</button>
-        </div>
-      </div>
-    )
-  }
 
   return (
     <div className="login">

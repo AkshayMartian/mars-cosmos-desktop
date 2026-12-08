@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { altFormCommon, altFormError, altNotes, type AltForm } from './AlterationForm'
+import { altFormCommon, altFormError, altNotes, defaultDue, type AltForm } from './AlterationForm'
 
-const form = (over: Partial<AltForm> = {}): AltForm => ({ work: [], measures: {}, notes: '', tailorId: 't1', due: '2026-11-25T18:00', charge: '', ...over })
+const form = (over: Partial<AltForm> = {}): AltForm => ({ work: [], measures: {}, notes: '', tailorId: 't1', due: '2099-11-25T18:00', charge: '', ...over })
 
 describe('alteration form: each type of work has its own measurement', () => {
   it('the tailor reads one entry per ticked type, in the order of the tick boxes, then anything else', () => {
@@ -18,5 +18,14 @@ describe('alteration form: each type of work has its own measurement', () => {
     expect(altFormError(form({ work: ['Length'], measures: { Length: '  ' } }))).toBe('Add the measurement or instruction for Length.')
     expect(altFormError(form({ work: ['Length'], measures: { Length: '39 inch' } }))).toBeNull()
     expect(altFormError(form())).toBe('Tick at least one type of work.')
+    expect(altFormError(form({ work: ['Length'], measures: { Length: '39 inch' }, due: '2020-01-01T10:00' }))).toBe('The ready-by date and time cannot be in the past.')
+  })
+})
+
+describe('alteration form: ready by', () => {
+  const now = new Date(2026, 11, 8, 11, 45)
+  it('1 day is 24 hours from now; 0 days is 6 pm today', () => {
+    expect(defaultDue(1, now)).toBe('2026-12-09T11:45')
+    expect(defaultDue(0, now)).toBe('2026-12-08T18:00')
   })
 })

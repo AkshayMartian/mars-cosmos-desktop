@@ -40,7 +40,7 @@ export function sampleRows(categoryNames: string[]): Row[] {
     let n = 0
     for (const colour of p.colours)
       for (const size of p.sizes) {
-        rows.push([p.name, p.brand, category, size, colour, p.mrp, p.sale ?? '', p.cost, ((pi * 3 + n * 5) % 7) + 2])
+        rows.push([p.name, '', p.brand, category, size, colour, p.mrp, p.sale ?? '', p.cost, ((pi * 3 + n * 5) % 7) + 2])
         n++
       }
   })

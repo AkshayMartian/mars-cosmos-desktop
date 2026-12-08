@@ -39,7 +39,7 @@ export function resetPinByApprover(input: { staffId: string; approverId: string;
   if (approver && approver.id === target.id) throw new Error('Someone else must approve your PIN reset.')
   if (approver && !MAY_RESET[approver.role].includes(target.role)) throw new Error('Only the owner can reset a manager PIN.')
   const by = checkApprover({ staffId: input.approverId, pin: input.approverPin }) // same wrong-PIN counting and lock as every approval
-  db.prepare('UPDATE staff SET pin_hash=?,must_change_pin=1,failed_attempts=0,locked_until=0 WHERE id=?').run(hashPin(input.newPin), target.id)
+  db.prepare('UPDATE staff SET pin_hash=?,must_change_pin=0,failed_attempts=0,locked_until=0 WHERE id=?').run(hashPin(input.newPin), target.id)
   audit(by, 'pin_reset', { id: target.id, by: 'approver' })
   return true
 }

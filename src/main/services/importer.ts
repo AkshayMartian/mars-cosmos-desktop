@@ -20,7 +20,7 @@ export async function templateBuffer(): Promise<Buffer> {
   return buildTemplate(cats.map((c) => ({ name: c.name, hsn: c.hsn, gst: gstText(c.mode, c.rate) })))
 }
 
-interface GoodRow { product: string; brand: string; categoryId: string; spec: VariantSpec }
+interface GoodRow { product: string; internalName: string; brand: string; categoryId: string; spec: VariantSpec }
 const pending = new Map<string, GoodRow[]>()
 
 const num = (s: string): number => Number(s.replace(/[₹,\s]/g, ''))
@@ -83,6 +83,7 @@ export async function previewFile(path: string): Promise<ImportPreview> {
     else if (cells['Sale price'] && !(sale >= 0)) error = 'Sale price is not a number'
     else if (cells['Cost'] && !(cost >= 0)) error = 'Cost is not a number'
     else if (!Number.isInteger(qty) || qty < 0) error = 'Qty must be a whole number'
+    else if (cells['Internal name']!.length > 60) error = 'Internal name can be at most 60 characters'
     else if (seen.has(dupKey)) error = 'Same size and colour appears twice'
     else {
       if (!existing.has(key)) existing.set(key, productNameTaken(name))
@@ -94,7 +95,7 @@ export async function previewFile(path: string): Promise<ImportPreview> {
     if (!error && catId) {
       seen.add(dupKey)
       if (!firstCategory.has(key)) firstCategory.set(key, catId)
-      good.push({ product: name, brand: cells['Brand']!, categoryId: catId, spec: { size: cells['Size']!, colour: cells['Colour']!, mrp: toPaise(mrp), salePrice: toPaise(sale), cost: toPaise(cost), qty } })
+      good.push({ product: name, internalName: cells['Internal name']!, brand: cells['Brand']!, categoryId: catId, spec: { size: cells['Size']!, colour: cells['Colour']!, mrp: toPaise(mrp), salePrice: toPaise(sale), cost: toPaise(cost), qty } })
     }
   }
 
@@ -117,7 +118,7 @@ export function commitImport(token: string): ImportResult {
   getDb().transaction(() => {
     for (const group of byProduct.values()) {
       const first = group[0]!
-      variantIds.push(...insertProduct(actor.id, { name: first.product, brand: first.brand, categoryId: first.categoryId, trackSerials: true }, group.map((g) => g.spec), 'import').variantIds)
+      variantIds.push(...insertProduct(actor.id, { name: first.product, internalName: group.find((g) => g.internalName)?.internalName, brand: first.brand, categoryId: first.categoryId, trackSerials: true }, group.map((g) => g.spec), 'import').variantIds)
       items += group.length
     }
   })()

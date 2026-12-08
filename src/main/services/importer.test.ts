@@ -111,7 +111,7 @@ describe('excel import', () => {
     const r = commitImport(pv.token)
     expect(r.products).toBe(11)
     expect(r.items).toBe(rows.length)
-    expect(r.pieces).toBe(rows.reduce((a, x) => a + Number(x[8]), 0))
+    expect(r.pieces).toBe(rows.reduce((a, x) => a + Number(x[9]), 0))
     expect(listProducts('Oxford')[0]).toMatchObject({ sizes: ['38', '40', '42', '44'], colours: ['White', 'Sky'] })
     expect(stockLevels('Watch').map((s) => s.qty).every((q) => q > 0)).toBe(true) // every item got opening stock
   })
@@ -140,11 +140,11 @@ describe('excel import', () => {
     await wb.xlsx.readFile(f)
     expect(wb.worksheets.map((w) => w.name)).toEqual(['Products', 'How to fill', 'Categories', 'Examples']) // importer reads the first sheet
     const products = wb.getWorksheet('Products')!
-    expect(products.getRow(1).values).toEqual([undefined, 'Product', 'Brand', 'Category', 'Size', 'Colour', 'MRP', 'Sale price', 'Cost', 'Qty'])
+    expect(products.getRow(1).values).toEqual([undefined, 'Product', 'Internal name', 'Brand', 'Category', 'Size', 'Colour', 'MRP', 'Sale price', 'Cost', 'Qty'])
     expect(products.rowCount).toBeGreaterThan(1000) // validation rows exist, but they hold no data
     expect(products.getCell('A2').value).toBeNull()
-    expect(products.getCell('C2').dataValidation).toMatchObject({ type: 'list' }) // Category dropdown
-    expect(products.getCell('I2').dataValidation).toMatchObject({ type: 'whole' })
+    expect(products.getCell('D2').dataValidation).toMatchObject({ type: 'list' }) // Category dropdown
+    expect(products.getCell('J2').dataValidation).toMatchObject({ type: 'whole' })
     const cats = (wb.getWorksheet('Categories')!.getColumn(1).values as unknown[]).slice(2)
     expect(cats).toContain('Socks') // the shop's own categories, not a fixed list
     expect(cats).toContain('Shirts')
@@ -153,11 +153,14 @@ describe('excel import', () => {
     // Copy the example rows into Products: every one must import cleanly.
     const examples = wb.getWorksheet('Examples')!
     const filled = [...Array(4)].map((_, i) => (examples.getRow(i + 2).values as (string | number)[]).slice(1))
-    const g = await xlsx('from-examples.xlsx', ['Product', 'Brand', 'Category', 'Size', 'Colour', 'MRP', 'Sale price', 'Cost', 'Qty'], filled)
+    const g = await xlsx('from-examples.xlsx', ['Product', 'Internal name', ...H.slice(1)], filled)
     const pv = await previewFile(g)
     expect(pv.rows.map((r) => r.error)).toEqual([null, null, null, null])
     const done = commitImport(pv.token)
     expect(done).toMatchObject({ products: 2, items: 4, pieces: 18 })
     expect(done.variantIds).toHaveLength(4) // so labels can be printed for exactly these
+    expect(listProducts('rack-7a')).toMatchObject([{ name: 'Formal Shirt', internalName: 'RACK-7A' }])
+    const long = await xlsx('long-internal.xlsx', ['Product', 'Internal name', ...H.slice(1)], [['Polo', 'x'.repeat(61), '', 'Shirts', 'M', 'Red', 500, '', '', 1]])
+    expect((await previewFile(long)).rows[0]!.error).toBe('Internal name can be at most 60 characters')
   })
 })
