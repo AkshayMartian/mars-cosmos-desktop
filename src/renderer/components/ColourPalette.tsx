@@ -11,31 +11,43 @@ const PALETTE: [string, string][] = [
   ['Khaki', '#B8A77C'], ['Beige', '#DCC7A1'], ['Cream', '#F0E6CF'], ['White', '#FFFFFF'], ['Silver', '#C4C8CE'], ['Grey', '#8C9097'], ['Charcoal', '#3A3D43'], ['Black', '#17171C']
 ]
 
+/** The ready shade closest to a colour, to name a shade picked with the colour picker. */
+function nearestName(hex: string): string {
+  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
+  const [r, g, b] = rgb(hex)
+  let best = PALETTE[0]![0], d = Infinity
+  for (const [n, h] of PALETTE) {
+    const [pr, pg, pb] = rgb(h)
+    const dist = (r! - pr!) ** 2 + (g! - pg!) ** 2 + (b! - pb!) ** 2
+    if (dist < d) { d = dist; best = n }
+  }
+  return best
+}
+
 /** Choose the shade of the cloth (a ready one, or any shade from the colour picker) and what to call it. */
 export function ColourPalette({ onClose, onAdd }: { onClose: () => void; onAdd: (name: string, hex: string) => void }) {
   const [hex, setHex] = useState('')
   const [name, setName] = useState('')
-  /** the shop typed its own name: choosing another shade must not replace it */
-  const [own, setOwn] = useState(false)
-  const clean = name.replace(/,/g, ' ').trim()
+  // stored with its code, so two different shades never share one name
+  const clean = name && hex ? name.replace(/,/g, ' ').trim() + ' ' + hex.toUpperCase() : ''
   const add = () => { if (clean && hex) onAdd(clean, hex) }
   return (
     <Modal title="Choose the cloth colour" onClose={onClose}>
       <div className="palette" role="group" aria-label="Ready shades">
         {PALETTE.map(([n, h]) => (
           <button key={n} type="button" title={n} aria-label={n} aria-pressed={h.toLowerCase() === hex.toLowerCase()} style={{ background: h }}
-            onClick={() => { setHex(h); if (!own || !clean) { setName(n); setOwn(false) } }} />
+            onClick={() => { setHex(h); setName(n) }} />
         ))}
       </div>
       <div className="row" style={{ alignItems: 'flex-end' }}>
         <div className="f" style={{ flex: 'none', minWidth: 0 }}>
           <label htmlFor="cp-x">Exact shade</label>
-          <input id="cp-x" type="color" className="shade" value={hex || '#2f62c4'} onChange={(e) => setHex(e.target.value)} />
+          <input id="cp-x" type="color" className="shade" value={hex || '#2f62c4'} onChange={(e) => { setHex(e.target.value); setName(nearestName(e.target.value)) }} />
         </div>
-        <div className="f"><label htmlFor="cp-n">Colour name</label>
-          <input id="cp-n" maxLength={30} placeholder="e.g. Peacock blue" value={name} onChange={(e) => { setName(e.target.value); setOwn(true) }} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), add())} /></div>
+        <div className="f"><label>Colour name</label>
+          <div style={{ fontSize: 18, fontWeight: 600, minHeight: 40, display: 'flex', alignItems: 'center' }}>{clean || <span style={{ color: 'var(--mut, #8a8f98)', fontWeight: 400 }}>Pick a shade</span>}</div></div>
       </div>
-      <div className="hint">Tap a ready shade, or use Exact shade to match the cloth. Every item with this colour name shows this shade.</div>
+      <div className="hint">Tap a ready shade, or use Exact shade to match the cloth. The colour name fills in by itself. Every item with this colour name shows this shade.</div>
       <div className="mfoot">
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn p" disabled={!clean || !hex} onClick={add}>Add colour</button>
