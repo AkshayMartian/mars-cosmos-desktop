@@ -2,7 +2,7 @@
 
 ## 1. Summary
 
-- **What it does:** a new PC opens on the **Activate this PC** screen; nothing else works until it is activated. After activation the owner logs in and is walked through the **first-run wizard** (shop, GST, categories, printers, own PIN, staff). From then on the app works without internet. An expired licence **blocks the whole application**: only the "Licence expired" screen (renew over the internet, or type a renewal code) opens. Data is never deleted.
+- **What it does:** a new PC opens on the **Activate this PC** screen; nothing else works until it is activated. After activation the owner logs in and is walked through the **first-run wizard** (shop, GST, categories, printers, own PIN, staff). From then on the app works without internet. An expired licence **blocks the whole application**: only the "Licence expired" screen (renew over the internet, or type a renewal code) opens. Data is never deleted. The Activate screen takes only the activation key and the owner's mobile, so activating needs internet.
 - **Screens:** `src/renderer/screens/Licence.tsx` (`Activate`, and `LicenceTab` in Settings → Licence), `src/renderer/screens/Setup.tsx` (wizard), banners in `src/renderer/App.tsx`.
 - **Who can use it:** anyone at the PC can activate / renew (the codes are signed by MARS). The wizard and Settings → Licence are owner only.
 - **Status:** built, not yet tried against a real licence server (the server and admin portal are not in this repo).
@@ -13,9 +13,7 @@
 | Control | Type | What it does |
 |---|---|---|
 | Activation key, Owner's mobile | fields | `MARS-XXXX-XXXX-XXXX` and 10 digits |
-| Activate (tab "Activation key") | button | asks the MARS server; saves the licence |
-| No internet tab: Make the request code / Copy / response box / Activate | buttons, field | offline activation, see flow below |
-| Free trial tab: Send me the code / Start free trial | buttons | 14-day trial with a mobile one-time code |
+| Activate | button | asks the MARS server; saves the licence |
 | Settings → Licence: Check with MARS now (opens the enquiry form on the Contact page of marstechnolabs.com in the browser; renewal by code is only on the Licence expired screen) | link | contact support |
 | Top bar chip | banner | "ends in N days", "no server contact for N days"; the full-screen "Licence expired" renewal screen |
 
@@ -23,9 +21,9 @@
 
 **Online activation** → key + mobile → `window.api.licence.activateOnline` → `licence:activateOnline` → POST `/v1/activate` `{key, mobile, machine}` → server returns `{licence}` (a signed `MARSL1.…` token) → verified with the public key, bound to this PC → saved in `settings.licence`.
 
-**Offline activation** → `licence:request` makes `MARSR1.…` (key, PC id, mobile) → owner sends it to MARS → support runs `npm run licence -- issue <request code> --shop "…" --days 365` (or the admin portal) → owner pastes the `MARSL1.…` response → `licence:activateCode`. The same box renews.
+**Offline activation** (no longer on the Activate screen since 2026-12-10; the code box is only on the Licence expired screen) → `licence:request` makes `MARSR1.…` (key, PC id, mobile) → owner sends it to MARS → support runs `npm run licence -- issue <request code> --shop "…" --days 365` (or the admin portal) → owner pastes the `MARSL1.…` response → `licence:activateCode`. The same box renews.
 
-**Free trial** → `licence:trialOtp` (POST `/v1/trial/otp`) → `licence:trialVerify` (POST `/v1/trial/verify`) → trial licence (kind `trial`).
+**Free trial** (no longer on any screen since 2026-12-10; the calls remain) → `licence:trialOtp` (POST `/v1/trial/otp`) → `licence:trialVerify` (POST `/v1/trial/verify`) → trial licence (kind `trial`).
 
 **Licence check** → at start and every 6 hours `refreshLicence()` POSTs `/v1/refresh` (skipped only if the last check is under a minute old), so a renewal or a change of plan or online/offline mode reaches the PC at its next start; a newer licence in the reply replaces the old one. Failures are silent (billing is never blocked). "Check with MARS now" (Settings → Licence) runs it at once and shows any error. The server (portal, or the dev stand-in on :4150) signs a fresh licence from MongoDB: the key's `licenceExpires` (a renewal) and the shop's current name, plan, mode and counters; a cancelled key, a suspended shop or another PC is refused.
 
