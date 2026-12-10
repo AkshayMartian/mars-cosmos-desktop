@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useChunk } from '../components/useChunk'
 import { Garment } from '../components/Garment'
 import { Icon } from '../components/Icon'
 import { Kpi } from '../components/Parts'
@@ -57,6 +58,7 @@ function Levels({ user, onStockIn }: { user: StaffPublic; onStockIn?: () => void
 
   const groups = groupStock(rows)
   const shown = groups.filter((g) => show === 'all' || g.rows.some((r) => (show === 'low' ? isLow(r) : r.qty <= 0)))
+  const { shown: drawn, more } = useChunk(shown, `${q}|${show}`)
 
   return (
     <>
@@ -77,7 +79,8 @@ function Levels({ user, onStockIn }: { user: StaffPublic; onStockIn?: () => void
       </div>
       {shown.length ? (
         <div className="sgrid">
-          {shown.map((g, k) => <StockCard key={g.name} g={g} i={Math.min(k, 10)} product={products.get(g.name) ?? undefined} canPhoto={owner} onMsg={setMsg} onHistory={setHist} onAdjust={setAdj} onZoom={setZoom} />)}
+          {drawn.map((g, k) => <StockCard key={g.name} g={g} i={Math.min(k % 40, 10)} product={products.get(g.name) ?? undefined} canPhoto={owner} onMsg={setMsg} onHistory={setHist} onAdjust={setAdj} onZoom={setZoom} />)}
+          {more}
         </div>
       ) : <div className="empty">{show === 'low' ? 'Nothing is low. Good.' : show === 'out' ? 'Nothing is out of stock.' : 'No items yet.'}</div>}
       {zoom && (

@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { formatRupees } from '@shared/money'
 import type { CategoryDto, ProductListRow } from '@shared/catalogue'
 import type { StaffPublic } from '@shared/types'
+import { useChunk } from '../components/useChunk'
 import { Garment } from '../components/Garment'
 import { Icon } from '../components/Icon'
 import { Kpi } from '../components/Parts'
@@ -52,6 +53,7 @@ function ProductList({ search = '', canEdit, notice, onNew, onOpen, onStickers }
   useEffect(() => { void run(() => window.api.catalogue.categories()).then((c) => c && setCats(c)) }, [run, tick])
   useEffect(() => { let stale = false; void run(() => window.api.catalogue.products(q, cat, archived)).then((r) => { if (r && !stale) setRows(r) }); return () => { stale = true } }, [q, cat, archived, run, tick])
 
+  const { shown, more } = useChunk(rows, `${q}|${cat}|${show}`)
   const all = rows.flatMap((p) => p.variants)
   const low = all.filter((v) => v.stock > 0 && v.stock <= v.minStock).length
   const out = all.filter((v) => v.stock <= 0).length
@@ -89,7 +91,8 @@ function ProductList({ search = '', canEdit, notice, onNew, onOpen, onStickers }
       {archived && <div className="banner">Showing archived products only. They are hidden from billing and stock. Open one to restore it.</div>}
       {rows.length ? (
         <div className="sgrid">
-          {rows.map((p, k) => <ProductCard key={p.id} p={p} i={Math.min(k, 10)} canEdit={canEdit} onOpen={onOpen} />)}
+          {shown.map((p, k) => <ProductCard key={p.id} p={p} i={Math.min(k % 40, 10)} canEdit={canEdit} onOpen={onOpen} />)}
+          {more}
         </div>
       ) : (
         <div className="empty">{archived ? 'No archived products.' : q || cat ? 'No products match.' : canEdit ? 'No products yet. Click "Add product" to start.' : 'No products yet. Ask the owner or manager to add them.'}</div>

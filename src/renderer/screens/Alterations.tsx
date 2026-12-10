@@ -33,16 +33,21 @@ export function Alterations(_props: { user: StaffPublic }) {
   const [kpis, setKpis] = useState<AltKpis>({ open: 0, dueToday: 0, late: 0, waiting: 0 })
   // garment photos: the item's product photo when the item name is a product of the shop
   const [photos, setPhotos] = useState<Record<string, string | null>>({})
+  const garmentNames = [...new Set((jobs ?? []).map((j) => j.item.split(' · ')[0]!))].sort().join('|')
   useEffect(() => {
+    if (!garmentNames) return
+    let stale = false
     void window.api.catalogue.products().then(async (list) => {
+      const want = new Set(garmentNames.split('|'))
       const out: Record<string, string | null> = {}
-      for (const pr of list) {
+      for (const pr of list.filter((x) => want.has(x.name))) {
         const ph = await window.api.catalogue.photos(pr.id).catch(() => [])
         for (const x of ph) out[`${pr.name} · ${x.colour}`] = x.dataUrl
       }
-      setPhotos(out)
+      if (!stale) setPhotos(out)
     }, () => undefined)
-  }, [])
+    return () => { stale = true }
+  }, [garmentNames])
   const photoOf = (item: string): string | null => photos[item.split(' · ').slice(0, 2).join(' · ')] ?? null // "Name · Colour · Size": that colour's photo
   const [tab, setTab] = useState<Tab>('open')
   const [q, setQ] = useState('')

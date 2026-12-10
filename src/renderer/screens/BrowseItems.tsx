@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react'
+import { useChunk } from '../components/useChunk'
 import { formatRupees } from '@shared/money'
 import type { CategoryDto, ProductDetail, ProductListRow } from '@shared/catalogue'
 import type { SellableVariant } from '@shared/billing'
@@ -31,9 +32,12 @@ export function BrowseItems({ cat, onPick }: { cat: string; onPick: (v: Sellable
     return () => { stale = true }
   }, [cat])
 
+  const { shown, more } = useChunk(items ?? [], cat, 24)
+
   return items === null ? <div className="empty">Loading…</div> : items.length ? (
     <div className="pgrid">
-      {items.map((p, k) => <ProductTile key={p.id} p={p} i={Math.min(k, 12)} onPick={onPick} />)}
+      {shown.map((p, k) => <ProductTile key={p.id} p={p} i={Math.min(k % 24, 12)} onPick={onPick} />)}
+      {more}
     </div>
   ) : <div className="empty">No items in stock here.</div>
 }
