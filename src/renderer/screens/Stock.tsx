@@ -36,7 +36,9 @@ function Levels({ user, onStockIn }: { user: StaffPublic; onStockIn?: () => void
   const [hist, setHist] = useState<StockRow | null>(null)
   const [adj, setAdj] = useState<StockRow | null>(null)
   const [zoom, setZoom] = useState<{ src: string; title: string } | null>(null) // a photo opened full size
-  const [atPrice, setAtPrice] = useState<number | null>(null)
+  /** undefined = still being worked out: the boxes wait for it, so the first number shown is the final one */
+  const [atPrice, setAtPrice] = useState<number | null | undefined>(undefined)
+  const [loaded, setLoaded] = useState(false)
   const { run, setMsg, node } = useMsg()
   // the products, for each card's price, colours and photos (matched by name; a name used twice shows none)
   const [products, setProducts] = useState<Map<string, ProductListRow | null>>(new Map())
@@ -51,10 +53,10 @@ function Levels({ user, onStockIn }: { user: StaffPublic; onStockIn?: () => void
   // stock value at selling price: the Stock value report (owner and manager); others see it at cost
   useEffect(() => {
     if (!owner) return
-    void window.api.reports.get('stock', 'today').then((r) => { const v = r.kpis.find((k) => k.label === 'Value at MRP')?.value; setAtPrice(typeof v === 'number' ? v : null) }, () => undefined)
+    void window.api.reports.get('stock', 'today').then((r) => { const v = r.kpis.find((k) => k.label === 'Value at MRP')?.value; setAtPrice(typeof v === 'number' ? v : null) }, () => setAtPrice(null))
   }, [owner, tick])
 
-  useEffect(() => { let stale = false; void run(() => window.api.stock.levels(q, false)).then((r) => { if (r && !stale) setRows(r) }); return () => { stale = true } }, [q, tick, run])
+  useEffect(() => { let stale = false; void run(() => window.api.stock.levels(q, false)).then((r) => { if (r && !stale) setRows(r); if (!stale) setLoaded(true) }); return () => { stale = true } }, [q, tick, run])
 
   const groups = groupStock(rows)
   const shown = groups.filter((g) => show === 'all' || g.rows.some((r) => (show === 'low' ? isLow(r) : r.qty <= 0)))
@@ -64,12 +66,16 @@ function Levels({ user, onStockIn }: { user: StaffPublic; onStockIn?: () => void
     <>
       {node}
       <div className="kpis">
-        {atPrice !== null
-          ? <Kpi label="Stock value (at price)" value={atPrice} format={formatRupees} note={`${rows.length} variants`} />
-          : <Kpi label="Stock value (at cost)" value={rows.reduce((a, r) => a + r.costValue, 0)} format={formatRupees} note={`${rows.length} variants`} />}
-        <Kpi label="Pieces in stock" value={rows.reduce((a, r) => a + Math.max(0, r.qty), 0)} format={(n) => n.toLocaleString('en-IN')} note={`${groups.length} items`} />
-        <Kpi label="Low-stock variants" value={rows.filter(isLow).length} format={String} note="Reorder soon" tone="bad" />
-        <Kpi label="Out of stock" value={rows.filter((r) => r.qty <= 0).length} format={String} note="Variants at zero" tone="bad" />
+        {!loaded || (owner && atPrice === undefined)
+          ? ['Stock value', 'Pieces in stock', 'Low-stock variants', 'Out of stock'].map((l) => <div key={l} className="kpi"><small>{l}</small><div className="v">…</div><div className="d">&nbsp;</div></div>)
+          : <>
+            {typeof atPrice === 'number'
+              ? <Kpi label="Stock value (at price)" value={atPrice} format={formatRupees} note={`${rows.length} variants`} />
+              : <Kpi label="Stock value (at cost)" value={rows.reduce((a, r) => a + r.costValue, 0)} format={formatRupees} note={`${rows.length} variants`} />}
+            <Kpi label="Pieces in stock" value={rows.reduce((a, r) => a + Math.max(0, r.qty), 0)} format={(n) => n.toLocaleString('en-IN')} note={`${groups.length} items`} />
+            <Kpi label="Low-stock variants" value={rows.filter(isLow).length} format={String} note="Reorder soon" tone="bad" />
+            <Kpi label="Out of stock" value={rows.filter((r) => r.qty <= 0).length} format={String} note="Variants at zero" tone="bad" />
+          </>}
       </div>
       <div className="row stbar">
         <label className="search" style={{ minWidth: 260 }}><Icon name="srch" /><input id="stq" aria-label="Search" placeholder="Search item or barcode…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
