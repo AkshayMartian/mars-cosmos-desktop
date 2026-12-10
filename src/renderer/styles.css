@@ -55,7 +55,11 @@ button,input,select,textarea{font:inherit;color:inherit}
 .nav[aria-current="page"]{color:var(--on-pri)}
 [data-theme=pill] .nav{width:42px;height:42px;padding:0;justify-content:center;border-radius:50%;background:var(--nav-bg)}
 [data-theme=pill] .nav span,[data-theme=pill] .nav kbd{display:none}
-[data-theme=pill] .nav[aria-current="page"]{background:transparent}
+/* the round menu paints the current button itself: a sliding marker was hidden under the old button and left the new one bare */
+[data-theme=pill] .nav[aria-current="page"]{background:var(--ind-bg);box-shadow:var(--ind-sh)}
+[data-theme=pill] .side .nind{display:none}
+/* no colour fade on the round menu: while the next screen is loading the fade can stall half way, leaving white words on a white button */
+[data-theme=pill] .side .nav{transition:none}
 .nav-sep{height:1px;background:var(--line);margin:4px 6px;flex:none}
 [data-theme=pill] .nav-sep{width:22px;margin:2px auto;background:var(--tog-off)}
 .nind{position:absolute;z-index:0;left:0;background:var(--ind-bg);box-shadow:var(--ind-sh);transition:top .38s var(--slide),height .38s var(--slide),opacity .2s;pointer-events:none}
