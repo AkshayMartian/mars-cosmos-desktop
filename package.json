@@ -66,6 +66,7 @@
     "npmRebuild": false,
     "win": {
       "target": "nsis",
+      "artifactName": "MarsCosmos-Setup.${ext}",
       "icon": "build/icon.ico"
     },
     "nsis": {

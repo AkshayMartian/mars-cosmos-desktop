@@ -483,7 +483,10 @@ a.btn{text-decoration:none;color:inherit}a.btn.p{color:var(--on-pri)}
 .sws>button:not(.autochip){width:22px;height:22px;border-radius:50%;padding:0;flex:none;border:2px solid var(--card);box-shadow:0 0 0 1px var(--tog-off);cursor:pointer;transition:transform .15s}
 .sws>button:not(.autochip):hover{transform:scale(1.12)}
 .sws>button[aria-pressed="true"]{box-shadow:0 0 0 2px var(--accent)}
-.sc .scn{font-size:14.5px}
+.sc{display:flex;flex-direction:column}
+.sc .scn{font-size:14.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sc .grow:has(>.scn){min-height:68px}
+.sc .mx{margin-top:auto}
 .stbar{align-items:center;margin:12px 0}
 .sws .cc{font-size:11px;font-weight:700;color:var(--muted);white-space:nowrap;margin-left:2px}
 .autochip{margin-left:auto;font-size:10px;font-weight:700;color:var(--muted);background:var(--soft);border:0;border-radius:99px;padding:3px 8px;cursor:pointer;align-self:center;white-space:nowrap;transition:background .15s,color .15s}
