@@ -103,7 +103,7 @@ export function Customers({ user, go }: { user: StaffPublic; go?: (v: MenuId, in
           ) : <div className="empty">{q ? 'No customers match.' : 'No customers yet. Click "Add", or add one while billing.'}</div>}
         </div>
         <div className="card cdet" key={profile?.id ?? 'none'}>
-          {profile ? <Detail p={profile} shop={shop} canDelete={canDelete} onBill={go ? () => go('billing', 'cust:' + profile.mobile) : undefined}
+          {profile ? <Detail p={profile} shop={shop} canDelete={canDelete} onBill={go ? () => go('billing', 'cust:' + profile.mobile) : undefined} onOpenBill={go ? (id) => go('bills', 'bill:' + id) : undefined}
             onEdit={() => setDlg({ t: 'form', editing: profile })} onDelete={() => setDlg({ t: 'delete' })} onSaved={() => setTick((t) => t + 1)} />
             : <div className="empty">Click a customer to see the profile.</div>}
         </div>
@@ -124,7 +124,7 @@ export function Customers({ user, go }: { user: StaffPublic; go?: (v: MenuId, in
 }
 
 /** The items of the customer's last bills (their own sales), newest first. */
-interface Bought { key: string; name: string; detail: string; price: number; qty: number; at: string }
+interface Bought { key: string; billId: string; billNo: string; name: string; detail: string; price: number; qty: number; at: string }
 function useBought(mobile: string): Bought[] | null {
   const [items, setItems] = useState<Bought[] | null>(null)
   useEffect(() => {
@@ -134,7 +134,7 @@ function useBought(mobile: string): Bought[] | null {
       try {
         const bills = (await window.api.bills.list('all', mobile, 'paid')).filter((b) => b.type === 'sale').slice(0, 4)
         const details: BillDto[] = await Promise.all(bills.map((b) => window.api.bills.detail(b.id).then((d) => d.bill)))
-        const out = details.flatMap((d) => d.lines.map((l, i) => ({ key: d.id + i, name: l.name, detail: l.service ? '' : [l.colour, l.size].filter(Boolean).join(' · '), price: l.price, qty: l.qty, at: d.at })))
+        const out = details.flatMap((d) => d.lines.map((l, i) => ({ key: d.id + i, billId: d.id, billNo: d.no, name: l.name, detail: l.service ? '' : [l.colour, l.size].filter(Boolean).join(' · '), price: l.price, qty: l.qty, at: d.at })))
         if (!stale) setItems(out.slice(0, 6))
       } catch { if (!stale) setItems([]) }
     })()
@@ -165,7 +165,7 @@ function usePictures(names: string[]): Record<string, { src: string | null; kind
 }
 
 // WHATSAPP-FUTURE: `shop` and `onSaved` are used again by the WhatsApp offer and the offers switch
-function Detail({ p, canDelete, onBill, onEdit, onDelete }: { p: CustomerProfile; shop?: string; canDelete: boolean; onBill?: () => void; onEdit: () => void; onDelete: () => void; onSaved?: () => void }) {
+function Detail({ p, canDelete, onBill, onOpenBill, onEdit, onDelete }: { p: CustomerProfile; shop?: string; canDelete: boolean; onBill?: () => void; onOpenBill?: (billId: string) => void; onEdit: () => void; onDelete: () => void; onSaved?: () => void }) {
   const sizes = sizesText(p.sizes)
   const bought = useBought(p.mobile)
   const pictures = usePictures((bought ?? []).map((x) => x.name))
@@ -222,7 +222,10 @@ function Detail({ p, canDelete, onBill, onEdit, onDelete }: { p: CustomerProfile
             <div key={x.key} className="li cli">
               <Thumb src={pictures[x.name]?.src} kind={pictures[x.name]?.kind} colour={x.detail?.split(' · ')[0]} size={52} />
               <div className="t"><b>{x.name}</b><small>{formatRupees(x.price)} · {x.qty} pc{x.qty === 1 ? '' : 's'}{x.detail ? ` · ${x.detail}` : ''}</small></div>
-              <span className="chip">{monthYear(x.at)}</span>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+                <span className="chip">{monthYear(x.at)}</span>
+                {onOpenBill ? <button type="button" className="btn sm" title="Open this bill" onClick={() => onOpenBill(x.billId)}>{x.billNo}</button> : <small className="muted">{x.billNo}</small>}
+              </div>
             </div>
           ))
           : <div className="hint">No purchases yet.</div>}
