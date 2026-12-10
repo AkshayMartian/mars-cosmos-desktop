@@ -26,9 +26,12 @@ export function reviewLinkProblem(text: string): string | null {
   return null
 }
 
+/** MARS support: the enquiry form on the Contact page of the MARS Technolabs site (Settings → Licence → Check with MARS). */
+export const MARS_CONTACT_URL = 'https://marstechnolabs.com/contact#enquiry'
+
 export const isReviewLink = (text: string): boolean => !!text.trim() && reviewLinkProblem(text) === null
 
 /** Pages the app may open in the browser: the help pages above and a valid Google review link. Nothing else is opened. */
 export function externalLinkAllowed(url: string): boolean {
-  return (Object.values(REVIEW_HELP) as string[]).includes(url) || isReviewLink(url)
+  return (Object.values(REVIEW_HELP) as string[]).includes(url) || url === MARS_CONTACT_URL || isReviewLink(url)
 }

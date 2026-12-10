@@ -455,7 +455,7 @@ function BackupTab() {
         </div>
         {info.isDefault && <div className="hint">This is the default folder on this PC. A copy on a USB drive or second disk protects you if this PC fails.</div>}
       </div>
-      <div className="tot"><span>Last backup</span><b>{last ? fmtDate(last.at) : 'Never'}</b><span>Copies kept</span><span>{info.copies} of {info.keep}</span>{info.cloudEnabled && <><span>Last cloud backup</span><span>{info.cloud ? `${fmtDate(info.cloud.at)} · ${info.cloud.records.toLocaleString('en-IN')} records` : 'Never'}</span>{info.cloud?.photos && info.cloud.photos.total > 0 && <><span>Product photos in the cloud</span><span>{info.cloud.photos.uploaded} of {info.cloud.photos.total}{info.cloud.photos.failed ? ' (some failed: back up again)' : ''}</span></>}</>}</div>
+      <div className="tot"><span>Last backup</span><b>{last ? fmtDate(last.at) : 'Never'}</b><span>Copies kept</span><span>{info.copies} of {info.keep}</span>{info.cloudEnabled && <><span>Last cloud backup</span><span>{info.cloud ? fmtDate(info.cloud.at) : 'Never'}</span>{info.cloud?.photos && info.cloud.photos.total > 0 && <><span>Product photos in the cloud</span><span>{info.cloud.photos.uploaded} of {info.cloud.photos.total}{info.cloud.photos.failed ? ' (some failed: back up again)' : ''}</span></>}</>}</div>
       <div style={{ display: 'flex', gap: 8 }}><button className="btn p" disabled={busy || busyCloud} onClick={() => info.cloudEnabled ? setPick(true) : backupLocal()}>{busy ? 'Backing up…' : busyCloud ? 'Uploading to cloud…' : 'Back up now'}</button><button className="btn" onClick={() => setAsk({ label: 'a backup file you choose' })}>Restore from backup file…</button>{info.cloudEnabled && <button className="btn" disabled={busyCloud} onClick={() => { setBusyCloud(true); void run(() => window.api.settings.cloudLatest()).then((c) => { setBusyCloud(false); if (c === null) setMsg({ ok: false, text: 'There is no cloud backup for this shop yet. Use "Back up now" → "Save to MARS cloud" first.' }); else if (c) setCloudAsk(c) }) }}>Restore from MARS cloud…</button>}</div>
       {info.list.length > 0 && (
         <div className="tw"><table>
@@ -489,8 +489,7 @@ function BackupTab() {
                 const ph = c.photos
                 setMsg({
                   ok: !ph?.failed,
-                  text: `Uploaded to the MARS cloud: ${c.records.toLocaleString('en-IN')} records from ${c.tables} tables.` +
-                    (ph && ph.total ? ` ${ph.uploaded} of ${ph.total} product photos saved.` : '') + (ph?.note ? ` ${ph.note}` : '')
+                  text: 'Your data is backed up safely to the MARS cloud.' + (ph?.failed ? ' Some product photos could not be saved, so try again later.' : '') + (ph?.note ? ` ${ph.note}` : '')
                 })
               })
             }}>
@@ -502,7 +501,7 @@ function BackupTab() {
       )}
       {cloudAsk && (
         <Modal title="Restore from the MARS cloud?" onClose={() => setCloudAsk(null)}>
-          <p style={{ margin: 0 }}>The app will be replaced with the cloud backup from <b>{fmtDate(cloudAsk.at)}</b> ({cloudAsk.records.toLocaleString('en-IN')} records). Everything entered after that backup will be gone, except PINs and this PC's activation: everyone keeps the PIN they use today and the app stays activated. A safety copy of the current data is saved on this PC first. Then the app reloads and you log in again.</p>
+          <p style={{ margin: 0 }}>The app will be replaced with the cloud backup from <b>{fmtDate(cloudAsk.at)}</b>. Everything entered after that backup will be gone, except PINs and this PC's activation: everyone keeps the PIN they use today and the app stays activated. A safety copy of the current data is saved on this PC first. Then the app reloads and you log in again.</p>
           <div className="mfoot">
             <button className="btn" onClick={() => setCloudAsk(null)}>Keep current data</button>
             <button className="btn danger" onClick={() => { setCloudAsk(null); setBusyCloud(true); setMsg({ ok: true, text: 'Downloading the cloud backup…' }); void run(() => window.api.settings.restoreCloud()).then((r) => { setBusyCloud(false); if (r) setMsg({ ok: true, text: 'Restored from the MARS cloud. Reloading the app: log in again…' }) }) }}>Restore</button>

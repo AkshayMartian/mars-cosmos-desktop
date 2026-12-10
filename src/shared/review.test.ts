@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { externalLinkAllowed, isReviewLink, REVIEW_HELP, reviewLinkProblem } from './review'
+import { externalLinkAllowed, isReviewLink, MARS_CONTACT_URL, REVIEW_HELP, reviewLinkProblem } from './review'
 
 describe('Google review link', () => {
   it('accepts the links Google Business Profile gives, and an empty box', () => {
@@ -18,6 +18,7 @@ describe('Google review link', () => {
     expect(externalLinkAllowed(REVIEW_HELP.business)).toBe(true)
     expect(externalLinkAllowed('https://g.page/r/abc/review')).toBe(true)
     expect(isReviewLink('')).toBe(false)
+    expect(externalLinkAllowed(MARS_CONTACT_URL)).toBe(true)
     expect(externalLinkAllowed('https://example.com/phish')).toBe(false)
     expect(externalLinkAllowed('file:///C:/Windows/System32/calc.exe')).toBe(false)
   })

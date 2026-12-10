@@ -16,7 +16,7 @@ const fileBase = (tab: string): string => `mars-${tab}-${localDate()}`
 export async function exportExcel(tab: ReportTab, period: ReportPeriod, deadDays = 30): Promise<string | null> {
   const a = requireRole('owner', 'manager')
   const r = getReport(tab, period, deadDays)
-  const pick = await dialog.showSaveDialog({ defaultPath: `${fileBase(tab)}.xlsx`, filters: [{ name: 'Excel', extensions: ['xlsx'] }] })
+  const pick = await saveAs({ defaultPath: `${fileBase(tab)}.xlsx`, filters: [{ name: 'Excel', extensions: ['xlsx'] }] })
   if (pick.canceled || !pick.filePath) return null
 
   const wb = new ExcelJS.Workbook()
@@ -54,7 +54,7 @@ export async function exportExcel(tab: ReportTab, period: ReportPeriod, deadDays
 export async function exportPdf(tab: ReportTab, period: ReportPeriod, deadDays = 30): Promise<string | null> {
   const a = requireRole('owner', 'manager')
   const r = getReport(tab, period, deadDays)
-  const pick = await dialog.showSaveDialog({ defaultPath: `${fileBase(tab)}.pdf`, filters: [{ name: 'PDF', extensions: ['pdf'] }] })
+  const pick = await saveAs({ defaultPath: `${fileBase(tab)}.pdf`, filters: [{ name: 'PDF', extensions: ['pdf'] }] })
   if (pick.canceled || !pick.filePath) return null
   const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false } })
   try {
@@ -65,4 +65,10 @@ export async function exportPdf(tab: ReportTab, period: ReportPeriod, deadDays =
   }
   audit(a.id, 'report_export', { tab, period, format: 'pdf' })
   return pick.filePath
+}
+
+/** The save-as box opens on top of the app window, so it is never hidden behind it. */
+function saveAs(o: Electron.SaveDialogOptions): Promise<Electron.SaveDialogReturnValue> {
+  const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+  return win ? dialog.showSaveDialog(win, o) : dialog.showSaveDialog(o)
 }

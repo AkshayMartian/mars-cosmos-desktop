@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { MARS_CONTACT_URL } from '@shared/review'
 import type { LicenceInfo } from '@shared/licence'
 import { KEY_MSG, KEY_RE, TRIAL_DAYS, formatKey, responseCodeProblem } from '@shared/licence'
 import { MOBILE_MSG, cleanMobile, isIndianMobile } from '@shared/mobile'
@@ -107,11 +108,10 @@ export function Activate({ info, onDone }: { info: LicenceInfo | null; onDone: (
   )
 }
 
-/** Settings → Licence: what the licence is, a check-now button and the renewal code box. */
+/** Settings → Licence: what the licence is and a link to the MARS site to check with them. Renewal by code is on the Licence expired screen. */
 export function LicenceTab({ onChange }: { onChange?: (l: LicenceInfo) => void }) {
   const [info, setInfo] = useState<LicenceInfo | null>(null)
-  const [code, setCode] = useState('')
-  const { run, node, setMsg } = useMsg()
+  const { run, node } = useMsg()
   useEffect(() => { void run(() => window.api.licence.status()).then((l) => l && setInfo(l)) }, [run])
   const changed = (l: LicenceInfo) => { setInfo(l); onChange?.(l) }
   if (!info) return <div className="empty">Loading…</div>
@@ -130,12 +130,8 @@ export function LicenceTab({ onChange }: { onChange?: (l: LicenceInfo) => void }
         <tr><th scope="row">PC ID</th><td className="mono">{info.machine}</td></tr>
       </tbody></table></div>
       <div className="row">
-        <button className="btn" onClick={() => void run(() => window.api.licence.refresh(), 'Checked with the MARS server.').then((l) => l && changed(l))}>Check with MARS now</button>
+        <a className="btn" href={MARS_CONTACT_URL} target="_blank" rel="noopener noreferrer">Check with MARS now</a>
       </div>
-      <div className="f"><label htmlFor="rn-c">Renewal code</label>
-        <textarea id="rn-c" rows={3} className="mono" placeholder="Paste the code MARS support sent (MARSL1.…)" value={code} onChange={(e) => setCode(e.target.value)} />
-        <div className="hint">Online shops renew by themselves. Use this when there is no internet: tell support your PC ID, then paste the code they send.</div></div>
-      <div><button className="btn p" disabled={!code.trim()} onClick={() => void run(async () => window.api.licence.activateCode(code)).then((l) => { if (l) { setCode(''); changed(l); setMsg({ ok: true, text: 'Licence renewed.' }) } })}>Renew</button></div>
     </>
   )
 }

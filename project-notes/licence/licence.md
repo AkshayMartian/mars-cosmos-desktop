@@ -16,7 +16,7 @@
 | Activate (tab "Activation key") | button | asks the MARS server; saves the licence |
 | No internet tab: Make the request code / Copy / response box / Activate | buttons, field | offline activation, see flow below |
 | Free trial tab: Send me the code / Start free trial | buttons | 14-day trial with a mobile one-time code |
-| Settings → Licence: Check with MARS now, Renewal code + Renew | button, field | weekly check on demand; offline renewal |
+| Settings → Licence: Check with MARS now (opens the enquiry form on the Contact page of marstechnolabs.com in the browser; renewal by code is only on the Licence expired screen) | link | contact support |
 | Top bar chip | banner | "ends in N days", "no server contact for N days"; the full-screen "Licence expired" renewal screen |
 
 ## 3. Flows

@@ -29,7 +29,7 @@ export function Reports() {
 
   async function save(kind: 'Excel' | 'PDF') {
     const path = await run(() => (kind === 'Excel' ? window.api.reports.exportExcel(tab, period, dead) : window.api.reports.exportPdf(tab, period, dead)))
-    if (path) setMsg({ ok: true, text: `${kind} saved: ${path}` })
+    if (path) setMsg({ ok: true, text: `${kind} saved.` })
     else if (path === null) setMsg(null) // cancelled
   }
 
