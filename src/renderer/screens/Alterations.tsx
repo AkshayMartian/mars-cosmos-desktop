@@ -3,13 +3,13 @@ import { Pills, Thumb } from '../components/Parts'
 import { Icon } from '../components/Icon'
 import { formatRupees, toPaise } from '@shared/money'
 import { ALT_BOARD,
-  ALT_NEXT, ALT_STATUS, ALT_WORKS, altDue, /* WHATSAPP-FUTURE: readyMessage, */ type AltContext, type AltJobDto, type AltKpis, type GarmentChoice, type TailorDto
+  ALT_NEXT, ALT_STATUS, altDue, /* WHATSAPP-FUTURE: readyMessage, */ type AltContext, type AltJobDto, type AltKpis, type GarmentChoice, type TailorDto
 } from '@shared/alterations'
 import type { PayMode } from '@shared/billing'
 import type { StaffPublic } from '@shared/types'
 import { cleanMobile } from '@shared/mobile'
 import { MobileHint, Modal, useMsg } from '../ui'
-import { altFormCommon, altFormError, emptyAltForm, TagModal, type AltForm } from './AlterationForm'
+import { AltFields, altFormCommon, altFormError, emptyAltForm, TagModal, type AltForm } from './AlterationForm'
 import { OpeningModal, ReceiptModal } from './Billing'
 import type { BillDto, BillingContext } from '@shared/billing'
 
@@ -216,18 +216,6 @@ function PayModal({ job, onClose, onDone, onNoDay: _onNoDay }: {
   )
 }
 
-/**
- * "Work needed" as typed ("Length shorten 1") into the tailor's work type and instruction: a first word that is one of the
- * types (Length, Waist, Sleeves, Fitting, Hem, Buttons) becomes the type, anything else is "Other".
- */
-function workFromText(text: string): Pick<AltForm, 'work' | 'measures'> {
-  const t = text.trim()
-  const first = (t.split(/\s+/)[0] ?? '').toLowerCase().replace(/s$/, '')
-  const type = ALT_WORKS.find((w) => w !== 'Other' && w.toLowerCase().replace(/s$/, '') === first) ?? 'Other'
-  const rest = type === 'Other' ? t : t.slice(t.split(/\s+/)[0]!.length).trim()
-  return { work: t ? [type] : [], measures: t ? { [type]: rest || t } : {} }
-}
-
 function NewAlteration({ ctx, onClose, onSaved }: { ctx: AltContext; onClose: () => void; onSaved: (j: AltJobDto) => void }) {
   const [people, setPeople] = useState<{ id: string; name: string; mobile: string }[] | null>(null)
   const [pick, setPick] = useState('') // customer id
@@ -235,7 +223,6 @@ function NewAlteration({ ctx, onClose, onSaved }: { ctx: AltContext; onClose: ()
   const [garments, setGarments] = useState<GarmentChoice[]>([])
   const [garment, setGarment] = useState('own')
   const [own, setOwn] = useState('')
-  const [work, setWork] = useState('')
   const [form, setForm] = useState<AltForm>(() => emptyAltForm(ctx))
   const { run, setMsg, node } = useMsg()
 
@@ -253,9 +240,9 @@ function NewAlteration({ ctx, onClose, onSaved }: { ctx: AltContext; onClose: ()
   async function save() {
     if (!cust) return setMsg({ ok: false, text: 'Choose the customer.' })
     if (garment === 'own' && !own.trim()) return setMsg({ ok: false, text: 'Type what the garment is.' })
-    const f = { ...form, ...workFromText(work) }
+    const f = form
     const err = altFormError(f)
-    if (err) return setMsg({ ok: false, text: f.work.length ? err : 'Type the work needed, e.g. "Length shorten 1 inch".' })
+    if (err) return setMsg({ ok: false, text: err })
     const g = garments.find((x) => x.key === garment)
     const j = await run(() => window.api.alterations.create({
       customerId: cust.id, billId: g?.billId ?? null, variantId: g?.variantId ?? null, ownItem: own, ...altFormCommon(f)
@@ -264,7 +251,7 @@ function NewAlteration({ ctx, onClose, onSaved }: { ctx: AltContext; onClose: ()
   }
 
   return (
-    <Modal title="New alteration" onClose={onClose}>
+    <Modal title="New alteration" wide onClose={onClose}>
       {node}
       <div className="f"><label htmlFor="an-c">Customer</label>
         <select id="an-c" autoFocus value={pick} onChange={(e) => pickCustomer(e.target.value)}>
@@ -277,17 +264,8 @@ function NewAlteration({ ctx, onClose, onSaved }: { ctx: AltContext; onClose: ()
           <option value="own">Customer's own garment</option>
         </select></div>
       {garment === 'own' && cust && <div className="f"><label htmlFor="an-o">What is the garment?</label><input id="an-o" value={own} placeholder="e.g. Grey formal trouser" onChange={(e) => setOwn(e.target.value)} /></div>}
-      <div className="f"><label htmlFor="an-w">Work needed</label>
-        <input id="an-w" value={work} placeholder="e.g. Length shorten 1 inch" onChange={(e) => setWork(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void save()} /></div>
-      <div className="row" style={{ flexWrap: 'nowrap' }}>
-        <div className="f grow"><label htmlFor="an-t">Tailor</label>
-          <select id="an-t" value={form.tailorId} onChange={(e) => setForm({ ...form, tailorId: e.target.value })}>
-            {!ctx.tailors.some((t) => t.active) && <option value="">No tailor yet (add one under Tailors)</option>}
-            {ctx.tailors.filter((t) => t.active).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select></div>
-        <div className="f" style={{ width: 150 }}><label htmlFor="an-ch">Charge ₹</label>
-          <input id="an-ch" type="number" min="0" placeholder="0" value={form.charge} onChange={(e) => setForm({ ...form, charge: e.target.value })} /></div>
-      </div>
+      <AltFields ctx={ctx} value={form} onChange={setForm} />
+      <div className="hint">A job number (ALT-xxxx) is made and the tailor tag can be printed.</div>
       <button className="btn p lg block" disabled={!cust} onClick={() => void save()}>Create & print tag</button>
     </Modal>
   )
