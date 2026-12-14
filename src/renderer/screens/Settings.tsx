@@ -435,6 +435,11 @@ function HelpTab() {
   const [s, setS] = useState<{ count: number; last: string | null } | null>(null)
   const [online, setOnline] = useState<boolean | null>(null)
   const { run, setMsg, node } = useMsg()
+  const [open, setOpen] = useState<{ path: string; pw: string; text: string | null; err: string } | null>(null) // a saved report being opened
+  const unlock = async () => {
+    if (!open) return
+    try { setOpen({ ...open, text: await window.api.log.readReport(open.path, open.pw), err: '' }) } catch (e) { setOpen({ ...open, err: e instanceof Error ? e.message : String(e) }) }
+  }
   useEffect(() => {
     void run(() => window.api.log.summary()).then((x) => x && setS(x))
     void window.api.licence.status().then((l) => setOnline(l.mode === 'cloud'), () => undefined)
@@ -451,7 +456,24 @@ function HelpTab() {
       <div style={{ display: 'flex', gap: 8 }}>
         <button className="btn p" onClick={() => void run(() => window.api.log.save()).then((p) => { if (p) setMsg({ ok: true, text: 'Report saved. Send it to MARS support.' }) })}>Save error report</button>
         <button className="btn" onClick={() => void run(() => window.api.log.openFolder())}>Open the notes folder</button>
+        <button className="btn" onClick={() => void run(() => window.api.log.pickReport()).then((p) => { if (p) setOpen({ path: p, pw: '', text: null, err: '' }) })}>Open a saved report</button>
       </div>
+      {open && (
+        <Modal title={open.text === null ? 'Report password' : 'Error report'} wide={open.text !== null} onClose={() => setOpen(null)}>
+          {open.text === null ? (
+            <>
+              <div className="f"><label htmlFor="rpw">Password</label><input id="rpw" type="password" autoFocus autoComplete="off" value={open.pw} onChange={(e) => setOpen({ ...open, pw: e.target.value, err: '' })} onKeyDown={(e) => { if (e.key === 'Enter') void unlock() }} /></div>
+              <div className="err" role="alert">{open.err}</div>
+              <div className="mfoot"><button className="btn" onClick={() => setOpen(null)}>Cancel</button><button className="btn p" disabled={!open.pw} onClick={() => void unlock()}>Open</button></div>
+            </>
+          ) : (
+            <>
+              <pre className="receipt" style={{ maxHeight: '60vh', overflow: 'auto', whiteSpace: 'pre-wrap' }}>{open.text}</pre>
+              <div className="mfoot"><button className="btn p" onClick={() => setOpen(null)}>Close</button></div>
+            </>
+          )}
+        </Modal>
+      )}
     </>
   )
 }

@@ -1,14 +1,14 @@
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { createHash, randomBytes } from 'node:crypto'
 import { join } from 'node:path'
 import { getDb } from './db'
+import { isLocked, lockText, unlockOwn } from './logCrypt'
 
 /**
- * The error log: what went wrong on this PC. It is kept in the `error_log` table of the shop's database (kept 14 days) and an online
- * shop's new rows are uploaded to MARS (services/errorSync.ts), where the admin portal shows them per shop. An offline shop's owner
+ * The error log: what went wrong on this PC. It is kept in locked files in the logs folder, one per run, named by the time the app
+ * started (20261214-153045.marslog, kept 14 days), and NOT in the shop's database. When a backup finishes, an online shop's
+ * new entries are uploaded to MARS (services/errorSync.ts), where the admin portal shows them per shop. An offline shop's owner
  * saves a report instead (Settings → Help).
- * When the database itself is the problem (not open yet, broken), the entry goes to a small file in the logs folder instead, and is
- * moved into the table the next time the app starts with a working database (`adoptFileEntries`).
  * No personal data is written: mobile numbers, e-mail addresses and the Windows user name are removed from the text.
  */
 
@@ -61,14 +61,26 @@ export function scrub(text: string): string {
     .slice(0, MAX_TEXT)
 }
 
-const fallbackFile = (): string => join(dir, `errors-fallback.jsonl`)
+/** The file for this run, named by the time the app started (20261214-153045.marslog); each line in it is locked with the password. */
+const stamp = (d = new Date()): string => { const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}` }
+export { stamp as fileStamp }
+const runStamp = stamp()
+const runFile = (): string => join(dir, `${runStamp}.marslog`)
 
-interface Row { seq: number; id: string; code: string; at: string; source: ErrorSource; place: string; message: string; stack: string; version: string; fingerprint: string }
-const fromRow = (r: Row): ErrorEntry => ({ seq: r.seq, id: r.id, code: r.code, at: r.at, source: r.source, where: r.place, message: r.message, stack: r.stack, version: r.version, fingerprint: r.fingerprint })
+const FILE_RE = /^(errors-)?\d{8}-\d{6}\.marslog$/ // 20261214-153045.marslog (an "errors-" in front is read too)
+const SENT_FILE = 'sent.json'
 
-function insert(e: ErrorEntry): void {
-  getDb().prepare('INSERT OR IGNORE INTO error_log (seq,id,code,at,source,place,message,stack,version,fingerprint,uploaded) VALUES (?,?,?,?,?,?,?,?,?,?,0)')
-    .run(e.seq, e.id, e.code, e.at, e.source, e.where, e.message, e.stack, e.version, e.fingerprint)
+const parse = (line: string): ErrorEntry | null => {
+  try { return JSON.parse(isLocked(line) ? unlockOwn(line) : line) as ErrorEntry } catch { return null } // a half-written line
+}
+
+/** Writes one entry to this run's file. Never throws. */
+function writeEntry(e: ErrorEntry): void {
+  try {
+    if (!dir) return
+    mkdirSync(dir, { recursive: true })
+    if (!existsSync(runFile()) || statSync(runFile()).size < MAX_FILE_BYTES) appendFileSync(runFile(), lockText(JSON.stringify(e)) + '\n')
+  } catch { /* the log is a help, never a risk */ }
 }
 
 /**
@@ -87,47 +99,73 @@ export function logError(source: ErrorSource, where: string, err: unknown): { co
   if (n > MAX_PER_FINGERPRINT) return { code }
   last = Math.max(last + 1, Date.now() * 1000)
   const entry: ErrorEntry = { seq: last, id: randomBytes(8).toString('hex'), code, at: new Date().toISOString(), source, where: scrub(where).slice(0, 80), message, stack, version, fingerprint }
-  try { insert(entry) } catch {
-    // the database is not there (yet) or is the problem: keep it in a file until it is
-    try { if (dir && (!existsSync(fallbackFile()) || statSync(fallbackFile()).size < MAX_FILE_BYTES)) appendFileSync(fallbackFile(), JSON.stringify(entry) + '\n') } catch { /* the log is a help, never a risk */ }
-  }
+  writeEntry(entry)
   return { code, entry }
 }
 
 /**
- * After the database is open: moves what was written to the fallback file into the table, and removes entries older than 14 days
- * (and the first version's day files, which are read once and deleted).
+ * At app start, after the database is open: removes files older than 14 days, and moves what earlier versions kept in the database
+ * (the `error_log` table, now unused) and in plain day files into this run's locked file, so nothing is lost.
  */
-export function adoptFileEntries(): void {
+export function adoptOldEntries(): void {
   try {
     if (dir && existsSync(dir)) {
-      for (const f of readdirSync(dir).filter((x) => /^errors-(fallback|\d{4}-\d{2}-\d{2})\.jsonl$/.test(x))) {
-        for (const line of readFileSync(join(dir, f), 'utf8').split('\n')) {
-          if (!line.trim()) continue
-          try { insert(JSON.parse(line) as ErrorEntry) } catch { /* a half-written line */ }
+      for (const f of readdirSync(dir)) {
+        const p = join(dir, f)
+        if (FILE_RE.test(f)) { if (Date.now() - statSync(p).mtimeMs > KEEP_DAYS * 86_400_000) unlinkSync(p); continue }
+        if (/^errors-(fallback|\d{4}-\d{2}-\d{2})\.jsonl$/.test(f)) {
+          for (const line of readFileSync(p, 'utf8').split('\n')) { const e = line.trim() ? parse(line.trim()) : null; if (e) writeEntry(e) }
+          unlinkSync(p)
         }
-        unlinkSync(join(dir, f))
       }
     }
-    getDb().prepare('DELETE FROM error_log WHERE at < ?').run(new Date(Date.now() - KEEP_DAYS * 86_400_000).toISOString())
-    const top = getDb().prepare('SELECT MAX(seq) AS m FROM error_log').get() as { m: number | null }
-    last = Math.max(last, top.m ?? 0)
-  } catch { /* nothing to adopt, or the database is not usable */ }
+  } catch { /* nothing to tidy */ }
+  try {
+    const rows = getDb().prepare('SELECT * FROM error_log ORDER BY seq').all() as { seq: number; id: string; code: string; at: string; source: ErrorSource; place: string; message: string; stack: string; version: string; fingerprint: string; uploaded: number }[]
+    if (rows.length) {
+      const open = (t: string): string => { try { return isLocked(t) ? unlockOwn(t) : t } catch { return '' } }
+      let sentTo = 0
+      for (const r of rows) {
+        writeEntry({ seq: r.seq, id: r.id, code: r.code, at: r.at, source: r.source, where: open(r.place), message: open(r.message), stack: open(r.stack), version: r.version, fingerprint: r.fingerprint })
+        if (r.uploaded) sentTo = Math.max(sentTo, r.seq)
+      }
+      if (sentTo) markUploaded(sentTo)
+      getDb().prepare('DELETE FROM error_log').run() // the log lives in files now
+    }
+  } catch { /* no table, or the database is not usable */ }
+  last = Math.max(last, ...readEntries().map((e) => e.seq), 0)
 }
 
-/** Every entry still kept, oldest first. */
+/** Every entry still kept, oldest first (read from the locked files in the logs folder). */
 export function readEntries(): ErrorEntry[] {
-  try { return (getDb().prepare('SELECT * FROM error_log ORDER BY seq').all() as Row[]).map(fromRow) } catch { return [] }
+  const out: ErrorEntry[] = []
+  try {
+    if (!dir || !existsSync(dir)) return out
+    const cutoff = new Date(Date.now() - KEEP_DAYS * 86_400_000).toISOString()
+    for (const f of readdirSync(dir).filter((x) => FILE_RE.test(x))) {
+      for (const line of readFileSync(join(dir, f), 'utf8').split('\n')) {
+        const e = line.trim() ? parse(line.trim()) : null
+        if (e && e.at >= cutoff) out.push(e)
+      }
+    }
+  } catch { /* an unreadable file is skipped */ }
+  const ids = new Set<string>()
+  return out.sort((a, b) => a.seq - b.seq).filter((e) => !ids.has(e.id) && !!ids.add(e.id))
+}
+
+const sentSeq = (): number => {
+  try { return (JSON.parse(readFileSync(join(dir, SENT_FILE), 'utf8')) as { seq?: number }).seq ?? 0 } catch { return 0 }
 }
 
 /** Entries not yet sent to MARS, oldest first. */
 export function pendingUpload(limit = 1000): ErrorEntry[] {
-  try { return (getDb().prepare('SELECT * FROM error_log WHERE uploaded=0 ORDER BY seq LIMIT ?').all(limit) as Row[]).map(fromRow) } catch { return [] }
+  const done = sentSeq()
+  return readEntries().filter((e) => e.seq > done).slice(0, limit)
 }
 
-/** Marks everything up to `seq` as sent. */
+/** Remembers that everything up to `seq` has reached MARS. */
 export function markUploaded(seq: number): void {
-  try { getDb().prepare('UPDATE error_log SET uploaded=1 WHERE seq<=?').run(seq) } catch { /* tried again next time */ }
+  try { writeFileSync(join(dir, SENT_FILE), JSON.stringify({ seq: Math.max(seq, sentSeq()) })) } catch { /* tried again next time */ }
 }
 
 /** The text a shop sends to MARS support: a short header, then the entries (newest last). */

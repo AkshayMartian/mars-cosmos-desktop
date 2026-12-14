@@ -1,4 +1,5 @@
-import { app, BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, shell } from 'electron'
+import { openLogFile } from './logViewer'
 import { externalLinkAllowed } from '@shared/review'
 import { startLogoSync, storedIcon } from './logo'
 import icon from '../../build/icon.ico?asset'
@@ -10,9 +11,9 @@ import { openDb } from './db'
 import { registerIpc } from './ipc'
 import { enableSerialsEverywhere } from './services/catalogue'
 import { purgeTemp, setPhotoDir } from './photoStore'
-import { autoBackupIfDue, setBackupDir } from './services/backup'
+import { autoBackupIfDue, setAfterBackup, setBackupDir } from './services/backup'
 import { isWipeRequest, wipeShopData } from './wipe'
-import { adoptFileEntries, initErrorLog, logError } from './errorLog'
+import { adoptOldEntries, initErrorLog, logError } from './errorLog'
 import { syncErrorLog } from './services/errorSync'
 
 function createWindow(): void {
@@ -42,6 +43,23 @@ function createWindow(): void {
   else void win.loadFile(join(__dirname, '../renderer/index.html'))
 }
 
+/**
+ * A double-click on a locked .marslog file in Explorer starts the app with that file: only a small window opens, asking for the
+ * password (no shop login, no database, and it runs next to an open shop window).
+ */
+const logFile = process.argv.slice(1).find((a) => /\.marslog$/i.test(a))
+if (logFile) app.setPath('userData', join(app.getPath('temp'), 'mars-logviewer')) // its own profile: the shop window keeps its own
+function openLogWindow(file: string): void {
+  const win = new BrowserWindow({
+    width: 820, height: 640, minWidth: 520, minHeight: 420, show: false, autoHideMenuBar: true, icon, // the built-in icon: this window has no database to take the shop logo from,
+    webPreferences: { preload: join(__dirname, '../preload/index.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
+  })
+  win.once('ready-to-show', () => win.show())
+  const hash = 'logview=' + encodeURIComponent(file)
+  if (process.env['ELECTRON_RENDERER_URL']) void win.loadURL(process.env['ELECTRON_RENDERER_URL'] + '#' + hash)
+  else void win.loadFile(join(__dirname, '../renderer/index.html'), { hash })
+}
+
 // The uninstaller's "Delete all shop data": delete the database and the app's backups, then exit (no window, nothing else starts).
 const wiping = isWipeRequest(process.argv, process.env)
 if (wiping) {
@@ -50,7 +68,7 @@ if (wiping) {
 }
 
 // One copy of the app per PC: a second launch brings the open window forward.
-if (!wiping && !app.requestSingleInstanceLock()) app.quit()
+if (!wiping && !logFile && !app.requestSingleInstanceLock()) app.quit()
 app.on('second-instance', () => {
   const w = BrowserWindow.getAllWindows()[0]
   if (w) { if (w.isMinimized()) w.restore(); w.focus() }
@@ -58,6 +76,14 @@ app.on('second-instance', () => {
 
 app.whenReady().then(() => {
   if (wiping) return
+  if (logFile) {
+    ipcMain.handle('log:openFile', (_e, path: string, password: string) => {
+      try { return { ok: true, data: openLogFile(path, password) } } catch (e) { return { ok: false, error: e instanceof Error ? e.message : 'That file could not be opened.' } }
+    })
+    ipcMain.handle('log:renderer', () => ({ ok: true, data: '' })) // this small window keeps no log
+    openLogWindow(logFile)
+    return
+  }
   // the error log first: it must work even when the database does not
   initErrorLog(join(app.getPath('userData'), 'logs'), app.getVersion())
   process.on('uncaughtException', (e) => { logError('crash', 'main', e); console.error('[mars-pos] uncaught:', e) })
@@ -66,7 +92,7 @@ app.whenReady().then(() => {
   const dbPath = resolveDbPath(app.getPath('userData'))
   console.log(`[mars-pos] database: ${dbPath}`)
   openDb(dbPath)
-  adoptFileEntries() // errors from before the database was open (or while it was broken) go into the table
+  adoptOldEntries() // old files are tidied, and what earlier versions kept in the database moves into the locked files
   deactivateIfReinstalled(app.getPath('userData')) // uninstalled and installed again: ask for the activation key
   enableSerialsEverywhere() // every product has serial numbers; stock already in the shop gets its serials once
   setPhotoDir(join(app.getPath('userData'), 'photos'))
@@ -90,9 +116,8 @@ app.whenReady().then(() => {
   autoBackupIfDue()
   // A shop that leaves the app open all night still gets its daily backup: look again every hour.
   setInterval(autoBackupIfDue, 60 * 60 * 1000)
-  // online shops: new entries of the error log go to MARS (offline shops never upload; they save a report in Settings → Help)
-  setTimeout(() => void syncErrorLog(), 30_000)
-  setInterval(() => void syncErrorLog(), 60 * 60 * 1000)
+  // online shops: when a backup finishes, new entries of the error log go to MARS (offline shops never upload; they save a report in Settings → Help)
+  setAfterBackup(() => void syncErrorLog())
   createWindow()
   app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow())
 })

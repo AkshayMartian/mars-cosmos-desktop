@@ -69,6 +69,9 @@
       "artifactName": "MarsCosmos-Setup.${ext}",
       "icon": "build/icon.ico"
     },
+    "fileAssociations": [
+      { "ext": "marslog", "name": "MARS error log", "description": "MARS Cosmos error log (locked, opens with a password)", "role": "Viewer" }
+    ],
     "nsis": {
       "oneClick": false,
       "perMachine": false,

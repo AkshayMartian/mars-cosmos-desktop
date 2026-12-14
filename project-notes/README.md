@@ -62,7 +62,7 @@ SQLite, money in integer paise, timestamps ISO-8601 text. Migrations are in `src
 | 14 | `bill_lines.offer_percent`: the percentage of the product discount as sold (0 = flat), for the receipt; filled in for earlier sales where the product still shows it |
 | 15 | `payments.session_id`, `payments.at`: when money for an unpaid bill is collected later |
 | 16 | `bills.tax_included`: 1 on sales whose prices include GST (0 on earlier sales, which added it on top) |
-| 17 | `error_log`: the error log (Settings → Help); `uploaded` marks rows already sent to MARS |
+| 17 | `error_log`: the error log (Settings → Help). **No longer used**: the log is kept in locked files in the logs folder; the table is emptied at start |
 
 ## 8. Roles and permissions
 

@@ -53,6 +53,11 @@ export function keepPins(s: PinSnapshot): number {
   return n
 }
 
+/** Something to do after every finished backup (the error log goes to MARS then). Set once at start. */
+let afterBackup: (() => void) | null = null
+export const setAfterBackup = (f: (() => void) | null): void => { afterBackup = f }
+export const notifyBackupDone = (): void => { try { afterBackup?.() } catch { /* never stops a backup */ } }
+
 export function runBackup(): { file: string; sizeBytes: number } {
   const folder = backupFolder()
   if (!folder) throw new Error('No backup folder is set.')
@@ -78,6 +83,7 @@ export function runBackup(): { file: string; sizeBytes: number } {
     try { rmSync(o.file, { force: true }) } catch { /* ignore */ }
     db.prepare('DELETE FROM backups WHERE id=?').run(o.id)
   }
+  notifyBackupDone()
   return { file, sizeBytes }
 }
 

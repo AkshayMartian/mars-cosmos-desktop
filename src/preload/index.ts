@@ -33,7 +33,10 @@ const api = {
     renderer: (info: { where: string; message: string; stack?: string }) => call<string>('log:renderer', info),
     summary: () => call<{ count: number; last: string | null; folder: string }>('log:summary'),
     openFolder: () => call<true>('log:openFolder'),
-    save: () => call<string | null>('log:save')
+    save: () => call<string | null>('log:save'),
+    pickReport: () => call<string | null>('log:pickReport'),
+    readReport: (path: string, password: string) => call<string>('log:readReport', path, password),
+    openFile: (path: string, password: string) => call<string>('log:openFile', path, password)
   },
   licence: {
     status: () => call<LicenceInfo>('licence:status'),

@@ -1,7 +1,8 @@
 import { logError, logFolder, summary as logSummary } from './errorLog'
 import { cloudBackupNow, cloudLatest } from './services/cloudBackup'
 import { ipcMain, shell } from 'electron'
-import { chooseImportFile, saveErrorReport, saveImportTemplate } from './dialogs'
+import { openLogFile } from './logViewer'
+import { chooseImportFile, pickErrorReport, readErrorReport, saveErrorReport, saveImportTemplate } from './dialogs'
 import { listActiveStaff, login, logout } from './services/auth'
 import * as licence from './services/licence'
 import { listApprovers } from './services/approval'
@@ -38,7 +39,7 @@ type Result<T> = { ok: true; data: T } | { ok: false; error: string }
 const FEATURE_OF = (channel: string): string | null => (channel.startsWith('alt:') ? 'alterations' : null)
 
 /** Open to everyone: the licence screens and the little the top bar needs. Every other call needs an activated, unexpired licence. */
-const UNLICENSED_OK = (channel: string): boolean => channel.startsWith('licence:') || channel === 'app:info' || channel === 'app:logo' || channel === 'auth:logout' || channel === 'log:renderer'
+const UNLICENSED_OK = (channel: string): boolean => channel.startsWith('licence:') || channel === 'app:info' || channel === 'app:logo' || channel === 'auth:logout' || channel === 'log:renderer' || channel === 'log:openFile'
 
 function h<A extends unknown[], R>(channel: string, fn: (...a: A) => R | Promise<R>): void {
   ipcMain.handle(channel, async (_e, ...args): Promise<Result<R>> => {
@@ -69,6 +70,9 @@ export function registerIpc(): void {
   h('log:summary', logSummary)
   h('log:openFolder', async () => { const f = logFolder(); if (f) await shell.openPath(f); return true })
   h('log:save', saveErrorReport)
+  h('log:pickReport', pickErrorReport)
+  h('log:readReport', readErrorReport)
+  h('log:openFile', openLogFile) // double-click on a .marslog file in Explorer: the password is the only key
   h('app:logo', async () => { await logoReady(); return logoDataUri() })
   h('app:mySales', mySalesToday)
   h('app:tourDone', markTourDone)

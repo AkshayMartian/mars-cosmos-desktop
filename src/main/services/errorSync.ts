@@ -5,7 +5,7 @@ import { licenceIdentity, serverRequest } from './licence'
 /**
  * Online shops only: new entries of the error log go to the MARS server (POST /v1/errors/report) so MARS sees a problem
  * before the shop calls. An offline shop (data on this PC only) never uploads anything: its owner saves a report from
- * Settings → Help and sends it. Called at start and every hour; never throws and never waits for the shop.
+ * Settings → Help and sends it. Called whenever a backup has finished (a daily one, at day end, Back up now); never throws and never waits for the shop.
  */
 const BATCH = 50
 let running = false

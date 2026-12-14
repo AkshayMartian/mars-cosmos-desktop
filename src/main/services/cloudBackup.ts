@@ -11,6 +11,7 @@ import { hashPin } from './pin'
 import { audit } from './auth'
 import { licenceIdentity, licenceStatus, NO_INTERNET, serverRequest } from './licence'
 import { requireRole } from './session'
+import { notifyBackupDone } from './backup'
 
 /**
  * "Save to MARS cloud": uploads every table of this PC's SQLite database to MongoDB through the MARS server
@@ -19,7 +20,7 @@ import { requireRole } from './session'
  * Never sent: PIN hashes, the owner's recovery code, the licence, and the list of local backup files.
  */
 
-const SKIP_TABLES = new Set(['backups', 'error_log']) // backups: file paths on this PC, meaningless in the cloud · error_log: has its own upload (services/errorSync.ts)
+const SKIP_TABLES = new Set(['backups', 'error_log']) // backups: file paths on this PC, meaningless in the cloud · error_log: an empty table now, the error log lives in files (errorLog.ts)
 const SKIP_SETTINGS = new Set(['licence', 'recovery', 'cloud_backup'])
 const SECRET_COLUMNS: Record<string, readonly string[]> = { staff: ['pin_hash'] }
 const BATCH = 500
@@ -251,5 +252,6 @@ export async function cloudBackupNow(): Promise<CloudBackupInfo> {
   const info: CloudBackupInfo = { at: r.at, records: r.records, tables: r.tables, photos }
   getDb().prepare("INSERT INTO settings(key,value) VALUES('cloud_backup',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(JSON.stringify(info))
   audit(a.id, 'cloud_backup', { records: info.records, tables: info.tables, photos: photos.uploaded, photosFailed: photos.failed })
+  notifyBackupDone()
   return info
 }

@@ -104,11 +104,11 @@ No new table. Writes `settings` keys `shop` (name, phone, address, gstin, state)
 - It is used on the login screen: Owner → *Forgot PIN?* (`auth:resetOwnerPin`, see [login-and-roles](../login-and-roles/login-and-roles.md)). One use uses the code up; make a new one afterwards.
 
 ## Error log (Settings → Help)
-Errors are stored in the shop's own database (table `error_log`, migration 17) and, for online shops, also in MongoDB (`app_errors`), where the admin portal shows the whole log of each shop (**App errors**, or **View error log** on a shop). Code: `src/main/errorLog.ts` (table), `src/main/services/errorSync.ts` (upload).
-- **Where:** table `error_log` (one row per entry; `uploaded`=1 once MARS has it); kept 14 days; at most 5 entries of the same problem per run. If the database is not open yet or is the problem, the entry goes to `<app data>/logs/errors-fallback.jsonl` and moves into the table at the next start with a working database. The table is not part of the cloud backup (it has its own upload).
+Errors are stored in locked files on this PC (not in the shop's database) and, for online shops, also in MongoDB (`app_errors`), where the admin portal shows the whole log of each shop (**App errors**, or **View error log** on a shop). Code: `src/main/errorLog.ts` (files), `src/main/logCrypt.ts` (the lock), `src/main/services/errorSync.ts` (upload).
+- **Where:** `<app data>/logs/`, one file per run named by the time the app started (`20261214-153045.marslog`); every line in it is locked with a password (AES-256-GCM, password `MarsTechnolabs`, kept in the app: it stops casual reading, it is not a vault). Files older than 14 days are deleted at start; at most 5 entries of the same problem per run. `sent.json` remembers how far the upload has got. The `error_log` table (migration 17) is **no longer used**: at the next start whatever it held (and the first version's plain day files) moves into the files and the table is emptied. The table is not part of the cloud backup.
 - **What is logged:** an IPC call that threw something other than a plain `Error` (a bug or a database error; the plain `Error("Enter a product name.")` sentences are not errors, they go to the screen as before) · `uncaughtException` / `unhandledRejection` in the main process · `render-process-gone` · anything a screen did not catch (`window.onerror`, `unhandledrejection`). The shop sees `Something went wrong. Please try again. If it keeps happening, tell MARS support the code E-4F2A.` and support finds the code in the log.
 - **No personal data:** 10-digit numbers, e-mail addresses and the Windows user name are removed from messages and stacks (`scrub`).
-- **Online shops** (licence mode `cloud`): at start (after 30 s) and every hour, new entries go to the MARS server (`POST /v1/errors/report`, with the licence key and PC id, 50 at a time; every entry is kept 30 days in `app_errors`). No internet = they wait. **Offline shops never upload**; the owner saves a report and sends it.
+- **Online shops** (licence mode `cloud`): **when a backup finishes** (the daily one, at day end, *Back up now*, the cloud backup) new entries go to the MARS server (`POST /v1/errors/report`, with the licence key and PC id, 50 at a time; every entry is kept 30 days in `app_errors`). No internet = they wait for the next backup. **Offline shops never upload**; the owner saves a report and sends it.
 
 ### `window.api.log.renderer(info)` · `log:renderer`
 - **Called from:** `main.tsx` (window `error` and `unhandledrejection`). **Roles:** anyone, also before activation. **Request:** `{ "where":"#billing","message":"x is undefined","stack":"…" }` · **Response:** the code, e.g. `"E-4F2A"`. Writes an entry (never fails).
@@ -119,5 +119,14 @@ Errors are stored in the shop's own database (table `error_log`, migration 17) a
 ### `window.api.log.openFolder()` · `log:openFolder`
 - **Called from:** Settings → Help → Open the notes folder. **Response:** `true`; opens the log folder in Windows Explorer.
 
+### `window.api.log.pickReport()` · `log:pickReport`
+- **Called from:** Settings → Help → Open a report. **Roles:** owner, manager. Opens a file chooser for `.marslog` files · **Response:** the path, or `null` if cancelled.
+
+### `window.api.log.readReport(path, password)` · `log:readReport`
+- **Called from:** Settings → Help → Open a report, after the password is typed. **Roles:** owner, manager · **Response:** the report text; a wrong password gives "Wrong password, or this is not a MARS error report."
+
+### `window.api.log.openFile(path, password)` · `log:openFile`
+- **Called from:** the small viewer window a double-click on a `.marslog` file opens (the installer registers the file type; `src/main/index.ts` starts only that window when the app is launched with such a file: no shop login, no database, its own profile folder, so it runs next to an open shop window). **Roles:** none, the password is the only key · **Response:** the log as text (a run file's entries, or a saved report); a wrong password gives "Wrong password, or this is not a MARS error report."
+
 ### `window.api.log.save()` · `log:save`
-- **Called from:** Settings → Help → Save error report. **Roles:** owner, manager. Asks where to save (a `.txt` file) at that moment · **Response:** `null` if cancelled, else the path. The file has a header (version, Windows, licence) and every entry.
+- **Called from:** Settings → Help → Save error report. **Roles:** owner, manager. Asks where to save at that moment: a locked `.marslog` file named with the date and time (`mars-error-report-20261214-153045.marslog`), which needs the support password to open · **Response:** `null` if cancelled, else the path. The file has a header (version, Windows, licence) and every entry.

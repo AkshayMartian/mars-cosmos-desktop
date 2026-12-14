@@ -1,19 +1,30 @@
-import { mkdtempSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, existsSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { closeDb, getDb, openDb } from './db'
-import { adoptFileEntries, initErrorLog, logError, markUploaded, pendingUpload, readEntries, reportText, scrub, summary } from './errorLog'
+import { unlockText } from './logCrypt'
+import { adoptOldEntries, initErrorLog, logError, markUploaded, pendingUpload, readEntries, reportText, scrub, summary } from './errorLog'
 
 let dir = ''
 beforeEach(() => { openDb(':memory:', { sampleTeam: true }); dir = mkdtempSync(join(tmpdir(), 'mars-log-')); initErrorLog(dir, '1.2.3') })
 
 describe('error log', () => {
-  it('stores one row per problem in the shop database, with a short code, the version and where it happened', () => {
+  it('writes each problem to a locked file on this PC, with a short code, the version and where it happened, and not to the database', () => {
     const { code, entry } = logError('ipc', 'cat:create', new TypeError('x is undefined'))
     expect(code).toMatch(/^E-[0-9A-F]{4}$/)
     expect(entry).toMatchObject({ source: 'ipc', where: 'cat:create', message: 'x is undefined', version: '1.2.3', code })
-    expect(getDb().prepare('SELECT place,uploaded FROM error_log').all()).toEqual([{ place: 'cat:create', uploaded: 0 }])
+    const files = readdirSync(dir).filter((f) => f.endsWith('.marslog'))
+    expect(files).toHaveLength(1)
+    expect(files[0]).toMatch(/^\d{8}-\d{6}\.marslog$/) // named by the time the app started
+    const text = readFileSync(join(dir, files[0]!), 'utf8')
+    expect(text.startsWith('MARSLOG1:')).toBe(true)
+    expect(text).not.toContain('x is undefined') // locked, not readable as plain text
+    expect(unlockText(text.trim(), 'MarsTechnolabs')).toContain('x is undefined')
+    expect(() => unlockText(text.trim(), 'MarsTechnolab')).toThrow('Wrong password') // the password has the s at the end
+    expect(() => unlockText(text.trim(), 'wrong')).toThrow('Wrong password')
+    expect((getDb().prepare('SELECT COUNT(*) AS n FROM error_log').get() as { n: number }).n).toBe(0) // nothing in the shop database
+    expect(readEntries()[0]).toMatchObject({ where: 'cat:create', message: 'x is undefined' })
     expect(summary()).toMatchObject({ count: 1, folder: dir })
   })
 
@@ -54,25 +65,42 @@ describe('error log', () => {
     expect(readEntries().map((e) => e.message)).toEqual(['just text', 'Unknown error'])
   })
 
-  it('when the database is not usable the entry goes to a file, and moves into the table when the database is back', () => {
+  it('needs no database at all: it works with the database closed', () => {
     closeDb()
     expect(() => logError('crash', 'main', new Error('before the database'))).not.toThrow()
-    expect(existsSync(join(dir, 'errors-fallback.jsonl'))).toBe(true)
-    expect(readFileSync(join(dir, 'errors-fallback.jsonl'), 'utf8')).toContain('before the database')
-    openDb(':memory:', { sampleTeam: true })
-    adoptFileEntries()
     expect(readEntries().map((e) => e.message)).toEqual(['before the database'])
-    expect(existsSync(join(dir, 'errors-fallback.jsonl'))).toBe(false)
-    adoptFileEntries() // nothing left, nothing doubled
-    expect(readEntries()).toHaveLength(1)
   })
 
-  it('removes entries older than 14 days when the app starts, and keeps newer ones', () => {
-    logError('ipc', 'new', new Error('new'))
-    getDb().prepare("INSERT INTO error_log (seq,id,code,at,source,place,message,stack,version,fingerprint) VALUES (1,'o1','E-0000',?, 'ipc','old','old','', '1','f')").run(new Date(Date.now() - 20 * 86_400_000).toISOString())
+  it('remembers what was sent in a small file, so it is still known after a restart', () => {
+    logError('ipc', 'a', new Error('1')); logError('ipc', 'b', new Error('2'))
+    markUploaded(pendingUpload()[0]!.seq)
+    expect(existsSync(join(dir, 'sent.json'))).toBe(true)
+    initErrorLog(dir, '1.2.3') // as after a restart
+    expect(pendingUpload().map((e) => e.where)).toEqual(['b'])
+  })
+
+  it('moves what earlier versions kept in the database table into the files, and empties the table', () => {
+    const at = new Date().toISOString()
+    getDb().prepare("INSERT INTO error_log (seq,id,code,at,source,place,message,stack,version,fingerprint,uploaded) VALUES (5,'o1','E-0001',?, 'ipc','old:place','old message','', '1','f1',1)").run(at)
+    getDb().prepare("INSERT INTO error_log (seq,id,code,at,source,place,message,stack,version,fingerprint,uploaded) VALUES (6,'o2','E-0002',?, 'ipc','new:place','newer message','', '1','f2',0)").run(at)
+    adoptOldEntries()
+    expect(readEntries().map((e) => e.message)).toEqual(['old message', 'newer message'])
+    expect((getDb().prepare('SELECT COUNT(*) AS n FROM error_log').get() as { n: number }).n).toBe(0)
+    expect(pendingUpload().map((e) => e.message)).toEqual(['newer message']) // the one already sent is not sent again
+    adoptOldEntries() // nothing left, nothing doubled
+    expect(readEntries()).toHaveLength(2)
+  })
+
+  it('adopts the plain day files of the first version, and deletes files older than 14 days', () => {
+    writeFileSync(join(dir, 'errors-fallback.jsonl'), JSON.stringify({ seq: 9, id: 'p1', code: 'E-0009', at: new Date().toISOString(), source: 'main', where: 'plain', message: 'plain file', stack: '', version: '1', fingerprint: 'f' }) + '\n')
+    const oldFile = join(dir, '20250101-000000.marslog')
+    writeFileSync(oldFile, 'x\n')
+    const t = new Date(Date.now() - 20 * 86_400_000); utimesSync(oldFile, t, t)
     writeFileSync(join(dir, 'notes.txt'), 'keep')
-    adoptFileEntries()
-    expect(readEntries().map((e) => e.where)).toEqual(['new'])
+    adoptOldEntries()
+    expect(readEntries().map((e) => e.message)).toEqual(['plain file'])
+    expect(existsSync(join(dir, 'errors-fallback.jsonl'))).toBe(false)
+    expect(existsSync(oldFile)).toBe(false)
     expect(existsSync(join(dir, 'notes.txt'))).toBe(true)
   })
 

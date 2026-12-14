@@ -13,6 +13,7 @@ import '@fontsource/plus-jakarta-sans/800.css'
 import '@fontsource/jetbrains-mono/400.css'
 import '@fontsource/jetbrains-mono/600.css'
 import { App } from './App'
+import { LogViewer } from './screens/LogViewer'
 import { AppearanceProvider, paint } from './appearance'
 import './theme.css'
 import './styles.css'
@@ -30,7 +31,7 @@ paint() // before the first paint: the saved look, accent and glass show at once
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppearanceProvider>
-      <App />
+      {location.hash.startsWith('#logview=') ? <LogViewer file={decodeURIComponent(location.hash.slice(9))} /> : <App />}
     </AppearanceProvider>
   </StrictMode>
 )
