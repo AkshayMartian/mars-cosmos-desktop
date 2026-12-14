@@ -150,29 +150,28 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
 
   /* ----- cart ----- */
   /** Nothing without stock goes on a bill, and never more than the stock. */
-  async function add(v: SellableVariant, keepSearch = false) {
-    const clear = () => { if (!keepSearch) { setQ(''); setResults([]) } } // a scan empties the box for the next one; a pick from the shown items keeps the search
+  async function add(v: SellableVariant) {
     // an item with serial numbers scanned by its plain barcode: the next free piece goes on the bill
     if (v.tracked) {
       const p = await run(() => window.api.billing.pickPiece(v.id, piecesOnBill()))
-      if (p === undefined) { clear(); scanRef.current?.focus(); return } // refused: the message is on screen
-      return addPiece(p.variant, p.serial, keepSearch)
+      if (p === undefined) { setQ(''); setResults([]); scanRef.current?.focus(); return } // refused: the message is on screen
+      return addPiece(p.variant, p.serial)
     }
     const inCart = cart.find((l) => l.v.id === v.id)?.qty ?? 0
-    if (v.stock <= 0) { setMsg({ ok: false, text: `${v.label} is out of stock.` }); clear(); scanRef.current?.focus(); return }
-    if (inCart + 1 > v.stock) { setMsg({ ok: false, text: `Only ${v.stock} of ${v.label} in stock.` }); clear(); scanRef.current?.focus(); return }
+    if (v.stock <= 0) { setMsg({ ok: false, text: `${v.label} is out of stock.` }); setQ(''); setResults([]); scanRef.current?.focus(); return }
+    if (inCart + 1 > v.stock) { setMsg({ ok: false, text: `Only ${v.stock} of ${v.label} in stock.` }); setQ(''); setResults([]); scanRef.current?.focus(); return }
     setMsg(null)
     setCart((c) => (c.some((l) => l.v.id === v.id) ? c.map((l) => (l.v.id === v.id ? { ...l, qty: l.qty + 1 } : l)) : [...c, { key: newKey(), v, qty: 1, disc: '' }]))
-    clear()
+    setQ(''); setResults([])
     scanRef.current?.focus()
   }
   /** A scanned piece joins the one row of its variant (a new row only for the first piece). Bunch rows are never added to. */
-  function addPiece(v: SellableVariant, serial: string, keepSearch = false) {
+  function addPiece(v: SellableVariant, serial: string) {
     setMsg(null)
     setCart((c) => (c.some((l) => l.v.id === v.id && l.serials && !l.bunch)
       ? c.map((l) => (l.v.id === v.id && l.serials && !l.bunch ? { ...l, serials: [...l.serials, serial], qty: l.qty + 1 } : l))
       : [...c, { key: newKey(), v, qty: 1, disc: '', serials: [serial] }]))
-    if (!keepSearch) { setQ(''); setResults([]) }
+    setQ(''); setResults([])
     scanRef.current?.focus()
   }
   const piecesOnBill = () => cart.flatMap((l) => (l.serials ?? []).map((serial) => ({ variantId: l.v.id, serial })))
@@ -346,7 +345,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
   const RESULT_LIST = (
     <div className="results">
       {results.map((v) => (
-        <button key={v.id} onClick={() => add(v, true)} style={v.stock <= 0 ? { opacity: 0.6 } : undefined}>
+        <button key={v.id} onClick={() => add(v)} style={v.stock <= 0 ? { opacity: 0.6 } : undefined}>
           <Thumb src={photos[v.id] ?? null} size={52} kind={v.icon} colour={v.colour} />
           <span className="rinfo">
             <b className="rname">{v.name}</b>
@@ -390,7 +389,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
           {node}
           {ctx && !ctx.session && skipOpen && <div className="banner bad" role="alert">The day has not been started, so bills cannot be saved. <button className="btn sm" onClick={() => setSkipOpen(false)}>Start the day</button></div>}
           {/* a typed search shows the same product tiles as browsing; item-level matches (a serial, a barcode piece) that no tile covers stay as a list */}
-          {results.length > 0 && !exactBarcode && <div className="bgrid"><BrowseItems cat="" query={q.trim()} onPick={(v) => void add(v, true)} fallback={RESULT_LIST} /></div>}
+          {results.length > 0 && !exactBarcode && <div className="bgrid"><BrowseItems cat="" query={q.trim()} onPick={(v) => void add(v)} fallback={RESULT_LIST} /></div>}
           {scanMode === 'normal' && !q.trim() && <div className="bgrid"><BrowseItems cat={cat} onPick={(v) => void add(v)} /></div>}
         </div>
 
