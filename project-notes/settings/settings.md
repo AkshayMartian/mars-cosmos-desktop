@@ -97,7 +97,27 @@ No new table. Writes `settings` keys `shop` (name, phone, address, gstin, state)
 | 2026-11-17 | Receipts, slips and day-end slips print in Arial Black, 11 pt on 80 mm paper and 9 pt on 58 mm (`src/shared/rollPrint.ts`). Columns are laid out by line shape because Arial Black is not fixed-width; long lines wrap | uncommitted |
 | 2026-11-19 | **Bills print in JetBrains Mono (the on-screen receipt font), bold, sized like a thermal printer's Font A**: 48 characters on an 80 mm roll (72 mm printable, 7.09 pt) and 32 on a 58 mm roll (48 mm, 7.09 pt). It replaces the Arial Black layout of 2026-11-17 (`src/shared/rollPrint.ts`; the font file the app was built with is put inside the print page by `print.ts`). Slips and tags built for 36 columns are scaled up to fill the roll. | |
 | 2026-12-08 | **Fix: the right-hand side of the printed bill (staff name, amounts) was cut off.** The page was as wide as the paper (80 mm / 58 mm), but the printer and its driver print only 72 mm / 48 mm. The page is now that printable width with 1 mm margins inside it | |
+| 2026-12-14 | **Error log**: errors are written to day files on this PC, shown to the shop as a short code, saved as a report from Settings → Help, and (online shops only) uploaded to MARS | uncommitted |
 
 ## Forgot-PIN recovery code (Settings → Staff)
 - `settings:recoveryCode` · `createRecoveryCode()`: **owner only**. Makes a 12-character code (`XXXX-XXXX-XXXX`, no 0/O/1/I), stores only its scrypt hash in setting `recovery`, returns the code **once**, and replaces any earlier code. Audit `settings_change` (`recovery_code`). The Staff tab shows "Code made / No code yet", and the owner sees a banner on every screen until a code exists (`app:info` → `recoveryCodeSet`).
 - It is used on the login screen: Owner → *Forgot PIN?* (`auth:resetOwnerPin`, see [login-and-roles](../login-and-roles/login-and-roles.md)). One use uses the code up; make a new one afterwards.
+
+## Error log (Settings → Help)
+Errors are written on this PC first, in plain files, so the log works when the database is the thing that is broken. Code: `src/main/errorLog.ts` (files), `src/main/services/errorSync.ts` (upload).
+- **Where:** `<app data>/logs/errors-YYYY-MM-DD.jsonl`, one JSON line per entry; kept 14 days, at most 5 MB a day, at most 5 entries of the same problem per run. `uploaded.json` holds the highest `seq` the server has.
+- **What is logged:** an IPC call that threw something other than a plain `Error` (a bug or a database error; the plain `Error("Enter a product name.")` sentences are not errors, they go to the screen as before) · `uncaughtException` / `unhandledRejection` in the main process · `render-process-gone` · anything a screen did not catch (`window.onerror`, `unhandledrejection`). The shop sees `Something went wrong. Please try again. If it keeps happening, tell MARS support the code E-4F2A.` and support finds the code in the log.
+- **No personal data:** 10-digit numbers, e-mail addresses and the Windows user name are removed from messages and stacks (`scrub`).
+- **Online shops** (licence mode `cloud`): at start (after 30 s) and every hour, new entries go to the MARS server (`POST /v1/errors/report`, with the licence key and PC id, 50 at a time). No internet = they wait. **Offline shops never upload**; the owner saves a report and sends it.
+
+### `window.api.log.renderer(info)` · `log:renderer`
+- **Called from:** `main.tsx` (window `error` and `unhandledrejection`). **Roles:** anyone, also before activation. **Request:** `{ "where":"#billing","message":"x is undefined","stack":"…" }` · **Response:** the code, e.g. `"E-4F2A"`. Writes an entry (never fails).
+
+### `window.api.log.summary()` · `log:summary`
+- **Called from:** Settings → Help. **Response:** `{ "count":3,"last":"2026-12-14T09:30:00.000Z","folder":"C:\\…\\logs" }`.
+
+### `window.api.log.openFolder()` · `log:openFolder`
+- **Called from:** Settings → Help → Open the notes folder. **Response:** `true`; opens the log folder in Windows Explorer.
+
+### `window.api.log.save()` · `log:save`
+- **Called from:** Settings → Help → Save error report. **Roles:** owner, manager. Asks where to save (a `.txt` file) at that moment · **Response:** `null` if cancelled, else the path. The file has a header (version, Windows, licence) and every entry.

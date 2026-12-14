@@ -12,6 +12,8 @@ import { enableSerialsEverywhere } from './services/catalogue'
 import { purgeTemp, setPhotoDir } from './photoStore'
 import { autoBackupIfDue, setBackupDir } from './services/backup'
 import { isWipeRequest, wipeShopData } from './wipe'
+import { initErrorLog, logError } from './errorLog'
+import { syncErrorLog } from './services/errorSync'
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -56,6 +58,11 @@ app.on('second-instance', () => {
 
 app.whenReady().then(() => {
   if (wiping) return
+  // the error log first: it must work even when the database does not
+  initErrorLog(join(app.getPath('userData'), 'logs'), app.getVersion())
+  process.on('uncaughtException', (e) => { logError('crash', 'main', e); console.error('[mars-pos] uncaught:', e) })
+  process.on('unhandledRejection', (e) => { logError('crash', 'main (promise)', e); console.error('[mars-pos] unhandled:', e) })
+  app.on('render-process-gone', (_e, _wc, d) => { logError('crash', 'window', new Error('The window stopped: ' + d.reason)) })
   const dbPath = resolveDbPath(app.getPath('userData'))
   console.log(`[mars-pos] database: ${dbPath}`)
   openDb(dbPath)
@@ -82,6 +89,9 @@ app.whenReady().then(() => {
   autoBackupIfDue()
   // A shop that leaves the app open all night still gets its daily backup: look again every hour.
   setInterval(autoBackupIfDue, 60 * 60 * 1000)
+  // online shops: new entries of the error log go to MARS (offline shops never upload; they save a report in Settings → Help)
+  setTimeout(() => void syncErrorLog(), 30_000)
+  setInterval(() => void syncErrorLog(), 60 * 60 * 1000)
   createWindow()
   app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow())
 })

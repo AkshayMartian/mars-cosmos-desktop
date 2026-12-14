@@ -1,6 +1,7 @@
+import { logError, logFolder, summary as logSummary } from './errorLog'
 import { cloudBackupNow, cloudLatest } from './services/cloudBackup'
 import { ipcMain, shell } from 'electron'
-import { chooseImportFile, saveImportTemplate } from './dialogs'
+import { chooseImportFile, saveErrorReport, saveImportTemplate } from './dialogs'
 import { listActiveStaff, login, logout } from './services/auth'
 import * as licence from './services/licence'
 import { listApprovers } from './services/approval'
@@ -34,7 +35,7 @@ type Result<T> = { ok: true; data: T } | { ok: false; error: string }
  * Add new domains (bills, ...) as more `h(...)` lines.
  */
 /** Open to everyone: the licence screens and the little the top bar needs. Every other call needs an activated, unexpired licence. */
-const UNLICENSED_OK = (channel: string): boolean => channel.startsWith('licence:') || channel === 'app:info' || channel === 'app:logo' || channel === 'auth:logout'
+const UNLICENSED_OK = (channel: string): boolean => channel.startsWith('licence:') || channel === 'app:info' || channel === 'app:logo' || channel === 'auth:logout' || channel === 'log:renderer'
 
 function h<A extends unknown[], R>(channel: string, fn: (...a: A) => R | Promise<R>): void {
   ipcMain.handle(channel, async (_e, ...args): Promise<Result<R>> => {
@@ -42,13 +43,25 @@ function h<A extends unknown[], R>(channel: string, fn: (...a: A) => R | Promise
       if (!UNLICENSED_OK(channel)) licence.assertActivated()
       return { ok: true, data: await fn(...(args as A)) }
     } catch (e) {
-      return { ok: false, error: e instanceof Error ? e.message : 'Something went wrong.' }
+      // the services throw a plain Error with a sentence for the shop ("Enter a product name."): that goes to the screen as it is.
+      // Anything else (a bug, the database) is written to the error log and the shop sees a short code instead of technical text.
+      if (e instanceof Error && e.name === 'Error') return { ok: false, error: e.message }
+      const { code } = logError('ipc', channel, e)
+      return { ok: false, error: `Something went wrong. Please try again. If it keeps happening, tell MARS support the code ${code}.` }
     }
   })
 }
 
 export function registerIpc(): void {
   h('app:info', appInfo)
+  h('log:renderer', (info: { where: string; message: string; stack?: string }) => {
+    const e = new Error(String(info?.message ?? '').slice(0, 1000))
+    e.stack = String(info?.stack ?? '').slice(0, 4000)
+    return logError('renderer', String(info?.where ?? 'screen').slice(0, 80), e).code
+  })
+  h('log:summary', logSummary)
+  h('log:openFolder', async () => { const f = logFolder(); if (f) await shell.openPath(f); return true })
+  h('log:save', saveErrorReport)
   h('app:logo', async () => { await logoReady(); return logoDataUri() })
   h('app:mySales', mySalesToday)
   h('app:tourDone', markTourDone)

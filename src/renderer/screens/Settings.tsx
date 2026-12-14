@@ -12,7 +12,7 @@ import { AppearanceTab } from './Appearance'
 import { shopErrors } from '@shared/shopValidation'
 import { STATE_OPTIONS, stateForCode } from '@shared/states'
 
-const TABS = [['look', 'Appearance'], ['shop', 'Shop'], ['gst', 'GST'], ['receipt', 'Receipt'], ['printers', 'Printers'], ['coins', 'Coins'], ['staff', 'Staff'], ['alter', 'Alterations'], ['backup', 'Backup'], ['licence', 'Licence']] as const
+const TABS = [['look', 'Appearance'], ['shop', 'Shop'], ['gst', 'GST'], ['receipt', 'Receipt'], ['printers', 'Printers'], ['coins', 'Coins'], ['staff', 'Staff'], ['alter', 'Alterations'], ['backup', 'Backup'], ['help', 'Help'], ['licence', 'Licence']] as const
 type Tab = (typeof TABS)[number][0]
 
 const changed = (): void => { window.dispatchEvent(new Event('mars:settings-saved')) }
@@ -38,6 +38,7 @@ export function Settings() {
           : tab === 'coins' ? <CoinsTab all={all} onSaved={(coins) => setAll({ ...all, coins })} />
           : tab === 'staff' ? <StaffTab />
           : tab === 'alter' ? <AlterTab />
+          : tab === 'help' ? <HelpTab />
           : tab === 'licence' ? <LicenceTab onChange={() => window.dispatchEvent(new Event('mars:licence-changed'))} />
           : <BackupTab />}
       </div>
@@ -423,6 +424,33 @@ function TailorModal({ t, onClose, onSaved }: { t: TailorDto; onClose: () => voi
         <button className="btn p" onClick={() => void run(() => window.api.alterations.saveTailor({ id: t.id, name: f.name, mobile: f.mobile, kind: f.kind, ratePerJob: toPaise(f.rate), active: f.active })).then((l) => l && onSaved(l))}>Save</button>
       </div>
     </Modal>
+  )
+}
+
+/* ---------- help: the error log ---------- */
+
+function HelpTab() {
+  const [s, setS] = useState<{ count: number; last: string | null } | null>(null)
+  const [online, setOnline] = useState<boolean | null>(null)
+  const { run, setMsg, node } = useMsg()
+  useEffect(() => {
+    void run(() => window.api.log.summary()).then((x) => x && setS(x))
+    void window.api.licence.status().then((l) => setOnline(l.mode === 'cloud'), () => undefined)
+  }, [run])
+  return (
+    <>
+      {node}
+      <h2 style={{ marginTop: 0 }}>Problems and error reports</h2>
+      <div className="hint" style={{ marginTop: 0 }}>
+        When something goes wrong, the app writes a short note about it on this PC. It holds no customer names, mobile numbers or bill details.
+        {online === null ? '' : online ? ' New notes are sent to MARS support automatically when the internet is connected, so the problem can be fixed before you call.' : ' This shop keeps its data on this PC only, so nothing is sent. If MARS support asks, save a report and send it to them.'}
+      </div>
+      <div className="tot"><span>Notes kept (last 14 days)</span><b>{s ? s.count : '…'}</b><span>Latest</span><span>{s?.last ? fmtDate(s.last) : 'None'}</span></div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button className="btn p" onClick={() => void run(() => window.api.log.save()).then((p) => { if (p) setMsg({ ok: true, text: 'Report saved. Send it to MARS support.' }) })}>Save error report</button>
+        <button className="btn" onClick={() => void run(() => window.api.log.openFolder())}>Open the notes folder</button>
+      </div>
+    </>
   )
 }
 

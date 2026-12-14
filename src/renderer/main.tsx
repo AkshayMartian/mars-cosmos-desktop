@@ -17,6 +17,14 @@ import { AppearanceProvider, paint } from './appearance'
 import './theme.css'
 import './styles.css'
 
+// anything a screen did not catch goes to the error log on this PC
+const report = (where: string, e: unknown): void => {
+  const err = e instanceof Error ? e : new Error(String(e))
+  void window.api.log.renderer({ where, message: err.message, stack: err.stack ?? '' }).catch(() => undefined)
+}
+window.addEventListener('error', (ev) => report(location.hash || 'screen', ev.error ?? ev.message))
+window.addEventListener('unhandledrejection', (ev) => report(location.hash || 'screen', ev.reason))
+
 paint() // before the first paint: the saved look, accent and glass show at once
 
 createRoot(document.getElementById('root')!).render(

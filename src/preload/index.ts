@@ -29,6 +29,12 @@ async function call<T>(channel: string, ...args: unknown[]): Promise<T> {
 
 const api = {
   app: { info: () => call<AppInfo>('app:info'), logo: () => call<string | null>('app:logo'), mySales: () => call<number>('app:mySales'), tourDone: () => call<true>('app:tourDone') },
+  log: {
+    renderer: (info: { where: string; message: string; stack?: string }) => call<string>('log:renderer', info),
+    summary: () => call<{ count: number; last: string | null; folder: string }>('log:summary'),
+    openFolder: () => call<true>('log:openFolder'),
+    save: () => call<string | null>('log:save')
+  },
   licence: {
     status: () => call<LicenceInfo>('licence:status'),
     request: (key: string, mobile: string) => call<string>('licence:request', key, mobile),
