@@ -201,8 +201,12 @@ td input[type=number]{width:80px;padding:5px 8px}
 .tot{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-variant-numeric:tabular-nums;font-size:12.5px;color:var(--muted);border-top:1px dashed var(--line);padding-top:9px}
 .tot>span:nth-child(even){color:var(--text);text-align:right}
 .tot .g{font-size:20px;font-weight:800;padding-top:6px;color:var(--text)}
-.results{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.results{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
 .results button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;border:1px solid var(--card-border);background:var(--soft);border-radius:calc(var(--r) - 8px);padding:12px;cursor:pointer;transition:transform .18s var(--ease),box-shadow .18s;animation:fadeUp .35s var(--ease) backwards}
+.results button{flex-direction:row;align-items:center;gap:12px}
+.results .rinfo{display:flex;flex-direction:column;gap:2px;min-width:0}
+.results .rname{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.results .rprice{font-weight:800}.results .rprice s{color:var(--muted);font-weight:600;margin-right:4px}
 .results button:hover{transform:translateY(-3px);box-shadow:var(--lift-sh);background:var(--card)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .kpi{background:var(--card);border:1px solid var(--card-border);border-radius:var(--r);padding:16px;box-shadow:var(--shadow);animation:fadeUp .42s var(--ease) backwards;transition:transform .18s var(--ease),box-shadow .18s;display:flex;flex-direction:column;gap:4px}
@@ -561,13 +565,9 @@ button.cname{border:0;background:none;padding:0;text-align:left;font-weight:800;
 .cart .pay .btn{padding:11px 0}
 .cart .btn.p.lg{padding:10px}
 /* the bill panel keeps its totals small, so more items show: figures two to a row, then the Total */
-.cart .tot{grid-template-columns:auto 1fr auto 1fr;gap:1px 8px;font-size:11.5px;padding-top:6px}
-.cart .tot>span:nth-child(4n+2){padding-right:12px}
-.cart .tot .g{font-size:17px;padding-top:2px;grid-column:1}
-.cart .tot>span.g+span.g{grid-column:2/-1;padding-right:0}
-/* GST is inside the total: one quiet line under it */
-.cart .tot>span.incl{grid-column:1/4}
-.cart .tot>span.incl+span{padding-right:0}
+/* one figure to a row, label on the left and amount on the right, so each label sits next to its own amount */
+.cart .tot{grid-template-columns:1fr auto;gap:1px 8px;font-size:11.5px;padding-top:6px}
+.cart .tot .g{font-size:17px;padding-top:2px}
 .cart .cacts .btn{padding:7px 0}
 /* the top and bottom of the bill are kept small, so the item list between them gets the room */
 .cart{gap:5px;padding:11px 12px}
