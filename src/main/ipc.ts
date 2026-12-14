@@ -78,6 +78,8 @@ export function registerIpc(): void {
   h('cat:create', cat.createProduct)
   h('cat:update', cat.updateProduct)
   h('cat:prices', cat.updatePrices)
+  h('cat:addVariants', cat.addVariants)
+  h('cat:renamePart', cat.renameVariantPart)
   h('cat:brandBarcode', cat.setBrandBarcode)
   h('cat:trackSerials', cat.setTrackSerials)
   h('cat:archive', cat.archiveProduct)

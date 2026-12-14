@@ -4,10 +4,12 @@ import { useState, type ReactNode } from 'react'
  * Several values as chips, with a dropdown of ready choices. A value that is not in the list can be typed:
  * Enter or a comma adds it (so does leaving the box), Backspace on an empty box takes the last chip off.
  */
-export function ChipSelect({ id, label, value, options, onChange, placeholder, dot, action }: {
+export function ChipSelect({ id, label, value, options, onChange, placeholder, dot, show, action }: {
   id: string; label: string; value: string[]; options: string[]; onChange: (v: string[]) => void; placeholder?: string
   /** a CSS colour to show beside a value (for colour names) */
   dot?: (v: string) => string
+  /** the text to show on a chip instead of the value itself */
+  show?: (v: string) => string
   /** a small button beside the label */
   action?: ReactNode
 }) {
@@ -47,7 +49,7 @@ export function ChipSelect({ id, label, value, options, onChange, placeholder, d
       <div className="chipbox" onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); document.getElementById(id)?.focus(); setOpen(true) } }}>
         {value.map((v) => (
           <span className="chip" key={v}>
-            {dot && <i className="dot" style={{ background: dot(v) }} />}{v}
+            {dot && <i className="dot" style={{ background: dot(v) }} />}{show ? show(v) : v}
             <button type="button" aria-label={`Remove ${v}`} onClick={() => remove(v)}>✕</button>
           </span>
         ))}

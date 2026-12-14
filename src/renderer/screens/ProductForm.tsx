@@ -5,7 +5,7 @@ import type { CategoryDto, ProductDetail, ProductPhotoDto, ProductPurchaseRow, S
 import { SupplierModal } from './SupplierModal'
 import { Garment } from '../components/Garment'
 import { ChipSelect } from '../components/ChipSelect'
-import { colourOf, setShades } from '../colourDot'
+import { colourLabel, colourOf, setShades } from '../colourDot'
 import { ColourPalette } from '../components/ColourPalette'
 import { BillFileField, type BillFile, fmtDay, Modal, num, pickPhoto, useMsg } from '../ui'
 import { SavedPopup } from '../components/SavedPopup'
@@ -31,7 +31,7 @@ function PhotosPanel({ rows, editable, onAdd, onRemove, children, bare, kind }: 
             <div className="photo-row" key={r.colour}>
               <div className="thumb">{r.dataUrl ? <img src={r.dataUrl} alt={`${r.colour} photo`} /> : kind ? <Garment kind={kind} colour={r.colour} size={34} /> : null}</div>
               <div className="photo-name">
-                <b>{r.colour}</b>
+                <b>{colourLabel(r.colour)}</b>
                 <div className="sub" title={r.fileName ?? undefined}>{r.fileName ?? 'No photo'}</div>
               </div>
               {editable && (
@@ -188,7 +188,7 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
             : discounted !== null && <div className="hint">{formatRupees(toPaise(f.mrp) - discounted)} off the MRP: it sells at <b>{formatRupees(discounted)}</b>.</div>}
           <div className="row" style={{ alignItems: 'flex-start' }}>
             <ChipSelect id="e-sizes" label="Sizes" placeholder="Choose or type a size" value={sizes} options={withUsed(SIZE_CHOICES, used.sizes)} onChange={(v) => setF((x) => ({ ...x, sizes: v.join(', ') }))} />
-            <ChipSelect id="e-cols" label="Colours" placeholder="Choose or type a colour" value={colours} options={withUsed(COLOUR_CHOICES, [...shadeNames, ...used.colours])} dot={colourOf}
+            <ChipSelect id="e-cols" label="Colours" placeholder="Choose or type a colour" value={colours} options={withUsed(COLOUR_CHOICES, [...shadeNames, ...used.colours])} dot={colourOf} show={colourLabel}
               action={<button type="button" className="btn sm" onClick={() => setPalette(true)}>🎨 Palette</button>} onChange={(v) => setF((x) => ({ ...x, colours: v.join(', ') }))} />
           </div>
           <div className="hint" style={{ marginTop: 4 }}>Every piece gets its own serial number. Stickers carry the barcode and the serial, so Billing scans each piece and a piece cannot be sold twice.</div>
@@ -202,7 +202,7 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
                   <tbody>
                     {colours.map((c) => (
                       <tr key={c}>
-                        <td><b>{c}</b></td>
+                        <td><b>{colourLabel(c)}</b></td>
                         {sizes.map((s) => (
                           <td key={s}><input type="number" min="0" placeholder="Qty" aria-label={`${c} ${s}: pieces in stock`} value={grid[`${c}|${s}`] ?? ''} onChange={(e) => setGrid({ ...grid, [`${c}|${s}`]: e.target.value })} /></td>
                         ))}
@@ -257,6 +257,77 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
   )
 }
 
+/** Edit product → Add colour or size: type what to add, and the pieces received for each new item (all optional). */
+function AddPartsModal({ p, onClose, onSaved }: { p: ProductDetail; onClose: () => void; onSaved: (text: string) => void }) {
+  const [cols, setCols] = useState<string[]>([])
+  const [sizes, setSizes] = useState<string[]>([])
+  const [qty, setQty] = useState<Record<string, string>>({})
+  const [palette, setPalette] = useState(false)
+  const { run, node } = useMsg()
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+  const haveC = [...new Set(p.variants.map((v) => v.colour))], haveS = [...new Set(p.variants.map((v) => v.size))]
+  const allC = [...haveC, ...cols.filter((c) => !haveC.some((h) => same(h, c)))]
+  const allS = [...haveS, ...sizes.filter((s) => !haveS.some((h) => same(h, s)))]
+  const fresh: [string, string][] = []
+  for (const c of allC) for (const s of allS) if (!p.variants.some((v) => same(v.colour, c) && same(v.size, s))) fresh.push([c, s])
+  const save = async () => {
+    const r = await run(() => window.api.catalogue.addVariants(p.id, { colours: cols, sizes, opening: Object.fromEntries(Object.entries(qty).map(([k, v]) => [k, Number(v) || 0])) }))
+    if (r) onSaved(`${r.variantIds.length} new ${r.variantIds.length === 1 ? 'item' : 'items'} added.`)
+  }
+  return (
+    <Modal title="Add a colour or size" wide onClose={onClose}>
+      {node}
+      <div className="row" style={{ alignItems: 'flex-start' }}>
+        <ChipSelect id="ap-cols" label="New colours" placeholder="Choose or type a colour" value={cols} options={withUsed(COLOUR_CHOICES, []).filter((o) => !haveC.some((h) => same(h, o)))} dot={colourOf} show={colourLabel}
+          action={<button type="button" className="btn sm" onClick={() => setPalette(true)}>🎨 Palette</button>} onChange={setCols} />
+        <ChipSelect id="ap-sizes" label="New sizes" placeholder="Choose or type a size" value={sizes} options={SIZE_CHOICES.filter((o) => !haveS.some((h) => same(h, o)))} onChange={setSizes} />
+      </div>
+      {fresh.length ? (
+        <>
+          <div className="hint" style={{ margin: '8px 0 4px' }}>Pieces you have now of each new item (leave empty if none yet). The price is copied from this product’s items of the same colour.</div>
+          <div className="tw" style={{ maxHeight: 260, overflow: 'auto' }}>
+            <table className="grid-inp">
+              <thead><tr><th>Colour</th><th>Size</th><th>Pieces</th></tr></thead>
+              <tbody>{fresh.map(([c, s]) => (
+                <tr key={`${c}|${s}`}><td><b>{colourLabel(c)}</b></td><td>{s}</td>
+                  <td><input type="number" min="0" placeholder="Qty" aria-label={`${c} ${s}: pieces received`} value={qty[`${c}|${s}`] ?? ''} onChange={(e) => setQty({ ...qty, [`${c}|${s}`]: e.target.value })} /></td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+        </>
+      ) : <div className="hint" style={{ marginTop: 8 }}>Choose a colour or a size to add. The new items are listed here.</div>}
+      <div className="mfoot">
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn p" disabled={!fresh.length} onClick={() => void save()}>Add {fresh.length || ''} {fresh.length === 1 ? 'item' : 'items'}</button>
+      </div>
+      {palette && <ColourPalette onClose={() => setPalette(false)} onAdd={(name, hex) => void run(() => window.api.catalogue.saveColourShade(name, hex)).then((s) => {
+        setPalette(false)
+        if (!s) return
+        setShades(s)
+        if (!cols.some((c) => same(c, name))) setCols([...cols, name])
+      })} />}
+    </Modal>
+  )
+}
+
+/** Edit product → ✎ beside a colour or size: one new name for every item of it. */
+function RenameModal({ productId, kind, from, onClose, onSaved }: { productId: string; kind: 'colour' | 'size'; from: string; onClose: () => void; onSaved: (text: string) => void }) {
+  const [to, setTo] = useState(from)
+  const { run, node } = useMsg()
+  const save = async () => { if (await run(async () => { await window.api.catalogue.renamePart(productId, kind, from, to); return true })) onSaved(`${kind === 'colour' ? 'Colour' : 'Size'} renamed to ${to.trim()}.`) }
+  return (
+    <Modal title={`Rename the ${kind}`} onClose={onClose}>
+      {node}
+      <div className="f"><label htmlFor="rn-to">{kind === 'colour' ? 'Colour' : 'Size'} name</label><input id="rn-to" autoFocus maxLength={30} value={to} onChange={(e) => setTo(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void save() }} /></div>
+      <div className="hint">Every item of “{from}” on this product gets the new name{kind === 'colour' ? ', and the colour keeps its photo' : ''}. Bills already made keep the old name.</div>
+      <div className="mfoot">
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn p" disabled={!to.trim() || to.trim() === from} onClick={() => void save()}>Rename</button>
+      </div>
+    </Modal>
+  )
+}
+
 export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: boolean; onDone: (notice?: string, stickers?: string[]) => void }) {
   const [p, setP] = useState<ProductDetail | null>(null)
   const [cats, setCats] = useState<CategoryDto[]>([])
@@ -270,6 +341,12 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
   const [suppliers, setSuppliers] = useState<SupplierDto[]>([])
   useEffect(() => { void window.api.stock.suppliers().then(setSuppliers).catch(() => undefined) }, [])
   const [saved, setSaved] = useState(false)
+  const [addOpen, setAddOpen] = useState(false)
+  const [costs, setCosts] = useState<Record<string, string>>({})
+  /** typed GST and discount; null = still what the product has */
+  const [gstEdit, setGstEdit] = useState<{ on: boolean; val: string } | null>(null)
+  const [discEdit, setDiscEdit] = useState<{ kind: DiscountKind; val: string } | null>(null)
+  const [renaming, setRenaming] = useState<{ kind: 'colour' | 'size'; from: string } | null>(null)
   const { run, attempt, setMsg, node } = useMsg()
 
   const load = useCallback(async () => {
@@ -279,6 +356,8 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
     setP(d)
     setHead({ name: d.name, internalName: d.internalName, brand: d.brand, categoryId: d.categoryId })
     setPrices(Object.fromEntries(d.variants.map((v) => [v.id, { mrp: String(v.mrp / 100), sale: String(v.salePrice / 100) }])))
+    setCosts(Object.fromEntries(d.variants.map((v) => [v.id, String(v.cost / 100)])))
+    setGstEdit(null); setDiscEdit(null)
     const list = await window.api.catalogue.photos(id).catch(() => [] as ProductPhotoDto[])
     setPhotoByColour(Object.fromEntries(list.map((p) => [p.colour, p])))
     setBought(await window.api.stock.productPurchases(id).catch(() => [] as ProductPurchaseRow[]))
@@ -288,6 +367,14 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
 
   if (!p) return <>{node}</>
 
+  const cat = cats.find((c) => c.id === head.categoryId)
+  const gstNow = gstEdit ?? (p.gstRate === null ? { on: cat?.mode !== 'exempt', val: cat?.mode === 'fixed' ? String(cat.rate) : '' } : p.gstRate === 0 && cat?.mode !== 'fixed' ? { on: false, val: '' } : { on: true, val: String(p.gstRate) })
+  const discNow = discEdit ?? { kind: (p.discount?.kind ?? 'percent') as DiscountKind, val: p.discount ? String(p.discount.value) : '' }
+  const uniform = (pick: (id: string) => string): string => { const all = new Set(p.variants.map((v) => pick(v.id))); return all.size === 1 ? [...all][0]! : '' }
+  const allMrp = uniform((i) => prices[i]?.mrp ?? ''), allSale = uniform((i) => prices[i]?.sale ?? ''), allCost = uniform((i) => costs[i] ?? '')
+  const setAll = (patch: Partial<{ mrp: string; sale: string }>) => setPrices(Object.fromEntries(p.variants.map((v) => [v.id, { ...prices[v.id]!, ...patch }])))
+  const discSale = (mrp: string, kind: DiscountKind, val: string): string | null => { const r = discountedPrice(toPaise(mrp), kind, val); return r === null ? null : String(r / 100) }
+  const gstShown = cat ? gstRate('regular', cat, toPaise(allSale || allMrp)) : 0
   // Colours of this product, in order, each with its photo if it has one. Photo changes are saved at once.
   const photoRows: ColourPhoto[] = [...new Set(p.variants.map((v) => v.colour))].map((c) => ({ colour: c, dataUrl: photoByColour[c]?.dataUrl ?? null, fileName: photoByColour[c] ? 'Photo added' : null })) // the stored file name is an internal id: not shown
 
@@ -320,11 +407,14 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
   async function saveChanges() {
     if (!p) return
     const ok = await run(async () => {
-      await window.api.catalogue.update(id, head)
       for (const v of p.variants) {
         const pr = prices[v.id]
-        if (pr && (toPaise(pr.mrp) !== v.mrp || toPaise(pr.sale) !== v.salePrice)) await window.api.catalogue.prices(v.id, toPaise(pr.mrp), toPaise(pr.sale))
+        if (pr && (toPaise(pr.mrp) !== v.mrp || toPaise(pr.sale) !== v.salePrice || toPaise(costs[v.id] ?? '') !== v.cost)) await window.api.catalogue.prices(v.id, toPaise(pr.mrp), toPaise(pr.sale), toPaise(costs[v.id] ?? ''))
       }
+      // the GST rate to keep on the product: only when it differs from what the category already gives (as in Add product)
+      const typed = Number(gstNow.val)
+      const gstOut = !gstNow.on ? (cat?.mode === 'exempt' ? null : 0) : gstNow.val.trim() === '' ? null : cat?.mode === 'fixed' && typed === cat.rate ? null : typed
+      await window.api.catalogue.update(id, { ...head, gstRate: gstOut, discount: discNow.val ? { kind: discNow.kind, value: Number(discNow.val) } : null })
       return true
     })
     if (ok) return setSaved(true) // the popup shows, then we go back
@@ -338,6 +428,8 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
         <button className="btn" onClick={() => onDone()}>Back to products</button>
       </div>
       {saved && <SavedPopup text="Product saved" onClose={() => onDone()} />}
+      {addOpen && <AddPartsModal p={p} onClose={() => setAddOpen(false)} onSaved={(text) => { setAddOpen(false); setMsg({ ok: true, text }); void load() }} />}
+      {renaming && <RenameModal productId={id} kind={renaming.kind} from={renaming.from} onClose={() => setRenaming(null)} onSaved={(text) => { setRenaming(null); setMsg({ ok: true, text }); void load() }} />}
       <div ref={topRef}>{node}</div>
       {!p.active && <div className="banner">This product is archived: it is hidden from the product list, billing and stock. Click Restore to bring it back.</div>}
       {confirmArchive && (
@@ -372,22 +464,57 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
               </select>
             </div>
           </div>
+          <div className="row" style={{ alignItems: 'flex-start' }}>
+            <div className="f">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <label htmlFor="h-gst">GST %</label>
+                <label htmlFor="h-gst-on" style={{ display: 'flex', gap: 6, alignItems: 'center', fontWeight: 500 }}>
+                  <input id="h-gst-on" type="checkbox" disabled={!canEdit} checked={gstNow.on} onChange={(e) => setGstEdit({ ...gstNow, on: e.target.checked })} style={{ width: 'auto' }} /> GST applies
+                </label>
+              </div>
+              <input id="h-gst" type="number" min="0" max="28" step="1" disabled={!canEdit || !gstNow.on} value={gstNow.on ? gstNow.val : '0'} onChange={(e) => setGstEdit({ ...gstNow, val: e.target.value })}
+                placeholder={cat?.mode === 'auto' ? `Auto: ${gstShown}% at this price` : cat?.mode === 'exempt' ? 'Exempt (0%)' : ''} />
+              <div className="hint">{!gstNow.on ? 'No GST on this product: bills show it at 0%.' : cat?.mode === 'auto' ? 'Leave empty to follow the category: 5% up to ₹2,500 per piece, else 18%.' : 'Taken from the category. Change it only for this product.'}</div>
+            </div>
+          </div>
+          {canEdit && <>
+            <div className="hint" style={{ marginBottom: 4 }}>Prices for <b>all items</b> at once. You can still change one item in the table below.</div>
+            <div className="row">
+              <div className="f"><label htmlFor="h-mrp">MRP ₹</label><input id="h-mrp" type="number" min="0" placeholder={allMrp ? '' : 'Different'} value={allMrp} onChange={(e) => { const v = e.target.value; setAll({ mrp: v, ...(discNow.val ? { sale: discSale(v, discNow.kind, discNow.val) ?? '' } : {}) }) }} /></div>
+              <div className="f">
+                <label htmlFor="h-disc">Discount (optional)</label>
+                <div className="discf">
+                  <select aria-label="Discount type" value={discNow.kind} onChange={(e) => setDiscEdit({ kind: e.target.value as DiscountKind, val: '' })}>
+                    <option value="percent">%</option>
+                    <option value="flat">Flat ₹</option>
+                  </select>
+                  <input id="h-disc" inputMode="decimal" placeholder={discNow.kind === 'percent' ? 'e.g. 10' : 'e.g. 100'} value={discNow.val}
+                    onChange={(e) => { const v = cleanAmountInput(e.target.value); setDiscEdit({ kind: discNow.kind, val: v }); if (v && allMrp) { const sale = discSale(allMrp, discNow.kind, v); if (sale !== null) setAll({ sale }) } }} />
+                </div>
+              </div>
+              <div className="f"><label htmlFor="h-sale">Sale price ₹</label><input id="h-sale" type="number" min="0" placeholder={allSale ? '' : 'Different'} value={allSale} onChange={(e) => { setDiscEdit({ kind: discNow.kind, val: '' }); setAll({ sale: e.target.value }) }} /></div>
+              <div className="f"><label htmlFor="h-cost">Cost ₹</label><input id="h-cost" type="number" min="0" placeholder={allCost ? '' : 'Different'} value={allCost} onChange={(e) => setCosts(Object.fromEntries(p.variants.map((v) => [v.id, e.target.value])))} /></div>
+            </div>
+          </>}
           <div className="hint" style={{ marginBottom: 8 }}>Every piece has its own serial number. Stickers carry the barcode and the serial, and Billing scans each piece.</div>
           <div className="tw">
             <table>
-              <thead><tr><th>Colour</th><th>Size</th><th>Barcode</th><th className="r">Stock</th><th>MRP ₹</th><th>Sale ₹</th></tr></thead>
+              <thead><tr><th>Colour</th><th>Size</th><th>Barcode</th><th className="r">Stock</th><th>MRP ₹</th><th>Sale ₹</th>{canEdit && <th>Cost ₹</th>}</tr></thead>
               <tbody>
-                {p.variants.map((v) => (
+                {p.variants.map((v, i) => (
                   <tr key={v.id}>
-                    <td>{v.colour}</td><td>{v.size}</td><td className="mono">{v.barcode}</td>
+                    <td>{colourLabel(v.colour)}{canEdit && p.variants.findIndex((x) => x.colour === v.colour) === i && <button type="button" className="btn sm" style={{ marginLeft: 6 }} title="Rename this colour" aria-label={`Rename colour ${v.colour}`} onClick={() => setRenaming({ kind: 'colour', from: v.colour })}>✎</button>}</td>
+                    <td>{v.size}{canEdit && p.variants.findIndex((x) => x.size === v.size) === i && <button type="button" className="btn sm" style={{ marginLeft: 6 }} title="Rename this size" aria-label={`Rename size ${v.size}`} onClick={() => setRenaming({ kind: 'size', from: v.size })}>✎</button>}</td><td className="mono">{v.barcode}</td>
                     <td className="r num">{v.stock}</td>
                     <td><input type="number" style={{ width: 110 }} aria-label="MRP" disabled={!canEdit} value={prices[v.id]?.mrp ?? ''} onChange={(e) => setPrices({ ...prices, [v.id]: { ...prices[v.id]!, mrp: e.target.value } })} /></td>
                     <td><input type="number" style={{ width: 110 }} aria-label="Sale price" disabled={!canEdit} value={prices[v.id]?.sale ?? ''} onChange={(e) => setPrices({ ...prices, [v.id]: { ...prices[v.id]!, sale: e.target.value } })} /></td>
+                    {canEdit && <td><input type="number" style={{ width: 110 }} aria-label="Cost" min="0" value={costs[v.id] ?? ''} onChange={(e) => setCosts({ ...costs, [v.id]: e.target.value })} /></td>}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          {canEdit && <div style={{ marginTop: 8 }}><button type="button" className="btn" onClick={() => setAddOpen(true)}>+ Add colour or size</button></div>}
           {/* only for a product that was bought through a stock-in; otherwise the section is not shown at all */}
           {bought.length > 0 && <div style={{ marginTop: 14 }} aria-label="Bought from">
             <h3 style={{ margin: '0 0 6px', fontSize: 14 }}>Bought from</h3>

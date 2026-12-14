@@ -40,7 +40,11 @@
 
 **Add a product** → fill the form → Save → `catalogue.create(...)` → checks → `insertProduct`: one transaction creates the `products` row, one `variants` row per colour × size (each gets the next EAN-13 from `settings.barcode_seq`), and a `stock_moves` row of type `opening` for every cell with a quantity; then each colour's photo (if any) is moved to `<productId>-<colour>.jpg` and a `product_photos` row is written for it → audit `product_create`.
 
-**Edit** → Save changes → `catalogue.update` (name/brand/category) then, for every changed row, `catalogue.prices` → audit `product_update`, `price_change`. On success a green **Product saved** popup shows over a blurred screen; when it closes (by itself after 1.6 s, or on a click, Enter or Esc) the screen returns to the product list; on an error you stay on the form and the message shows at the top.
+**Edit** → everything in Add product can be changed: name, internal name, brand, category, GST % (and "GST applies"), and MRP / discount / sale price / cost for all items at once (each row can still differ; the table also has a Cost column). Save changes → for every changed row `catalogue.prices(variantId, mrp, sale, cost)`, then `catalogue.update` (name/brand/category/GST/discount; the discount is kept only while it gives the sale price of every item) → audit `product_update`, `price_change`. On success a green **Product saved** popup shows over a blurred screen; when it closes (by itself after 1.6 s, or on a click, Enter or Esc) the screen returns to the product list; on an error you stay on the form and the message shows at the top.
+
+**Add a colour or size to a product** → Edit → **+ Add colour or size** → type the new colours and/or sizes (🎨 Palette works here too), optionally the pieces received for each new item → `catalogue.addVariants`: every colour × size the product lacks becomes an item with the next barcode, priced like the product's items of the same colour (else the same size, else the first item); pieces typed become `opening` stock moves → audit `product_variants_add`. Nothing that exists changes.
+
+**Rename a colour or size** → Edit → ✎ beside it → `catalogue.renamePart` → every item of it on this product gets the new name (a colour keeps its photo row) → audit `product_part_rename`. Bills already made keep the old name.
 
 **Brand barcode** → leave the box → `catalogue.brandBarcode(variantId, code)` → unique check → `variants.brand_barcode`; billing, stock and counts then accept the brand's own barcode too.
 
@@ -143,14 +147,26 @@ IPC result `{ ok:true, data }` / `{ ok:false, error:"message" }`. Roles listed p
 - **Example:** 2 sizes × 2 colours = 4 variants with barcodes `2000000000015`, `…022`, `…039`, `…046`; opening stock 5 + 3 = 8 pieces; a Blue photo is saved as `0123…-blue.jpg` and shared by Blue M and Blue L.
 
 ### `window.api.catalogue.update(id, patch)` · `cat:update`
-- **Request:** `{ "id":"0123…","patch":{ "name":"Slim Fit T-shirt","brand":"H & M","categoryId":"…" } }` · **Roles:** owner, manager · **Response:** `null`.
-- **Errors:** `Enter a product name.` · `A product with this name already exists.` · role error. **Tables written:** `products`, `audit_log` (`product_update`).
+- **Request:** `{ "id":"0123…","patch":{ "name":"Slim Fit T-shirt","brand":"H & M","categoryId":"…","gstRate":12,"discount":{ "kind":"percent","value":10 } } }` (`gstRate` and `discount` are optional: left out = kept; `null` = clear; GST is a whole number 0–28) · **Roles:** owner, manager · **Response:** `null`.
+- **Errors:** `Enter a product name.` · `A product with this name already exists.` · `Choose a category.` · `GST must be a whole number from 0 to 28.` · role error. **Tables written:** `products`, `audit_log` (`product_update`).
 
-### `window.api.catalogue.prices(variantId, mrp, salePrice)` · `cat:prices`
+### `window.api.catalogue.prices(variantId, mrp, salePrice, cost?)` · `cat:prices`
 - **Called from:** Edit product → Save changes (one call per changed row). **Roles:** owner, manager, or a user with `can_change_price`.
 - **Request:** `{ "variantId":"…","mrp":179900,"salePrice":159900 }` · **Response:** `null`.
+- **Cost** (optional, paise): changing it needs owner or manager (`You are not allowed to change the cost.`; `The cost cannot be negative.`); left out = kept.
 - **Errors:** `You are not allowed to change prices.` · `Enter valid prices.` (mrp ≤ 0 or negative sale) · `Item not found.`
 - **Tables written:** `variants`, `audit_log` (`price_change` with old and new values).
+
+### `window.api.catalogue.addVariants(productId, input)` · `cat:addVariants`
+- **Called from:** Edit product → **+ Add colour or size**. **Roles:** owner, manager.
+- **Request:** `{ "productId":"0123…","input":{ "colours":["Red"],"sizes":["XL"],"opening":{ "Red|M":3 } } }` (`opening` is optional, keyed "colour|size") · **Response:** `{ "variantIds":["…"] }`.
+- **Errors:** `Product not found.` · `Enter a colour or a size to add.` · `This product already has every colour and size you typed.` · `A colour or size can be at most 30 characters.` · role error. A name typed in other capitals is the one the product already has.
+- **Tables written:** `variants`, `stock_moves` (type `opening`), `pieces` (serials), `settings` (`barcode_seq`), `audit_log` (`product_variants_add`).
+
+### `window.api.catalogue.renamePart(productId, kind, from, to)` · `cat:renamePart`
+- **Called from:** Edit product → ✎ beside a colour or size. **Roles:** owner, manager. **Request:** `{ "productId":"0123…","kind":"colour","from":"Red","to":"Red #C62828" }` (`kind` is `colour` or `size`) · **Response:** `null`.
+- **Errors:** `Enter the colour.` / `Enter the size.` · `This product has no colour "Pink".` · `This product already has the colour "Blue".` (merging is refused: they are different items with their own stock) · role error.
+- **Tables written:** `variants`, `product_photos` (colour), `audit_log` (`product_part_rename`).
 
 ### `window.api.catalogue.brandBarcode(variantId, code)` · `cat:brandBarcode`
 - **Roles:** owner, manager, store. **Request:** `{ "variantId":"…","code":"8901234567890" }` (blank clears it) · **Response:** `null`.

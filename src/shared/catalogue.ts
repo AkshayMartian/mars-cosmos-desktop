@@ -54,6 +54,10 @@ export interface ProductDetail {
   active: boolean
   /** every piece has its own serial number (Billing then scans pieces, not just barcodes) */
   trackSerials: boolean
+  /** GST % set on this product (0 to 28); null = it follows the category's rule */
+  gstRate: number | null
+  /** the discount on the MRP that gave the sale price, if one is kept */
+  discount: { kind: 'percent' | 'flat'; value: number } | null
   variants: VariantDto[]
 }
 

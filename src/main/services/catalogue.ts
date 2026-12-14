@@ -88,11 +88,12 @@ export function listProducts(q = '', categoryId = '', archived = false): Product
 
 export function getProduct(id: string): ProductDetail {
   const db = getDb()
-  const row = db.prepare('SELECT id,name,internal_name AS internalName,brand,category_id AS categoryId,active,track_serials AS trackSerials FROM products WHERE id=?').get(id) as
-    | (Omit<ProductDetail, 'variants' | 'active' | 'trackSerials'> & { active: number; trackSerials: number })
+  const row = db.prepare('SELECT id,name,internal_name AS internalName,brand,category_id AS categoryId,active,track_serials AS trackSerials,gst_rate AS gstRate,disc_kind AS discKind,disc_value AS discValue FROM products WHERE id=?').get(id) as
+    | (Omit<ProductDetail, 'variants' | 'active' | 'trackSerials' | 'discount'> & { active: number; trackSerials: number; discKind: string; discValue: number })
     | undefined
   if (!row) throw new Error('Product not found.')
-  const p = { ...row, active: !!row.active, trackSerials: !!row.trackSerials }
+  const { discKind, discValue, ...rest } = row
+  const p = { ...rest, active: !!row.active, trackSerials: !!row.trackSerials, discount: discKind === 'percent' ? { kind: 'percent' as const, value: discValue } : discKind === 'flat' ? { kind: 'flat' as const, value: discValue } : null }
   const variants = db
     .prepare(
       `SELECT v.id,v.product_id AS productId,v.size,v.colour,v.barcode,v.brand_barcode AS brandBarcode,
@@ -317,27 +318,118 @@ export function setCategoryIcon(id: string, icon: string): void {
   audit(actor.id, 'category_icon', { id, icon })
 }
 
-export function updateProduct(id: string, patch: { name: string; internalName?: string; brand: string; categoryId: string }): void {
+/** GST % and discount are optional: left out (undefined) they stay as they are; null clears them (GST then follows the category). */
+export function updateProduct(id: string, patch: { name: string; internalName?: string; brand: string; categoryId: string; gstRate?: number | null; discount?: { kind: 'percent' | 'flat'; value: number } | null }): void {
   const actor = requireRole('owner', 'manager')
   const name = patch.name.trim()
   if (!name) throw new Error('Enter a product name.')
   const dup = getDb().prepare('SELECT 1 FROM products WHERE lower(name)=lower(?) AND active=1 AND id<>?').get(name, id)
   if (dup) throw new Error('A product with this name already exists.')
   const internal = patch.internalName === undefined ? null : cleanInternal(patch.internalName) // not sent = keep it
-  getDb().prepare('UPDATE products SET name=?,internal_name=COALESCE(?,internal_name),brand=?,category_id=? WHERE id=?').run(name, internal, patch.brand.trim(), patch.categoryId, id)
+  const db = getDb()
+  if (!db.prepare('SELECT 1 FROM categories WHERE id=? AND is_service=0').get(patch.categoryId)) throw new Error('Choose a category.')
+  const g = patch.gstRate
+  if (g !== undefined && g !== null && !(Number.isInteger(g) && g >= 0 && g <= 28)) throw new Error('GST must be a whole number from 0 to 28.')
+  db.transaction(() => {
+    db.prepare('UPDATE products SET name=?,internal_name=COALESCE(?,internal_name),brand=?,category_id=? WHERE id=?').run(name, internal, patch.brand.trim(), patch.categoryId, id)
+    if (g !== undefined) db.prepare('UPDATE products SET gst_rate=? WHERE id=?').run(g, id)
+    if (patch.discount !== undefined) {
+      // kept only while it really gives the sale price of every item (as when the product is made)
+      const d = patch.discount
+      const rows = db.prepare('SELECT mrp,sale_price AS sale FROM variants WHERE product_id=?').all(id) as { mrp: number; sale: number }[]
+      const ok = d && (d.kind === 'percent' || d.kind === 'flat') && rows.length > 0 && rows.every((r) => discountedPrice(r.mrp, d.kind, d.value) === r.sale)
+      db.prepare('UPDATE products SET disc_kind=?,disc_value=? WHERE id=?').run(ok ? d.kind : '', ok ? d.value : 0, id)
+    }
+  })()
   audit(actor.id, 'product_update', { id })
 }
 
 /** Changing a price needs the "can change price" permission (owner always has it). */
-export function updatePrices(variantId: string, mrp: number, salePrice: number): void {
+export function updatePrices(variantId: string, mrp: number, salePrice: number, cost?: number): void {
   const actor = current()
   if (!(actor.role === 'owner' || actor.role === 'manager' || actor.canChangePrice)) throw new Error('You are not allowed to change prices.')
   if (!(mrp > 0) || salePrice < 0) throw new Error('Enter valid prices.')
   if (salePrice > mrp) throw new Error(SALE_OVER_MRP)
-  const old = getDb().prepare('SELECT mrp,sale_price AS sale FROM variants WHERE id=?').get(variantId) as { mrp: number; sale: number } | undefined
+  const old = getDb().prepare('SELECT mrp,sale_price AS sale,cost FROM variants WHERE id=?').get(variantId) as { mrp: number; sale: number; cost: number } | undefined
   if (!old) throw new Error('Item not found.')
-  getDb().prepare('UPDATE variants SET mrp=?,sale_price=? WHERE id=?').run(mrp, salePrice, variantId)
-  audit(actor.id, 'price_change', { variantId, from: old, to: { mrp, sale: salePrice } })
+  // what the shop paid: only the owner and the manager see or change it
+  const newCost = cost === undefined || cost === old.cost ? old.cost : cost
+  if (newCost !== old.cost) {
+    if (!(actor.role === 'owner' || actor.role === 'manager')) throw new Error('You are not allowed to change the cost.')
+    if (!(newCost >= 0)) throw new Error('The cost cannot be negative.')
+  }
+  getDb().prepare('UPDATE variants SET mrp=?,sale_price=?,cost=? WHERE id=?').run(mrp, salePrice, newCost, variantId)
+  audit(actor.id, 'price_change', { variantId, from: old, to: { mrp, sale: salePrice, cost: newCost } })
+}
+
+const samePart = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase()
+
+/**
+ * Adds colours and/or sizes to a product that already exists. Every colour × size the product does not have yet becomes an
+ * item (with its own barcode), priced like the product's items of the same colour (else the same size, else the first item).
+ * `opening` is the pieces received now, keyed "colour|size". Nothing already there changes.
+ */
+export function addVariants(productId: string, input: { colours: string[]; sizes: string[]; opening?: Record<string, number> }): { variantIds: string[] } {
+  const actor = requireRole('owner', 'manager')
+  const db = getDb()
+  if (!db.prepare('SELECT 1 FROM products WHERE id=?').get(productId)) throw new Error('Product not found.')
+  const have = db.prepare('SELECT colour,size,mrp,sale_price AS sale,cost FROM variants WHERE product_id=? ORDER BY rowid').all(productId) as { colour: string; size: string; mrp: number; sale: number; cost: number }[]
+  if (!have.length) throw new Error('This product has no items to copy the prices from.')
+  const addC = clean(input.colours ?? []), addS = clean(input.sizes ?? [])
+  if (!addC.length && !addS.length) throw new Error('Enter a colour or a size to add.')
+  for (const t of [...addC, ...addS]) if (t.length > 30) throw new Error('A colour or size can be at most 30 characters.')
+  // a colour or size typed in other capitals is the one the product already has
+  const merge = (now: string[], more: string[]): string[] => { const out = [...now]; for (const m of more) if (!out.some((o) => samePart(o, m))) out.push(m); return out }
+  const colours = merge([...new Set(have.map((v) => v.colour))], addC)
+  const sizes = merge([...new Set(have.map((v) => v.size))], addS)
+  const spelled = (list: string[], t: string): string => list.find((o) => samePart(o, t)) ?? t
+  const made: { colour: string; size: string; mrp: number; sale: number; cost: number; qty: number }[] = []
+  for (const colour of colours) for (const size of sizes) {
+    if (have.some((v) => samePart(v.colour, colour) && samePart(v.size, size))) continue
+    const like = have.find((v) => samePart(v.colour, colour)) ?? have.find((v) => samePart(v.size, size)) ?? have[0]!
+    const typed = Object.entries(input.opening ?? {}).find(([k]) => { const [c, s] = k.split('|'); return samePart(c ?? '', colour) && samePart(s ?? '', size) })
+    made.push({ colour: spelled(colours, colour), size: spelled(sizes, size), mrp: like.mrp, sale: like.sale, cost: like.cost, qty: Math.max(0, Math.floor(Number(typed?.[1] ?? 0)) || 0) })
+  }
+  if (!made.length) throw new Error('This product already has every colour and size you typed.')
+  const at = new Date().toISOString()
+  const variantIds: string[] = []
+  db.transaction(() => {
+    const ins = db.prepare('INSERT INTO variants (id,product_id,size,colour,barcode,mrp,sale_price,cost) VALUES (?,?,?,?,?,?,?,?)')
+    for (const v of made) {
+      const vid = randomUUID()
+      ins.run(vid, productId, v.size, v.colour, nextBarcode(), v.mrp, v.sale, v.cost)
+      variantIds.push(vid)
+      if (v.qty > 0) {
+        addMove({ variantId: vid, qty: v.qty, type: 'opening', ref: 'product', reason: 'Opening stock', staffId: actor.id, at })
+        receiveBunches(vid, v.qty, null, { staffId: actor.id, ref: 'opening stock', at })
+      }
+    }
+    audit(actor.id, 'product_variants_add', { id: productId, added: variantIds.length })
+  })()
+  return { variantIds }
+}
+
+/**
+ * Renames a colour or a size of one product (all its items change together, and a colour keeps its photo). Bills already made
+ * keep the old name. Merging into another colour or size the product has is refused: those are different items with their own stock.
+ */
+export function renameVariantPart(productId: string, kind: 'colour' | 'size', from: string, to: string): void {
+  const actor = requireRole('owner', 'manager')
+  const db = getDb()
+  const name = String(to ?? '').trim()
+  if (kind !== 'colour' && kind !== 'size') throw new Error('Choose a colour or a size.')
+  if (!name) throw new Error(`Enter the ${kind}.`)
+  if (name.length > 30) throw new Error('A colour or size can be at most 30 characters.')
+  const col = kind === 'colour' ? 'colour' : 'size' // fixed words, never user text
+  const rows = db.prepare(`SELECT DISTINCT ${col} AS v FROM variants WHERE product_id=?`).all(productId) as { v: string }[]
+  if (!rows.some((r) => r.v === from)) throw new Error(`This product has no ${kind} "${from}".`)
+  if (rows.some((r) => r.v !== from && samePart(r.v, name))) throw new Error(`This product already has the ${kind} "${rows.find((r) => samePart(r.v, name))!.v}".`)
+  if (name === from) return
+  db.transaction(() => {
+    db.prepare(`UPDATE variants SET ${col}=? WHERE product_id=? AND ${col}=?`).run(name, productId, from)
+    if (kind === 'colour') db.prepare('UPDATE product_photos SET colour=? WHERE product_id=? AND colour=?').run(name, productId, from)
+    audit(actor.id, 'product_part_rename', { id: productId, kind, from, to: name })
+  })()
 }
 
 export function setBrandBarcode(variantId: string, code: string): void {

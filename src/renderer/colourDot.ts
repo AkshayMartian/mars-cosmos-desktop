@@ -26,6 +26,13 @@ export function setShades(chosen: Record<string, string>): void {
   cache.clear()
 }
 
+/** The colour name with its code ("Blue #3A63B8"). A name that already has its code is left alone; "Multi" has no single code. */
+export function colourLabel(name: string): string {
+  if (/#[0-9a-f]{6}$/i.test(name.trim())) return name
+  const c = colourOf(name)
+  return /^#[0-9a-f]{6}$/i.test(c) ? `${name} ${c.toUpperCase()}` : name
+}
+
 export function colourOf(name: string): string {
   const key = name.trim().toLowerCase()
   const hit = cache.get(key)
