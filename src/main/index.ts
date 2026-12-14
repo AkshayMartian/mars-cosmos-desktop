@@ -12,7 +12,7 @@ import { enableSerialsEverywhere } from './services/catalogue'
 import { purgeTemp, setPhotoDir } from './photoStore'
 import { autoBackupIfDue, setBackupDir } from './services/backup'
 import { isWipeRequest, wipeShopData } from './wipe'
-import { initErrorLog, logError } from './errorLog'
+import { adoptFileEntries, initErrorLog, logError } from './errorLog'
 import { syncErrorLog } from './services/errorSync'
 
 function createWindow(): void {
@@ -66,6 +66,7 @@ app.whenReady().then(() => {
   const dbPath = resolveDbPath(app.getPath('userData'))
   console.log(`[mars-pos] database: ${dbPath}`)
   openDb(dbPath)
+  adoptFileEntries() // errors from before the database was open (or while it was broken) go into the table
   deactivateIfReinstalled(app.getPath('userData')) // uninstalled and installed again: ask for the activation key
   enableSerialsEverywhere() // every product has serial numbers; stock already in the shop gets its serials once
   setPhotoDir(join(app.getPath('userData'), 'photos'))

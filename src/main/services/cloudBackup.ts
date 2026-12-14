@@ -19,7 +19,7 @@ import { requireRole } from './session'
  * Never sent: PIN hashes, the owner's recovery code, the licence, and the list of local backup files.
  */
 
-const SKIP_TABLES = new Set(['backups']) // file paths on this PC: meaningless in the cloud
+const SKIP_TABLES = new Set(['backups', 'error_log']) // backups: file paths on this PC, meaningless in the cloud · error_log: has its own upload (services/errorSync.ts)
 const SKIP_SETTINGS = new Set(['licence', 'recovery', 'cloud_backup'])
 const SECRET_COLUMNS: Record<string, readonly string[]> = { staff: ['pin_hash'] }
 const BATCH = 500

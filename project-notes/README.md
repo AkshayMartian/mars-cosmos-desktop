@@ -33,7 +33,7 @@ SQLite, money in integer paise, timestamps ISO-8601 text. Migrations are in `src
 
 | Area | Tables |
 |---|---|
-| Setup and people | `settings`, `staff`, `roles`, `approval_attempts`, `audit_log`, `backups` |
+| Setup and people | `settings`, `staff`, `roles`, `approval_attempts`, `audit_log`, `backups`, `error_log` |
 | Catalogue | `categories`, `products`, `variants`, `product_photos` |
 | Serial numbers | `pieces`, `piece_events`, `bunches`, `stock_count_pieces` |
 | Stock | `stock_moves` (stock is the sum of moves), `suppliers`, `purchases`, `purchase_lines`, `stock_outs`, `stock_out_lines`, `stock_counts`, `stock_count_lines` |
@@ -62,6 +62,7 @@ SQLite, money in integer paise, timestamps ISO-8601 text. Migrations are in `src
 | 14 | `bill_lines.offer_percent`: the percentage of the product discount as sold (0 = flat), for the receipt; filled in for earlier sales where the product still shows it |
 | 15 | `payments.session_id`, `payments.at`: when money for an unpaid bill is collected later |
 | 16 | `bills.tax_included`: 1 on sales whose prices include GST (0 on earlier sales, which added it on top) |
+| 17 | `error_log`: the error log (Settings → Help); `uploaded` marks rows already sent to MARS |
 
 ## 8. Roles and permissions
 

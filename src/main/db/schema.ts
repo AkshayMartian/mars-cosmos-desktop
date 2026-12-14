@@ -314,5 +314,25 @@ ALTER TABLE payments ADD COLUMN at TEXT;
     sql: /* sql */ `
 ALTER TABLE bills ADD COLUMN tax_included INTEGER NOT NULL DEFAULT 0;
 `
+  },
+  {
+    // the error log (Settings → Help): what went wrong on this PC. Kept 14 days; an online shop's new rows are uploaded to MARS (uploaded=1 once sent)
+    version: 17,
+    sql: /* sql */ `
+CREATE TABLE error_log (
+  seq INTEGER PRIMARY KEY,               -- grows with every entry, also across restarts
+  id TEXT NOT NULL UNIQUE,
+  code TEXT NOT NULL,                    -- the short code the shop reads out: E-4F2A
+  at TEXT NOT NULL,
+  source TEXT NOT NULL CHECK (source IN ('ipc','main','renderer','crash')),
+  place TEXT NOT NULL,                   -- the call or screen: cat:create, #billing
+  message TEXT NOT NULL,
+  stack TEXT NOT NULL DEFAULT '',
+  version TEXT NOT NULL,
+  fingerprint TEXT NOT NULL,             -- the same problem again gets the same one
+  uploaded INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX ix_error_log_up ON error_log(uploaded, seq);
+`
   }
 ]

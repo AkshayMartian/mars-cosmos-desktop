@@ -1,18 +1,19 @@
-import { mkdtempSync, readdirSync, utimesSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { initErrorLog, logError, markUploaded, pendingUpload, readEntries, reportText, scrub, summary } from './errorLog'
+import { closeDb, getDb, openDb } from './db'
+import { adoptFileEntries, initErrorLog, logError, markUploaded, pendingUpload, readEntries, reportText, scrub, summary } from './errorLog'
 
 let dir = ''
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'mars-log-')); initErrorLog(dir, '1.2.3') })
+beforeEach(() => { openDb(':memory:', { sampleTeam: true }); dir = mkdtempSync(join(tmpdir(), 'mars-log-')); initErrorLog(dir, '1.2.3') })
 
 describe('error log', () => {
-  it('writes one entry per problem, with a short code, the version and where it happened', () => {
+  it('stores one row per problem in the shop database, with a short code, the version and where it happened', () => {
     const { code, entry } = logError('ipc', 'cat:create', new TypeError('x is undefined'))
     expect(code).toMatch(/^E-[0-9A-F]{4}$/)
     expect(entry).toMatchObject({ source: 'ipc', where: 'cat:create', message: 'x is undefined', version: '1.2.3', code })
-    expect(readEntries()).toHaveLength(1)
+    expect(getDb().prepare('SELECT place,uploaded FROM error_log').all()).toEqual([{ place: 'cat:create', uploaded: 0 }])
     expect(summary()).toMatchObject({ count: 1, folder: dir })
   })
 
@@ -36,7 +37,7 @@ describe('error log', () => {
     expect(readEntries()[0]!.message).toBe('call [number] now')
   })
 
-  it('remembers how far the upload has got, so an entry is sent once', () => {
+  it('remembers what was sent to MARS, so a row is sent once', () => {
     logError('ipc', 'a', new Error('1')); logError('ipc', 'b', new Error('2')); logError('ipc', 'c', new Error('3'))
     const all = pendingUpload()
     expect(all.map((e) => e.where)).toEqual(['a', 'b', 'c'])
@@ -44,21 +45,35 @@ describe('error log', () => {
     expect(pendingUpload().map((e) => e.where)).toEqual(['c'])
     logError('ipc', 'd', new Error('4'))
     expect(pendingUpload().map((e) => e.where)).toEqual(['c', 'd'])
+    expect(readEntries()).toHaveLength(4) // sent rows stay in the log
   })
 
-  it('never throws, even before it is set up or with something that is not an Error', () => {
+  it('never throws, even with something that is not an Error', () => {
     expect(() => logError('main', 'x', 'just text')).not.toThrow()
     expect(() => logError('main', 'x', null)).not.toThrow()
     expect(readEntries().map((e) => e.message)).toEqual(['just text', 'Unknown error'])
   })
 
-  it('removes files older than 14 days when the app starts, and ignores other files', () => {
-    const old = join(dir, 'errors-2020-01-01.jsonl')
-    writeFileSync(old, '{}\n'); writeFileSync(join(dir, 'notes.txt'), 'keep')
-    const t = new Date(Date.now() - 20 * 86_400_000)
-    utimesSync(old, t, t)
-    initErrorLog(dir, '1.2.3')
-    expect(readdirSync(dir)).toEqual(['notes.txt'])
+  it('when the database is not usable the entry goes to a file, and moves into the table when the database is back', () => {
+    closeDb()
+    expect(() => logError('crash', 'main', new Error('before the database'))).not.toThrow()
+    expect(existsSync(join(dir, 'errors-fallback.jsonl'))).toBe(true)
+    expect(readFileSync(join(dir, 'errors-fallback.jsonl'), 'utf8')).toContain('before the database')
+    openDb(':memory:', { sampleTeam: true })
+    adoptFileEntries()
+    expect(readEntries().map((e) => e.message)).toEqual(['before the database'])
+    expect(existsSync(join(dir, 'errors-fallback.jsonl'))).toBe(false)
+    adoptFileEntries() // nothing left, nothing doubled
+    expect(readEntries()).toHaveLength(1)
+  })
+
+  it('removes entries older than 14 days when the app starts, and keeps newer ones', () => {
+    logError('ipc', 'new', new Error('new'))
+    getDb().prepare("INSERT INTO error_log (seq,id,code,at,source,place,message,stack,version,fingerprint) VALUES (1,'o1','E-0000',?, 'ipc','old','old','', '1','f')").run(new Date(Date.now() - 20 * 86_400_000).toISOString())
+    writeFileSync(join(dir, 'notes.txt'), 'keep')
+    adoptFileEntries()
+    expect(readEntries().map((e) => e.where)).toEqual(['new'])
+    expect(existsSync(join(dir, 'notes.txt'))).toBe(true)
   })
 
   it('makes a report a shop can send: header, then every entry', () => {
