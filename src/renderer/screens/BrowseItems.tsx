@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { useChunk } from '../components/useChunk'
 import { formatRupees } from '@shared/money'
 import type { CategoryDto, ProductDetail, ProductListRow } from '@shared/catalogue'
@@ -23,23 +23,23 @@ export function Categories({ value, onChange }: { value: string; onChange: (id: 
  * Billing: pick items without scanning. Product tiles of the chosen category; hover shows the sizes, a click on a size puts that
  * item on the bill through Billing's own add (so stock checks and serial numbers work exactly as when scanning).
  */
-export function BrowseItems({ cat, query = '', onPick, fallback }: { cat: string; query?: string; onPick: (v: SellableVariant) => void; fallback?: ReactNode }) {
+export function BrowseItems({ cat, onPick }: { cat: string; onPick: (v: SellableVariant) => void }) {
   const [items, setItems] = useState<ProductListRow[] | null>(null)
   useEffect(() => {
     let stale = false
     setItems(null)
-    void window.api.catalogue.products(query, cat).then((p) => { if (!stale) setItems(p.filter((x) => x.stock > 0)) }, () => { if (!stale) setItems([]) })
+    void window.api.catalogue.products('', cat).then((p) => { if (!stale) setItems(p.filter((x) => x.stock > 0)) }, () => { if (!stale) setItems([]) })
     return () => { stale = true }
-  }, [cat, query])
+  }, [cat])
 
-  const { shown, more } = useChunk(items ?? [], cat + query, 24)
+  const { shown, more } = useChunk(items ?? [], cat, 24)
 
   return items === null ? <div className="empty">Loading…</div> : items.length ? (
     <div className="pgrid">
       {shown.map((p, k) => <ProductTile key={p.id} p={p} i={Math.min(k % 24, 12)} onPick={onPick} />)}
       {more}
     </div>
-  ) : fallback ?? <div className="empty">{query ? 'No item in stock matches this search.' : 'No items in stock here.'}</div>
+  ) : <div className="empty">No items in stock here.</div>
 }
 
 function ProductTile({ p, i, onPick }: { p: ProductListRow; i: number; onPick: (v: SellableVariant) => void }) {

@@ -124,12 +124,13 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
   const [photos, setPhotos] = useState<Record<string, string | null>>({})
   const asked = useRef(new Set<string>())
   useEffect(() => {
-    for (const id of [...cart.map((l) => l.v.id), ...results.slice(0, 24).map((v) => v.id)]) {
+    for (const l of cart) {
+      const id = l.v.id
       if (asked.current.has(id)) continue
       asked.current.add(id)
       void window.api.billing.photo(id).then((p) => setPhotos((x) => ({ ...x, [id]: p })), () => setPhotos((x) => ({ ...x, [id]: null })))
     }
-  }, [cart, results])
+  }, [cart])
 
   const scheme = ctx?.gstScheme ?? 'regular'
   // alteration charges added to this bill are service lines after the items (GST % from the Alterations rules)
@@ -341,21 +342,6 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
   useEffect(() => { const f = (e: KeyboardEvent) => keys.current(e); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f) }, [])
 
   const exactBarcode = results.length === 1 && results[0]!.barcode === q.trim()
-  // the item-level list, used when no product tile matches the typed text
-  const RESULT_LIST = (
-    <div className="results">
-      {results.map((v) => (
-        <button key={v.id} onClick={() => add(v)} style={v.stock <= 0 ? { opacity: 0.6 } : undefined}>
-          <Thumb src={photos[v.id] ?? null} size={52} kind={v.icon} colour={v.colour} />
-          <span className="rinfo">
-            <b className="rname">{v.name}</b>
-            <span className="sub">{[v.colour, v.size].filter(Boolean).join(' · ')}</span>
-            <span className="rprice num">{v.offer && <s>{formatRupees(v.mrp)}</s>} {formatRupees(v.price)} <span className="sub">· {v.stock > 0 ? `stock ${v.stock}` : <b style={{ color: 'var(--bad)' }}>out of stock</b>}</span></span>
-          </span>
-        </button>
-      ))}
-    </div>
-  )
   const gstTotal = totals.cgst + totals.sgst
   const pieces = cart.reduce((a, l) => a + l.qty, 0) // pieces of stock: an alteration charge is not one
 
@@ -388,8 +374,16 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
           )}
           {node}
           {ctx && !ctx.session && skipOpen && <div className="banner bad" role="alert">The day has not been started, so bills cannot be saved. <button className="btn sm" onClick={() => setSkipOpen(false)}>Start the day</button></div>}
-          {/* a typed search shows the same product tiles as browsing; item-level matches (a serial, a barcode piece) that no tile covers stay as a list */}
-          {results.length > 0 && !exactBarcode && <div className="bgrid"><BrowseItems cat="" query={q.trim()} onPick={(v) => void add(v)} fallback={RESULT_LIST} /></div>}
+          {results.length > 0 && !exactBarcode && (
+            <div className="results">
+              {results.map((v) => (
+                <button key={v.id} onClick={() => add(v)} style={v.stock <= 0 ? { opacity: 0.6 } : undefined}>
+                  <span>{v.label}</span>
+                  <span className="sub num">{formatRupees(v.price)} · {v.stock > 0 ? `stock ${v.stock}` : <b style={{ color: 'var(--bad)' }}>out of stock</b>}</span>
+                </button>
+              ))}
+            </div>
+          )}
           {scanMode === 'normal' && !q.trim() && <div className="bgrid"><BrowseItems cat={cat} onPick={(v) => void add(v)} /></div>}
         </div>
 
@@ -443,11 +437,12 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
                   <div className="cmain">
                     <div className="ctop">
                       <button type="button" className="cname" title="Show all details" onClick={() => setDlg({ t: 'line', key: line.key })}>{line.v.name}</button>
-                      <b className="num">{formatRupees(line.v.price * line.qty - disc)}</b>
+                      <b className="num">{formatRupees(l.total)}</b>
                     </div>
                     <div className="cbot">
                       <small className="cinfo" title={`${line.v.colour} · ${line.v.size} · ${line.bunch ?? line.v.barcode} · ${line.v.stock} in stock · GST ${l.rate}%`}>
                         {line.v.colour} · {line.v.size} · <span className="mono">{line.bunch ?? line.v.barcode}</span>{line.bunch ? ` · bunch of ${line.qty}` : ''}{line.serials ? <> · Serial {line.serials.join(', ')}</> : null}
+                        {disc > 0 && <span className="ctag good"> · Disc −{formatRupees(disc)}</span>}
                         {alt && <span className="ctag good"> · ✂ Alteration</span>}
                       </small>
                       {line.serials
@@ -458,10 +453,8 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
                       <div className="coffer" aria-label="Product discount">
                         MRP <s>{formatRupees(line.v.mrp)}</s> · <b>{offerText(line.v.offer)}</b>
                         {line.v.offer.kind === 'percent' ? <> · −{formatRupees(line.v.offer.amount * line.qty)}</> : line.qty > 1 ? <> × {line.qty} = −{formatRupees(line.v.offer.amount * line.qty)}</> : null}
-                        {' '}· Price <b>{formatRupees(line.v.price)}</b>{line.qty > 1 ? <> × {line.qty}</> : null}
                       </div>
                     )}
-                    {disc > 0 && <div className="coffer">Extra discount −{formatRupees(disc)}</div>}
                     <div className="lact">
                       <input className="ldisc" type="text" inputMode="decimal" autoComplete="off" placeholder="Disc ₹" aria-label="Line discount" title="Discount on this item, in ₹" value={line.disc} onChange={(e) => setLineDisc(i, e.target.value)} />
                       {altCtx && <button className="btn sm" title="Alteration on this item" onClick={() => openAlt(line.v.id)}>✂ Alteration</button>}
@@ -836,7 +829,6 @@ function BillPreview({ compact, amountsOnly, label = 'To pay', cart, charges, to
     ...charges.map((c, i) => ({ key: 'alt' + i, name: 'Alteration charge', detail: c.v.label, serials: '', qty: 1, price: c.price, disc: 0, offer: null, mrp: 0 }))
   ]
   const saved = cart.reduce((a, l) => a + (l.v.offer?.amount ?? 0) * l.qty, 0)
-  const mrpTotal = cart.reduce((a, l) => a + (l.v.offer ? l.v.mrp : l.v.price) * l.qty, 0)
   return (
     <div style={{ marginBottom: 12 }} aria-label="Bill preview">
       {customer && !compact && !amountsOnly && <div className="sub" style={{ marginBottom: 6 }}>Customer: <b>{customer.name}</b></div>}
@@ -873,14 +865,14 @@ function BillPreview({ compact, amountsOnly, label = 'To pay', cart, charges, to
       </div>}
       <div className="tot" style={compact ? undefined : { marginTop: 8 }}>
         <span>Items</span><span className="num">{cart.reduce((a, l) => a + l.qty, 0)}</span>
-        {saved > 0 && <><span>MRP total</span><span className="num">{formatRupees(mrpTotal)}</span><span>Product discount</span><span className="num">−{formatRupees(saved)}</span></>}
-        <span>{saved > 0 ? "Price after product discount" : "Subtotal"}</span><span className="num">{formatRupees(totals.subtotal)}</span>
-        {totals.lineDisc > 0 && <><span>Extra item discounts</span><span className="num">−{formatRupees(totals.lineDisc)}</span></>}
+        <span>Subtotal</span><span className="num">{formatRupees(totals.subtotal)}</span>
+        {totals.lineDisc > 0 && <><span>Item discounts</span><span className="num">−{formatRupees(totals.lineDisc)}</span></>}
         {totals.billDisc > 0 && <><span>Bill discount</span><span className="num">−{formatRupees(totals.billDisc)}</span></>}
         {totals.coinValue > 0 && <><span>Coins ({coinsN})</span><span className="num">−{formatRupees(totals.coinValue)}</span></>}
         <span className="g">{label}</span><span className="g">{formatRupees(totals.grand)}</span>
         <span className="sub incl">{scheme === 'regular' ? 'GST included' : 'Bill of supply (no GST)'}</span><span className="sub num">{formatRupees(gstTotal)}</span>
       </div>
+      {saved > 0 && <div className="coffer" style={{ textAlign: 'right' }}>Product discount on MRP: <b>{formatRupees(saved)}</b> (already in the price)</div>}
     </div>
   )
 }
