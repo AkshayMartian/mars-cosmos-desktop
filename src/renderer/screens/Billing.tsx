@@ -440,12 +440,12 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
                   <div className="cmain">
                     <div className="ctop">
                       <button type="button" className="cname" title="Show all details" onClick={() => setDlg({ t: 'line', key: line.key })}>{line.v.name}</button>
-                      <b className="num">{formatRupees(l.total)}</b>
+                      {/* the item's own amount: the bill-wide discount is shown once in the totals, not taken off each item */}
+                      <b className="num">{formatRupees(line.v.price * line.qty - disc)}</b>
                     </div>
                     <div className="cbot">
                       <small className="cinfo" title={`${line.v.colour} · ${line.v.size} · ${line.bunch ?? line.v.barcode} · ${line.v.stock} in stock · GST ${l.rate}%`}>
                         {line.v.colour} · {line.v.size} · <span className="mono">{line.bunch ?? line.v.barcode}</span>{line.bunch ? ` · bunch of ${line.qty}` : ''}{line.serials ? <> · Serial {line.serials.join(', ')}</> : null}
-                        {disc > 0 && <span className="ctag good"> · Disc −{formatRupees(disc)}</span>}
                         {alt && <span className="ctag good"> · ✂ Alteration</span>}
                       </small>
                       {line.serials
@@ -454,10 +454,11 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
                     </div>
                     {line.v.offer && (
                       <div className="coffer" aria-label="Product discount">
-                        MRP <s>{formatRupees(line.v.mrp)}</s> · <b>{offerText(line.v.offer)}</b>
+                        MRP <s>{formatRupees(line.v.mrp)}</s> · Product discount <b>{offerText(line.v.offer)}</b>
                         {line.v.offer.kind === 'percent' ? <> · −{formatRupees(line.v.offer.amount * line.qty)}</> : line.qty > 1 ? <> × {line.qty} = −{formatRupees(line.v.offer.amount * line.qty)}</> : null}
                       </div>
                     )}
+                    {disc > 0 && <div className="coffer" aria-label="Item discount">Item discount −{formatRupees(disc)}</div>}
                     <div className="lact">
                       <input className="ldisc" type="text" inputMode="decimal" autoComplete="off" placeholder="Disc ₹" aria-label="Line discount" title="Discount on this item, in ₹" value={line.disc} onChange={(e) => setLineDisc(i, e.target.value)} />
                       {altCtx && <button className="btn sm" title="Alteration on this item" onClick={() => openAlt(line.v.id)}>✂ Alteration</button>}
