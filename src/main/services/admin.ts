@@ -10,6 +10,7 @@ import { menuFor, type GstScheme, type MenuId, type Role } from '@shared/types'
 import { checkMobile } from '@shared/mobile'
 import { shopErrors } from '@shared/shopValidation'
 import { audit } from './auth'
+import { assertFeature } from './licence'
 import { backupFolder, runBackup } from './backup'
 import { cloudEnabled, lastCloudBackup } from './cloudBackup'
 import { markShopForSync, syncShopProfile } from './shopSync'
@@ -91,6 +92,7 @@ export function savePrinters(p: PrinterSettings): PrinterSettings {
 
 export function saveCoins(c: CoinSettings): CoinSettings {
   const a = owner()
+  assertFeature('coins')
   if (!Number.isInteger(c.per) || c.per < 1) throw new Error('"1 coin for every ₹" must be a whole number, 1 or more.')
   if (!Number.isFinite(c.value) || c.value <= 0) throw new Error('A coin must be worth more than ₹0.')
   if (!Number.isInteger(c.expiryMonths) || c.expiryMonths < 1 || c.expiryMonths > 60) throw new Error('Coins expire after 1 to 60 months.')

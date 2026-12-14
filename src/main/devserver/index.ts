@@ -89,6 +89,14 @@ export async function startDevServer(root: string, log: (m: string) => void = co
   }
 
   /* ---------- activation ---------- */
+  /** What the shop's plan includes (the same as the backend's featuresFor): from the plans collection, else the built-in defaults, plus the shop's add-ons. */
+  const DEFAULT_INCLUDES: Record<string, string[]> = { basic: ['alterations'], smart: ['alterations', 'coins'], pro: ['alterations', 'coins', 'serial'] }
+  async function featuresOf(d: Db, shop: Doc): Promise<string[]> {
+    const plan = await d.collection('plans').findOne({ key: shop['plan'] })
+    const includes = (plan?.['includes'] as string[] | undefined) ?? DEFAULT_INCLUDES[String(shop['plan'])] ?? []
+    const extra = Array.isArray(shop['addons']) ? (shop['addons'] as unknown[]).filter((a): a is string => typeof a === 'string') : []
+    return [...new Set([...includes, ...extra])]
+  }
   async function activate(b: Doc): Promise<Doc> {
     const d = await db()
     const key = String(b['key'] ?? '').trim().toUpperCase().replace(/\s+/g, '')
@@ -121,7 +129,7 @@ export async function startDevServer(root: string, log: (m: string) => void = co
     }
     await d.collection('devices').updateOne({ shopId, machineId: machine }, { $set: { key, lastCheckAt: now }, $setOnInsert: { activatedAt: now } }, { upsert: true })
     const payload: LicencePayload = {
-      v: 1, key, machine, shop: shop['name'], plan: shop['plan'], mode: shop['mode'], counters: shop['counters'] ?? 1, kind: 'full', expires: licenceExpires!, issued: licenceIssued!
+      v: 1, key, machine, shop: shop['name'], plan: shop['plan'], mode: shop['mode'], counters: shop['counters'] ?? 1, kind: 'full', expires: licenceExpires!, issued: licenceIssued!, features: await featuresOf(d, shop)
     }
     // the same reply as the real server: the licence and the shop's details (the app fills Settings and the setup wizard from them)
     return {
@@ -147,7 +155,7 @@ export async function startDevServer(root: string, log: (m: string) => void = co
     const now = new Date()
     await d.collection('devices').updateOne({ shopId, machineId: machine }, { $set: { key, lastCheckAt: now }, $setOnInsert: { activatedAt: now } }, { upsert: true })
     const payload: LicencePayload = {
-      v: 1, key, machine, shop: shop['name'], plan: shop['plan'], mode: shop['mode'], counters: shop['counters'] ?? 1, kind: 'full', expires: doc['licenceExpires'], issued: doc['licenceIssued']
+      v: 1, key, machine, shop: shop['name'], plan: shop['plan'], mode: shop['mode'], counters: shop['counters'] ?? 1, kind: 'full', expires: doc['licenceExpires'], issued: doc['licenceIssued'], features: await featuresOf(d, shop)
     }
     // the shop's details too (the app uses them only while its own are still the unconfirmed ones taken from MARS)
     return {

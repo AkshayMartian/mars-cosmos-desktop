@@ -30,6 +30,11 @@ export interface LicenceInfo {
   staleCheck: boolean
   /** short id of this PC, shown so support can match it in the admin portal */
   machine: string
+  /**
+   * What the plan includes ('alterations', 'coins', 'serial'). null = not restricted: a licence made before plans carried features,
+   * a trial, or no licence at all. Use `planHas`.
+   */
+  features: string[] | null
   /** developer bypass (MARS_SKIP_LICENCE=1): the app opens although there is no licence */
   skip: boolean
   /** what is wrong, when state is 'invalid' */
@@ -50,7 +55,17 @@ export interface LicencePayload {
   /** YYYY-MM-DD, inclusive */
   expires: string
   issued: string
+  /** the features of the plan (and add-ons); left out by licences made before plans carried them = everything is allowed */
+  features?: string[]
 }
+
+/** The plan features the app can switch on and off, with the name shown to the shop. */
+export const FEATURE_NAMES: Record<string, string> = { alterations: 'Alterations', coins: 'Coins (loyalty)' }
+
+/** Whether the plan includes a feature. A licence without a feature list (older, or a trial) allows everything. */
+export const planHas = (features: string[] | null | undefined, feature: string): boolean => features == null || features.includes(feature)
+
+export const notInPlan = (feature: string): string => `${FEATURE_NAMES[feature] ?? feature} is not in your plan. Ask MARS to upgrade your plan.`
 
 export const KEY_RE = /^MARS-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/
 export const normaliseKey = (k: string): string => k.trim().toUpperCase().replace(/\s+/g, '')

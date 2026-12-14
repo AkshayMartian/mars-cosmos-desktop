@@ -457,7 +457,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
                     )}
                     <div className="lact">
                       <input className="ldisc" type="text" inputMode="decimal" autoComplete="off" placeholder="Disc ₹" aria-label="Line discount" title="Discount on this item, in ₹" value={line.disc} onChange={(e) => setLineDisc(i, e.target.value)} />
-                      <button className="btn sm" title="Alteration on this item" onClick={() => openAlt(line.v.id)}>✂ Alteration</button>
+                      {altCtx && <button className="btn sm" title="Alteration on this item" onClick={() => openAlt(line.v.id)}>✂ Alteration</button>}
                     </div>
                   </div>
                 </div>

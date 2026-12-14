@@ -34,13 +34,20 @@ type Result<T> = { ok: true; data: T } | { ok: false; error: string }
  * calls these. Errors thrown by services reach the UI as readable messages.
  * Add new domains (bills, ...) as more `h(...)` lines.
  */
+/** The plan feature a call belongs to: the app refuses it when the shop's plan does not include it. */
+const FEATURE_OF = (channel: string): string | null => (channel.startsWith('alt:') ? 'alterations' : null)
+
 /** Open to everyone: the licence screens and the little the top bar needs. Every other call needs an activated, unexpired licence. */
 const UNLICENSED_OK = (channel: string): boolean => channel.startsWith('licence:') || channel === 'app:info' || channel === 'app:logo' || channel === 'auth:logout' || channel === 'log:renderer'
 
 function h<A extends unknown[], R>(channel: string, fn: (...a: A) => R | Promise<R>): void {
   ipcMain.handle(channel, async (_e, ...args): Promise<Result<R>> => {
     try {
-      if (!UNLICENSED_OK(channel)) licence.assertActivated()
+      if (!UNLICENSED_OK(channel)) {
+        licence.assertActivated()
+        const need = FEATURE_OF(channel)
+        if (need) licence.assertFeature(need)
+      }
       return { ok: true, data: await fn(...(args as A)) }
     } catch (e) {
       // the services throw a plain Error with a sentence for the shop ("Enter a product name."): that goes to the screen as it is.

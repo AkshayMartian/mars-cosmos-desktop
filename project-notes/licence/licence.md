@@ -77,3 +77,11 @@ Every call except `licence:*`, `app:info`, `app:logo` and `auth:logout` first ru
 | Date | Change | Commit |
 |---|---|---|
 | 2026-11-24 | Activation gate, offline codes, trial, read-only expiry, wizard steps for categories, own PIN and staff | |
+
+## Plan features (what the shop's plan includes)
+- The signed licence carries `features` (e.g. `["alterations","coins"]`): the plan's `includes` from the admin portal's Plans page plus any add-ons on the shop (`shops.addons`). The server puts it in at activation and at every refresh, so a plan change reaches the PC within a few hours (or at **Check with MARS now**). `LicenceInfo.features` is `null` for a licence made before this existed, for a trial and for the developer bypass: those allow everything.
+- **Alterations** (`alterations`): every `alt:*` call is refused with "Alterations is not in your plan. Ask MARS to upgrade your plan." (`FEATURE_OF` in `ipc.ts`); the Alterations screen and the Settings → Alterations tab show a lock card ("not in your plan", Talk to MARS), the dashboard card and Billing's ✂ Alteration button are hidden.
+- **Coins** (`coins`): `coinCfg()` returns coins off whatever was saved, so Billing, bills and returns behave as with coins off; Settings → Coins shows the lock card and `settings:saveCoins` is refused; the coins balance is hidden on a customer. Saved coin settings and balances are kept, and work again if the plan gets coins.
+- **Serial numbers** (`serial`) are *not* gated: every product has serial numbers in this app by design.
+- Counters are not enforced.
+- Offline signing (`npm run licence -- issue …`) makes a licence without `features` (nothing restricted).

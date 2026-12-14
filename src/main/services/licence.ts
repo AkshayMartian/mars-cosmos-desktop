@@ -7,7 +7,7 @@ import { getDb } from '../db'
 import { checkMobile } from '@shared/mobile'
 import { stateForCode } from '@shared/states'
 import {
-  EXPIRY_WARN_DAYS, KEY_MSG, KEY_RE, STALE_CHECK_DAYS, TRIAL_WARN_DAYS, responseCodeProblem, normaliseKey, type LicenceInfo, type LicencePayload
+  EXPIRY_WARN_DAYS, KEY_MSG, KEY_RE, STALE_CHECK_DAYS, notInPlan, planHas, TRIAL_WARN_DAYS, responseCodeProblem, normaliseKey, type LicenceInfo, type LicencePayload
 } from '@shared/licence'
 import { audit } from './auth'
 import { LICENCE_PUBLIC_KEYS } from './licenceKey'
@@ -97,7 +97,7 @@ function expiryEnd(expires: string): number {
 }
 
 const EMPTY = (machine: string): Omit<LicenceInfo, 'skip'> => ({
-  state: 'none', kind: null, shopName: '', plan: '', mode: null, counters: 0, expires: null, daysLeft: null, checkedDaysAgo: null, staleCheck: false, machine
+  state: 'none', kind: null, shopName: '', plan: '', mode: null, counters: 0, expires: null, daysLeft: null, checkedDaysAgo: null, staleCheck: false, machine, features: null
 })
 
 export const licenceStatus = (now = Date.now()): LicenceInfo => ({ ...compute(now), skip: skipped() })
@@ -110,7 +110,7 @@ function compute(now: number): Omit<LicenceInfo, 'skip'> {
   try { p = verifyToken(s.token) } catch (e) {
     return { ...EMPTY(machine), state: 'invalid', problem: e instanceof Error ? e.message : 'The licence is not valid.' }
   }
-  const base = { kind: p.kind, shopName: p.shop, plan: p.plan, mode: p.mode, counters: p.counters, expires: p.expires, machine }
+  const base = { kind: p.kind, shopName: p.shop, plan: p.plan, mode: p.mode, counters: p.counters, expires: p.expires, machine, features: p.kind === 'trial' ? null : (p.features ?? null) }
   if (p.machine !== machineId()) return { ...EMPTY(machine), ...base, state: 'invalid', problem: 'This licence belongs to another PC. Ask MARS support to release it, then activate again.' }
   const end = expiryEnd(p.expires)
   const startOfToday = new Date(now).setHours(0, 0, 0, 0)
@@ -130,6 +130,16 @@ export function assertActivated(): void {
   const st = licenceStatus().state
   if (st === 'none' || st === 'invalid') throw new Error('Activate this PC first.')
   if (st === 'expired') throw new Error('The licence has expired. Enter a renewal code or call MARS support. Your data is safe.')
+}
+
+/** Whether this shop's plan includes a feature (always true with the developer bypass and for a licence without a feature list). */
+export function hasFeature(feature: string): boolean {
+  return skipped() || planHas(licenceStatus().features, feature)
+}
+
+/** Refuses with "… is not in your plan" when the plan does not include the feature. The screens hide or lock the feature too; this is the real gate. */
+export function assertFeature(feature: string): void {
+  if (!hasFeature(feature)) throw new Error(notInPlan(feature))
 }
 
 /** Second lock for new bills, in case a call reaches billing without the gate above. Only an expired licence stops it here; activation is the gate's job. */

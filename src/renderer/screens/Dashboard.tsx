@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
+import { useFeature } from '../features'
 import { formatRupees } from '@shared/money'
 import type { ReportDto, ReportPeriod } from '@shared/reports'
 import type { BillListRow } from '@shared/bills'
@@ -45,6 +46,7 @@ export function Dashboard({ user, go }: { user: StaffPublic; go: (v: MenuId, int
   const [bills, setBills] = useState<BillListRow[] | null>(null)
   const [items, setItems] = useState<Record<string, number>>({})
   const [alts, setAlts] = useState<AltStage[] | null>(null)
+  const hasAlterations = useFeature('alterations')
   const [failed, setFailed] = useState('')
   const fail = (e: unknown) => setFailed(e instanceof Error ? e.message : 'Could not load the figures.')
 
@@ -160,7 +162,7 @@ export function Dashboard({ user, go }: { user: StaffPublic; go: (v: MenuId, int
         <Kpi label="Pieces sold" value={pieces} format={(n) => n.toLocaleString('en-IN')} note={`Avg ${formatRupees(kpi(today.sales, 'Average bill'))} / bill`} />
         <Kpi label="Low or out of stock" value={low?.length ?? 0} format={String} note={low?.length ? '▼ Reorder soon' : 'All stocked'} tone={low?.length ? 'bad' : undefined} />
         {/* alteration jobs not yet handed over: the total, and beside it each column of the Alterations board */}
-        <div className="kpi lift" aria-label="Alterations" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        {hasAlterations && <div className="kpi lift" aria-label="Alterations" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <div>
             <small>Alterations</small>
             <div className="v">{alts?.reduce((a, s) => a + s.count, 0) ?? '—'}</div>
@@ -174,7 +176,7 @@ export function Dashboard({ user, go }: { user: StaffPublic; go: (v: MenuId, int
               </Fragment>
             ))}
           </div>
-        </div>
+        </div>}
       </div>
 
       <div className="g3">

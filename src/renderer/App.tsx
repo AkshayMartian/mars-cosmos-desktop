@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { NotInPlan, useFeature } from './features'
 import { formatRupees } from '@shared/money'
 import type { LicenceInfo } from '@shared/licence'
 import { homeFor, menuFor, type AppInfo, type MenuId, type StaffPublic } from '@shared/types'
@@ -42,7 +43,7 @@ const SCREENS: Partial<Record<MenuId, (p: ScreenProps) => ReactElement>> = {
   dashboard: (p) => <Dashboard user={p.user} go={p.go} />,
   billing: (p) => <Billing user={p.user} intent={p.intent} />,
   bills: (p) => <Bills user={p.user} intent={p.intent} />,
-  alterations: (p) => <Alterations user={p.user} />,
+  alterations: (p) => <PlanGate feature="alterations"><Alterations user={p.user} /></PlanGate>,
   returns: (p) => <Returns onOpenBill={(id) => p.go('bills', 'bill:' + id)} />,
   products: (p) => <Products user={p.user} intent={p.intent} back={p.back} onStickers={(ids) => p.go('stickers', 'variants:' + ids.join(','))} />,
   reports: () => <Reports />,
@@ -54,6 +55,11 @@ const SCREENS: Partial<Record<MenuId, (p: ScreenProps) => ReactElement>> = {
   dayend: () => <DayEnd />,
   stockout: (p) => <StockOut user={p.user} />,
   stock: (p) => <Stock user={p.user} onStockIn={p.user.role === 'owner' || p.user.role === 'manager' || p.user.role === 'store' ? () => p.go('stockin') : undefined} />
+}
+
+/** The screen when the plan includes the feature, else the "not in your plan" card. */
+function PlanGate({ feature, children }: { feature: string; children: ReactNode }) {
+  return useFeature(feature) ? <>{children}</> : <NotInPlan feature={feature} />
 }
 
 const roleName: Record<StaffPublic['role'], string> = { owner: 'Owner', manager: 'Manager', cashier: 'Cashier', store: 'Store staff' }

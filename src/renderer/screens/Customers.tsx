@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useFeature } from '../features'
 import { autoDate, parseBirthDate, showBirthDate, toBirthInput } from '@shared/birthdate'
 const FUTURE_MSG = 'A date in the future cannot be added.'
 import { formatRupees } from '@shared/money'
@@ -166,6 +167,7 @@ function usePictures(names: string[]): Record<string, { src: string | null; kind
 
 // WHATSAPP-FUTURE: `shop` and `onSaved` are used again by the WhatsApp offer and the offers switch
 function Detail({ p, canDelete, onBill, onOpenBill, onEdit, onDelete }: { p: CustomerProfile; shop?: string; canDelete: boolean; onBill?: () => void; onOpenBill?: (billId: string) => void; onEdit: () => void; onDelete: () => void; onSaved?: () => void }) {
+  const hasCoins = useFeature('coins')
   const sizes = sizesText(p.sizes)
   const bought = useBought(p.mobile)
   const pictures = usePictures((bought ?? []).map((x) => x.name))
@@ -212,7 +214,7 @@ function Detail({ p, canDelete, onBill, onOpenBill, onEdit, onDelete }: { p: Cus
       <div className="stat3">
         <div><span className="muted">Total spent</span><b className="num">{formatRupees(p.spent)}</b></div>
         <div><span className="muted">Visits</span><b className="num">{p.visits}</b></div>
-        <div><span className="muted">Coins balance</span><b className="num">{p.coins}</b></div>
+        {hasCoins && <div><span className="muted">Coins balance</span><b className="num">{p.coins}</b></div>}
       </div>
 
       <div>

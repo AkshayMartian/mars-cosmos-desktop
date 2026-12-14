@@ -2,8 +2,13 @@ import { getDb } from '../db'
 import { coinExpiry, coinsEarned, coinPaise } from '@shared/coins'
 import type { CoinSettings } from '@shared/settings'
 import { getSetting } from './settings'
+import { hasFeature } from './licence'
 
-export const coinCfg = (): CoinSettings => getSetting<CoinSettings>('coins', { on: false, per: 100, value: 1, expiryMonths: 6, maxPct: 20 })
+/** The coin rules. Coins are off whatever was saved when the shop's plan does not include them. */
+export const coinCfg = (): CoinSettings => {
+  const c = getSetting<CoinSettings>('coins', { on: false, per: 100, value: 1, expiryMonths: 6, maxPct: 20 })
+  return hasFeature('coins') ? c : { ...c, on: false }
+}
 
 export function coinBalance(customerId: string): number {
   return (getDb().prepare('SELECT COALESCE(SUM(coins),0) AS n FROM coin_ledger WHERE customer_id=?').get(customerId) as { n: number }).n

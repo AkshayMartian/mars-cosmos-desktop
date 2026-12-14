@@ -9,6 +9,7 @@ import { cleanMobile } from '@shared/mobile'
 import { MobileHint, Modal, PinInput, fmtDate, num, useMsg } from '../ui'
 import { LicenceTab } from './Licence'
 import { AppearanceTab } from './Appearance'
+import { NotInPlan, useFeature } from '../features'
 import { shopErrors } from '@shared/shopValidation'
 import { STATE_OPTIONS, stateForCode } from '@shared/states'
 
@@ -19,6 +20,7 @@ const changed = (): void => { window.dispatchEvent(new Event('mars:settings-save
 
 export function Settings() {
   const [tab, setTab] = useState<Tab>('shop')
+  const hasCoins = useFeature('coins'), hasAlterations = useFeature('alterations')
   const [all, setAll] = useState<AllSettings | null>(null)
   const { run, node } = useMsg()
   useEffect(() => { void run(() => window.api.settings.get()).then((a) => a && setAll(a)) }, [run])
@@ -35,9 +37,9 @@ export function Settings() {
           : tab === 'gst' ? <GstTab value={all.gst} onSaved={(gst) => setAll({ ...all, gst })} />
           : tab === 'receipt' ? <ReceiptTab all={all} onSaved={(receipt) => setAll({ ...all, receipt })} />
           : tab === 'printers' ? <PrintersTab all={all} onSaved={(printers) => setAll({ ...all, printers })} />
-          : tab === 'coins' ? <CoinsTab all={all} onSaved={(coins) => setAll({ ...all, coins })} />
+          : tab === 'coins' ? (hasCoins ? <CoinsTab all={all} onSaved={(coins) => setAll({ ...all, coins })} /> : <NotInPlan feature="coins" />)
           : tab === 'staff' ? <StaffTab />
-          : tab === 'alter' ? <AlterTab />
+          : tab === 'alter' ? (hasAlterations ? <AlterTab /> : <NotInPlan feature="alterations" />)
           : tab === 'help' ? <HelpTab />
           : tab === 'licence' ? <LicenceTab onChange={() => window.dispatchEvent(new Event('mars:licence-changed'))} />
           : <BackupTab />}
