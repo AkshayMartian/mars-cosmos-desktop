@@ -178,6 +178,27 @@ export async function startDevServer(root: string, log: (m: string) => void = co
     return { ok: true, changed }
   }
 
+  /* ---------- the error log (same as the backend's /v1/errors/report): every entry kept in app_errors, an entry sent twice kept once ---------- */
+  const HEX16 = /^[0-9a-f]{16}$/
+  async function errorsReport(b: Doc): Promise<Doc> {
+    const d = await db()
+    const shopId = await cloudShop(d, b)
+    const entries = b['entries']
+    if (!Array.isArray(entries) || entries.length < 1 || entries.length > 50) throw new HttpError(400, 'The error report was not in the expected form.')
+    const col = d.collection('app_errors')
+    const receivedAt = new Date()
+    let kept = 0
+    for (const raw of entries as Doc[]) {
+      const at = new Date(String(raw['at']))
+      const text = (v: unknown, max: number): string => String(v ?? '').slice(0, max)
+      if (!HEX16.test(String(raw['id'])) || !HEX16.test(String(raw['fingerprint'])) || Number.isNaN(at.getTime()) || !['ipc', 'main', 'renderer', 'crash'].includes(String(raw['source']))) throw new HttpError(400, 'The error report was not in the expected form.')
+      if (await col.findOne({ shopId, id: String(raw['id']) })) continue
+      await col.insertOne({ id: String(raw['id']), at, code: text(raw['code'], 12), source: String(raw['source']), where: text(raw['where'], 80), message: text(raw['message'], 4000), stack: text(raw['stack'], 4000), version: text(raw['version'], 30), fingerprint: String(raw['fingerprint']), shopId, machineId: String(b['machine']), receivedAt })
+      kept++
+    }
+    return { ok: true, received: kept }
+  }
+
   /* ---------- cloud backup: the whole SQLite data into pos_<table>, every record stamped with shopId (same as the portal) ---------- */
   const TABLE_RE = /^[a-z][a-z0-9_]{0,39}$/
   async function cloudShop(d: Db, b: Doc): Promise<string> {
@@ -421,6 +442,7 @@ export async function startDevServer(root: string, log: (m: string) => void = co
         if (req.method === 'POST' && u.pathname === '/v1/activate') return send(res, 200, await activate(await readJson(req)))
         if (req.method === 'POST' && u.pathname === '/v1/refresh') return send(res, 200, await refresh(await readJson(req)))
         if (req.method === 'POST' && u.pathname === '/v1/shop/profile') return send(res, 200, await shopProfile(await readJson(req)))
+        if (req.method === 'POST' && u.pathname === '/v1/errors/report') return send(res, 200, await errorsReport(await readJson(req)))
         if (req.method === 'POST' && u.pathname === '/v1/backup/cloud/start') return send(res, 200, await cloudStart(await readJson(req)))
         if (req.method === 'POST' && u.pathname === '/v1/backup/cloud/rows') return send(res, 200, await cloudRows(await readJson(req)))
         if (req.method === 'POST' && u.pathname === '/v1/backup/cloud/finish') return send(res, 200, await cloudFinish(await readJson(req)))

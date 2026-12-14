@@ -42,6 +42,7 @@ const api = {
     activateOnline: (key: string, mobile: string) => call<LicenceInfo>('licence:activateOnline', key, mobile),
     trialOtp: (mobile: string) => call<true>('licence:trialOtp', mobile),
     trialVerify: (mobile: string, otp: string, shop: string) => call<LicenceInfo>('licence:trialVerify', mobile, otp, shop),
+    deactivate: () => call<void>('licence:deactivate'),
     refresh: () => call<LicenceInfo>('licence:refresh')
   },
   auth: {

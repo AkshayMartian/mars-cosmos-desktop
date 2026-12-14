@@ -10,7 +10,7 @@ import { licenceIdentity, serverRequest } from './licence'
 const BATCH = 50
 let running = false
 
-export async function syncErrorLog(): Promise<{ sent: number }> {
+export async function syncErrorLog(): Promise<{ sent: number; error?: string }> {
   if (running) return { sent: 0 }
   running = true
   try {
@@ -25,8 +25,8 @@ export async function syncErrorLog(): Promise<{ sent: number }> {
       sent += batch.length
     }
     return { sent }
-  } catch {
-    return { sent: 0 } // no internet, or the server is busy: the entries wait and go with the next try
+  } catch (e) {
+    return { sent: 0, error: e instanceof Error ? e.message : 'The MARS server did not accept it.' } // no internet, or the server is busy: the entries wait and go with the next try
   } finally {
     running = false
   }

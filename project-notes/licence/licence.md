@@ -42,6 +42,7 @@ Server contract (not built here): every reply is JSON; an error is `{error: "mes
 | `licence:trialOtp` | mobile | `true` |
 | `licence:trialVerify` | mobile, otp, shop | `LicenceInfo` |
 | `licence:refresh` | none | `LicenceInfo` (Check with MARS now) |
+| `licence:deactivate` | none (owner signed in) | `null`. User menu → **Deactivate this PC** (after a confirm): deletes `settings.licence`, writes audit `licence_deactivate`, signs out; the Activate screen shows. Shop data stays. Errors: not the owner |
 
 Every call except `licence:*`, `app:info`, `app:logo` and `auth:logout` first runs `assertActivated` in `ipc.ts`: it refuses when the PC is not activated, the licence is invalid, or it has expired. `billing:create` also calls `assertCanSell`. The screen re-checks the licence every minute and locks a logged-in user the moment it expires.
 

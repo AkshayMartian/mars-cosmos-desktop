@@ -145,6 +145,10 @@ export function App() {
   }, [user, go])
 
   const lock = useCallback(() => { void window.api.auth.logout(); setUser(null) }, [])
+  // owner: forget this PC's activation; the Activate screen shows because the licence is gone
+  const deactivate = useCallback(() => {
+    void window.api.licence.deactivate().then(() => { setUser(null); window.dispatchEvent(new Event('mars:licence-changed')) }, (e: Error) => toast(e.message))
+  }, [])
 
   // Clock + idle auto-lock (prototype: 10 minutes without a click or key).
   useEffect(() => {
@@ -201,6 +205,7 @@ export function App() {
           onNewBill={canBill && !wizard ? () => go('billing') : undefined}
           logo={logo ?? defaultLogo}
           onLock={lock}
+          {...(user.role === 'owner' ? { onDeactivate: deactivate } : {})}
         >
           <div className="work" key={wizard ? 'wizard' : view + (intent ?? '') + searchNo}>
             {alerts.map((a, i) => (

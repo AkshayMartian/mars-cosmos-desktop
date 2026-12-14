@@ -12,6 +12,7 @@ import {
 import { audit } from './auth'
 import { LICENCE_PUBLIC_KEYS } from './licenceKey'
 import { getSetting } from './settings'
+import { requireRole } from './session'
 
 /**
  * Activation and licence. A licence is a token signed by MARS: `MARSL1.<payload>.<signature>`. It reaches the PC in one
@@ -163,6 +164,16 @@ export function deactivateIfReinstalled(userData: string): boolean {
   getDb().prepare("DELETE FROM settings WHERE key='licence'").run()
   rmSync(flag, { force: true }) // only after the licence is gone, so a failure is retried at the next start
   return true
+}
+
+/**
+ * User menu → Deactivate this PC (owner only): forgets the activation and signs everyone out, so the Activate screen asks for the key
+ * and the owner's mobile again (e.g. to move this PC to another shop's key). All shop data stays on this PC. Needs internet to activate again.
+ */
+export function deactivateThisPc(): void {
+  const actor = requireRole('owner')
+  audit(actor.id, 'licence_deactivate')
+  getDb().prepare("DELETE FROM settings WHERE key='licence'").run()
 }
 
 /* ---------- offline: request code -> response code ---------- */

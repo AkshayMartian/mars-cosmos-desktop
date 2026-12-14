@@ -52,7 +52,7 @@ describe('error log upload', () => {
   it('online without internet: the entries wait and go with the next try', async () => {
     activate('cloud'); server(false)
     logError('ipc', 'a:b', new TypeError('one'))
-    expect(await syncErrorLog()).toEqual({ sent: 0 })
+    expect(await syncErrorLog()).toMatchObject({ sent: 0, error: expect.stringContaining('No internet') })
     expect(pendingUpload()).toHaveLength(1)
     server(true)
     expect(await syncErrorLog()).toEqual({ sent: 1 })

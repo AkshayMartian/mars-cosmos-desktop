@@ -44,6 +44,8 @@ export function Shell(props: {
   onNewBill?: () => void
   logo: string
   onLock: () => void
+  /** owner only: forget this PC's activation and show the Activate screen */
+  onDeactivate?: () => void
   children: ReactNode
 }) {
   const ap = useAppearance()
@@ -52,6 +54,7 @@ export function Shell(props: {
   const nind = useIndicator(navs, key, 'y')
   const [menu, setMenu] = useState(false)
   const [alerts, setAlerts] = useState(false)
+  const [askOff, setAskOff] = useState(false)
   const [q, setQ] = useState('')
   const prof = useRef<HTMLDivElement>(null)
 
@@ -120,12 +123,23 @@ export function Shell(props: {
                 <button role="menuitem" onClick={(e) => { setMenu(false); ap.setLook(NEXT_LOOK[ap.look], e) }}>Switch look · {LOOK_LABEL[NEXT_LOOK[ap.look]]}</button>
                 <button role="menuitem" onClick={(e) => { setMenu(false); ap.setGlass(!ap.glass, e) }}>Liquid Glass · {ap.glass ? 'turn off' : 'turn on'}</button>
                 <button role="menuitem" onClick={() => { setMenu(false); props.onLock() }}>Lock screen</button>
+                {props.onDeactivate && <button role="menuitem" onClick={() => { setMenu(false); setAskOff(true) }}>Deactivate this PC</button>}
               </div>
             )}
           </div>
         </header>
         <main className="view">{props.children}</main>
       </section>
+
+      {askOff && props.onDeactivate && (
+        <Modal title="Deactivate this PC?" onClose={() => setAskOff(false)}>
+          <p style={{ margin: 0 }}>Everyone is signed out and the Activate screen opens. You will need the activation key and the owner’s mobile number, and an internet connection, to activate again. Your shop data stays on this PC.</p>
+          <div className="mfoot">
+            <button className="btn" onClick={() => setAskOff(false)}>Cancel</button>
+            <button className="btn danger" onClick={() => { setAskOff(false); props.onDeactivate?.() }}>Deactivate</button>
+          </div>
+        </Modal>
+      )}
 
       {alerts && (
         <Modal title="Alerts" onClose={() => setAlerts(false)}>

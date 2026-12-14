@@ -74,6 +74,7 @@ export function registerIpc(): void {
   h('licence:trialOtp', licence.trialSendOtp)
   h('licence:trialVerify', licence.trialVerify)
   h('licence:refresh', () => licence.refreshLicence(true))
+  h('licence:deactivate', () => { licence.deactivateThisPc(); logout() })
   h('auth:logout', logout)
   h('auth:resetPin', resetPinByApprover)
   h('auth:resetOwnerPin', resetOwnerPin)
