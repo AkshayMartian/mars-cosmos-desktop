@@ -89,10 +89,10 @@ export function wipeRadius(x: number, y: number, w: number, h: number): number {
 }
 
 /** Applies a change; with motion, the new look grows as a circle from the click point. */
-function change(next: Appearance, at?: { clientX: number; clientY: number }, toast?: string): void {
+function change(next: Appearance, at?: { clientX: number; clientY: number }, toast?: string, still = false): void {
   const apply = () => { state = next; paint(next); subs.forEach((f) => f()) }
   const doc = document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void> } }
-  if (!doc.startViewTransition || motionOff()) apply()
+  if (!doc.startViewTransition || motionOff() || still) apply()
   else {
     const x = at?.clientX ?? innerWidth / 2
     const y = at?.clientY ?? innerHeight / 2
@@ -124,7 +124,8 @@ export const appearance = {
   },
   setGlass(glass: boolean, at?: At) {
     write(K.glass, glass ? '1' : '0')
-    change({ ...state, glass }, at, `Liquid Glass ${glass ? 'on' : 'off'}`)
+    // no circle wipe here: it would photograph the whole window twice with every blur layer on, which froze the app
+    change({ ...state, glass }, at, `Liquid Glass ${glass ? 'on' : 'off'}`, true)
   },
   setHighlight(hl: Highlight, at?: At) {
     if (hl === state.hl) return
