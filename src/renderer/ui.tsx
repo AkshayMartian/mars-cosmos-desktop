@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import { isIndianMobile, MOBILE_MSG } from '@shared/mobile'
 
 /** Dialog over the screen (design: blurred backdrop, pop-in card). Esc, the × and a click on the backdrop close it. */
@@ -15,13 +16,15 @@ export function Modal({ title, wide, onClose, children }: { title: string; wide?
     window.addEventListener('keydown', k)
     return () => window.removeEventListener('keydown', k)
   }, [onClose])
-  return (
+  // drawn on the page body: inside the main panel (which has its own glass layer) the blur would only reach that panel, not the side bar and top bar
+  return createPortal(
     <div ref={self} className="scrim" role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className={`modal${wide ? ' wide' : ''}`}>
         <h2>{title}<button type="button" className="x" aria-label="Close" onClick={onClose}>×</button></h2>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 

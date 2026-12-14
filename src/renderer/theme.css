@@ -79,7 +79,7 @@ html[data-theme=blue]{
   --blob-1:var(--gb1,#6FA8FF); --blob-2:var(--gb2,#FF8FC7);
   /* see-through dialogs: a light frosted backdrop and a very clear dialog with deep blur */
   --scrim:rgba(255,255,255,.14); --tour-scrim:rgba(30,40,80,.28); --scrim-blur:blur(14px) saturate(140%);
-  --glass-modal:rgba(255,255,255,.26); --glass-modal-blur:blur(44px) saturate(200%); --glass-modal-border:rgba(255,255,255,.75);
+  --glass-modal:rgba(255,255,255,.8); --glass-modal-blur:blur(44px) saturate(200%); --glass-modal-border:rgba(255,255,255,.75);
   --glass-modal-sh:0 24px 70px rgba(30,50,110,.22),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.3);
   --glass-field:rgba(255,255,255,.5); --glass-modal-ink:#141a2b;
   --card-border:var(--glass-border); --main-bg:transparent; --main-sh:none; --nav-bg:rgba(255,255,255,.55);
