@@ -106,6 +106,7 @@ export function registerIpc(): void {
   h('cat:addVariants', cat.addVariants)
   h('cat:renamePart', cat.renameVariantPart)
   h('cat:removePart', cat.removeVariantPart)
+  h('cat:removeItem', cat.removeVariantItem)
   h('cat:brandBarcode', cat.setBrandBarcode)
   h('cat:trackSerials', cat.setTrackSerials)
   h('cat:archive', cat.archiveProduct)

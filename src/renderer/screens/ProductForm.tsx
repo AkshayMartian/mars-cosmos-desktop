@@ -266,21 +266,20 @@ function AddPartsModal({ p, onClose, onSaved }: { p: ProductDetail; onClose: () 
   const { run, node } = useMsg()
   const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
   const haveC = [...new Set(p.variants.map((v) => v.colour))], haveS = [...new Set(p.variants.map((v) => v.size))]
-  const allC = [...haveC, ...cols.filter((c) => !haveC.some((h) => same(h, c)))]
-  const allS = [...haveS, ...sizes.filter((s) => !haveS.some((h) => same(h, s)))]
+  // nothing is added by default: an item is made only for a colour AND a size the user has chosen
   const fresh: [string, string][] = []
-  for (const c of allC) for (const s of allS) if (!p.variants.some((v) => same(v.colour, c) && same(v.size, s))) fresh.push([c, s])
+  for (const c of cols) for (const s of sizes) if (!p.variants.some((v) => same(v.colour, c) && same(v.size, s))) fresh.push([c, s])
   const save = async () => {
-    const r = await run(() => window.api.catalogue.addVariants(p.id, { colours: cols, sizes, opening: Object.fromEntries(Object.entries(qty).map(([k, v]) => [k, Number(v) || 0])) }))
+    const r = await run(() => window.api.catalogue.addVariants(p.id, { colours: cols, sizes, pairs: fresh, opening: Object.fromEntries(Object.entries(qty).map(([k, v]) => [k, Number(v) || 0])) }))
     if (r) onSaved(`${r.variantIds.length} new ${r.variantIds.length === 1 ? 'item' : 'items'} added.`)
   }
   return (
     <Modal title="Add a colour or size" wide onClose={onClose}>
       {node}
       <div className="row" style={{ alignItems: 'flex-start' }}>
-        <ChipSelect id="ap-cols" label="New colours" placeholder="Choose or type a colour" value={cols} options={withUsed(COLOUR_CHOICES, []).filter((o) => !haveC.some((h) => same(h, o)))} dot={colourOf} show={colourLabel}
+        <ChipSelect id="ap-cols" label="New colours" placeholder="Choose or type a colour" value={cols} options={withUsed(COLOUR_CHOICES, haveC)} dot={colourOf} show={colourLabel}
           action={<button type="button" className="btn sm" onClick={() => setPalette(true)}>🎨 Palette</button>} onChange={setCols} />
-        <ChipSelect id="ap-sizes" label="New sizes" placeholder="Choose or type a size" value={sizes} options={SIZE_CHOICES.filter((o) => !haveS.some((h) => same(h, o)))} onChange={setSizes} />
+        <ChipSelect id="ap-sizes" label="New sizes" placeholder="Choose or type a size" value={sizes} options={[...new Set([...haveS, ...SIZE_CHOICES])]} onChange={setSizes} />
       </div>
       {fresh.length ? (
         <>
@@ -295,7 +294,7 @@ function AddPartsModal({ p, onClose, onSaved }: { p: ProductDetail; onClose: () 
             </table>
           </div>
         </>
-      ) : <div className="hint" style={{ marginTop: 8 }}>Choose a colour or a size to add. The new items are listed here.</div>}
+      ) : <div className="hint" style={{ marginTop: 8 }}>Choose the colour and the size to add (to add a new colour in an existing size, pick that size too). Only the items you choose are added.</div>}
       <div className="mfoot">
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn p" disabled={!fresh.length} onClick={() => void save()}>Add {fresh.length || ''} {fresh.length === 1 ? 'item' : 'items'}</button>
@@ -329,16 +328,16 @@ function RenameModal({ productId, kind, from, onClose, onSaved }: { productId: s
 }
 
 /** Edit product → ✕ beside a colour or size: removes every item of it (deleted for good, or hidden when bills or stock records exist). */
-function RemovePartModal({ productId, kind, value, onClose, onDone }: { productId: string; kind: 'colour' | 'size'; value: string; onClose: () => void; onDone: (text: string) => void }) {
+function RemovePartModal({ variantId, label, onClose, onDone }: { variantId: string; label: string; onClose: () => void; onDone: (text: string) => void }) {
   const { run, node } = useMsg()
   const go = async () => {
-    const r = await run(() => window.api.catalogue.removePart(productId, kind, value))
-    if (r) onDone(r.how === 'deleted' ? `${value} removed from this product.` : `${value} removed from this product. It is kept in old bills and reports. Add it again to bring it back.`)
+    const r = await run(() => window.api.catalogue.removeItem(variantId))
+    if (r) onDone(r.how === 'deleted' ? `${label} removed from this product.` : `${label} removed from this product. It is kept in old bills and reports. Add it again to bring it back.`)
   }
   return (
-    <Modal title={`Remove the ${kind} “${value}”?`} onClose={onClose}>
+    <Modal title={`Remove ${label}?`} onClose={onClose}>
       {node}
-      <p style={{ margin: 0 }}>Every item of “{value}” on this product is removed from billing, stock and the product list. Bills already made, reports and stock history stay as they are. The {kind} must have no pieces in stock.</p>
+      <p style={{ margin: 0 }}>This item is removed from billing, stock and the product list. Bills already made, reports and stock history stay as they are. It must have no pieces in stock.</p>
       <div className="mfoot">
         <button className="btn" onClick={onClose}>Keep</button>
         <button className="btn danger" onClick={() => void go()}>Remove</button>
@@ -366,7 +365,7 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
   const [gstEdit, setGstEdit] = useState<{ on: boolean; val: string } | null>(null)
   const [discEdit, setDiscEdit] = useState<{ kind: DiscountKind; val: string } | null>(null)
   const [renaming, setRenaming] = useState<{ kind: 'colour' | 'size'; from: string } | null>(null)
-  const [removing, setRemoving] = useState<{ kind: 'colour' | 'size'; value: string } | null>(null)
+  const [removing, setRemoving] = useState<{ id: string; label: string } | null>(null)
   const { run, attempt, setMsg, node } = useMsg()
 
   const load = useCallback(async () => {
@@ -450,7 +449,7 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
       {saved && <SavedPopup text="Product saved" onClose={() => onDone()} />}
       {addOpen && <AddPartsModal p={p} onClose={() => setAddOpen(false)} onSaved={(text) => { setAddOpen(false); setMsg({ ok: true, text }); void load() }} />}
       {renaming && <RenameModal productId={id} kind={renaming.kind} from={renaming.from} onClose={() => setRenaming(null)} onSaved={(text) => { setRenaming(null); setMsg({ ok: true, text }); void load() }} />}
-      {removing && <RemovePartModal productId={id} kind={removing.kind} value={removing.value} onClose={() => setRemoving(null)} onDone={(text) => { setRemoving(null); setMsg({ ok: true, text }); void load() }} />}
+      {removing && <RemovePartModal variantId={removing.id} label={removing.label} onClose={() => setRemoving(null)} onDone={(text) => { setRemoving(null); setMsg({ ok: true, text }); void load() }} />}
       <div ref={topRef}>{node}</div>
       {!p.active && <div className="banner">This product is archived: it is hidden from the product list, billing and stock. Click Restore to bring it back.</div>}
       {confirmArchive && (
@@ -520,16 +519,17 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
           <div className="hint" style={{ marginBottom: 8 }}>Every piece has its own serial number. Stickers carry the barcode and the serial, and Billing scans each piece.</div>
           <div className="tw">
             <table>
-              <thead><tr><th>Colour</th><th>Size</th><th>Barcode</th><th className="r">Stock</th><th>MRP ₹</th><th>Sale ₹</th>{canEdit && <th>Cost ₹</th>}</tr></thead>
+              <thead><tr><th>Colour</th><th>Size</th><th>Barcode</th><th className="r">Stock</th><th>MRP ₹</th><th>Sale ₹</th>{canEdit && <th>Cost ₹</th>}{canEdit && <th></th>}</tr></thead>
               <tbody>
                 {p.variants.map((v, i) => (
                   <tr key={v.id}>
-                    <td>{colourLabel(v.colour)}{canEdit && p.variants.findIndex((x) => x.colour === v.colour) === i && <span className="partbtns"><button type="button" className="btn sm" title="Rename this colour" aria-label={`Rename colour ${v.colour}`} onClick={() => setRenaming({ kind: 'colour', from: v.colour })}>✎</button>{<button type="button" className="btn sm" title="Remove this colour" aria-label={`Remove colour ${v.colour}`} onClick={() => setRemoving({ kind: 'colour', value: v.colour })}>✕</button>}</span>}</td>
-                    <td>{v.size}{canEdit && p.variants.findIndex((x) => x.size === v.size) === i && <span className="partbtns"><button type="button" className="btn sm" title="Rename this size" aria-label={`Rename size ${v.size}`} onClick={() => setRenaming({ kind: 'size', from: v.size })}>✎</button>{<button type="button" className="btn sm" title="Remove this size" aria-label={`Remove size ${v.size}`} onClick={() => setRemoving({ kind: 'size', value: v.size })}>✕</button>}</span>}</td><td className="mono">{v.barcode}</td>
+                    <td>{colourLabel(v.colour)}{canEdit && p.variants.findIndex((x) => x.colour === v.colour) === i && <span className="partbtns"><button type="button" className="btn sm" title="Rename this colour" aria-label={`Rename colour ${v.colour}`} onClick={() => setRenaming({ kind: 'colour', from: v.colour })}>✎</button></span>}</td>
+                    <td>{v.size}{canEdit && p.variants.findIndex((x) => x.size === v.size) === i && <span className="partbtns"><button type="button" className="btn sm" title="Rename this size" aria-label={`Rename size ${v.size}`} onClick={() => setRenaming({ kind: 'size', from: v.size })}>✎</button></span>}</td><td className="mono">{v.barcode}</td>
                     <td className="r num">{v.stock}</td>
                     <td><input type="number" style={{ width: 110 }} aria-label="MRP" disabled={!canEdit} value={prices[v.id]?.mrp ?? ''} onChange={(e) => setPrices({ ...prices, [v.id]: { ...prices[v.id]!, mrp: e.target.value } })} /></td>
                     <td><input type="number" style={{ width: 110 }} aria-label="Sale price" disabled={!canEdit} value={prices[v.id]?.sale ?? ''} onChange={(e) => setPrices({ ...prices, [v.id]: { ...prices[v.id]!, sale: e.target.value } })} /></td>
                     {canEdit && <td><input type="number" style={{ width: 110 }} aria-label="Cost" min="0" value={costs[v.id] ?? ''} onChange={(e) => setCosts({ ...costs, [v.id]: e.target.value })} /></td>}
+                    {canEdit && <td><button type="button" className="btn sm danger" title="Remove this item" aria-label={`Remove ${v.colour} ${v.size}`} onClick={() => setRemoving({ id: v.id, label: `${colourLabel(v.colour)} ${v.size}` })}>Remove</button></td>}
                   </tr>
                 ))}
               </tbody>

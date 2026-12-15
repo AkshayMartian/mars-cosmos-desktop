@@ -168,6 +168,10 @@ IPC result `{ ok:true, data }` / `{ ok:false, error:"message" }`. Roles listed p
 - **Errors:** `Enter the colour.` / `Enter the size.` · `This product has no colour "Pink".` · `This product already has the colour "Blue".` (merging is refused: they are different items with their own stock) · role error.
 - **Tables written:** `variants`, `product_photos` (colour), `audit_log` (`product_part_rename`).
 
+### `window.api.catalogue.removeItem(variantId)` · `cat:removeItem`
+
+Removes one item (one colour+size row) from Edit product (the **Remove** button at the end of each row). Owner/manager only. Same rules as `removePart` below: refused while the item has stock or when it is the product's last item; deleted for good when nothing was ever recorded for it, otherwise hidden (`variants.active=0`) so old bills and reports stay correct. Audit `product_item_remove`.
+
 ### `window.api.catalogue.removePart(productId, kind, value)` · `cat:removePart`
 - **Called from:** Edit product → ✕ beside a colour or size (shown only while the product has more than one colour, or more than one size). **Roles:** owner, manager. **Request:** `{ "productId":"0123…","kind":"size","value":"XL" }` (`kind` is `colour` or `size`) · **Response:** `{ "how":"deleted","items":2 }` (`how` is `deleted` or `hidden`).
 - **Rule:** every item (size × colour) of that colour or size goes. Items with nothing recorded against them (no bill, stock-out, count, stock move other than opening stock, piece sold, or shared supplier purchase) are **deleted for good** (with their opening-stock records, and the colour's photo when no item of the colour is left). Items with a history are only **hidden** (`variants.active=0`): they disappear from billing, stock, counts, the product list and the product, while old bills, reports and stock history stay complete. Adding the same colour or size again (`cat:addVariants`) brings the hidden items back, same barcode.

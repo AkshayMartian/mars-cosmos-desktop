@@ -369,7 +369,7 @@ const samePart = (a: string, b: string): boolean => a.trim().toLowerCase() === b
  * item (with its own barcode), priced like the product's items of the same colour (else the same size, else the first item).
  * `opening` is the pieces received now, keyed "colour|size". Nothing already there changes.
  */
-export function addVariants(productId: string, input: { colours: string[]; sizes: string[]; opening?: Record<string, number> }): { variantIds: string[] } {
+export function addVariants(productId: string, input: { colours: string[]; sizes: string[]; pairs?: [string, string][]; opening?: Record<string, number> }): { variantIds: string[] } {
   const actor = requireRole('owner', 'manager')
   const db = getDb()
   if (!db.prepare('SELECT 1 FROM products WHERE id=?').get(productId)) throw new Error('Product not found.')
@@ -387,7 +387,9 @@ export function addVariants(productId: string, input: { colours: string[]; sizes
   // items hidden earlier (removed colour or size) come back instead of being made twice
   const hidden = db.prepare('SELECT id,colour,size FROM variants WHERE product_id=? AND active=0').all(productId) as { id: string; colour: string; size: string }[]
   const back: { id: string; qty: number }[] = []
-  for (const colour of colours) for (const size of sizes) {
+  // with explicit pairs only those colour+size items are made; otherwise every new colour/size is combined with all the others
+  const combos: [string, string][] = input.pairs ? input.pairs.map(([c, s]) => [c.trim(), s.trim()] as [string, string]).filter(([c, s]) => c && s) : colours.flatMap((c) => sizes.map((s) => [c, s] as [string, string]))
+  for (const [colour, size] of combos) {
     if (have.some((v) => samePart(v.colour, colour) && samePart(v.size, size))) continue
     const typed0 = Object.entries(input.opening ?? {}).find(([k]) => { const [c, s] = k.split('|'); return samePart(c ?? '', colour) && samePart(s ?? '', size) })
     const old = hidden.find((v) => samePart(v.colour, colour) && samePart(v.size, size))
@@ -480,6 +482,32 @@ export function removeVariantPart(productId: string, kind: 'colour' | 'size', va
   })()
   if (photoGone && photo && !fileStillUsed(photo)) removeFile(photo)
   return { how: history ? 'hidden' : 'deleted', items: vids.length }
+}
+
+/** Remove one item (one colour+size row) from a product: deleted for good if nothing was ever recorded for it, else hidden. Refused while it has stock or if it is the product's last item. */
+export function removeVariantItem(variantId: string): { how: 'deleted' | 'hidden' } {
+  const actor = requireRole('owner', 'manager')
+  const db = getDb()
+  const v = db.prepare('SELECT id,product_id AS pid,colour,size FROM variants WHERE id=? AND active=1').get(variantId) as { id: string; pid: string; colour: string; size: string } | undefined
+  if (!v) throw new Error('Item not found.')
+  const left = (db.prepare('SELECT COUNT(*) AS n FROM variants WHERE product_id=? AND active=1').get(v.pid) as { n: number }).n
+  if (left <= 1) throw new Error('A product needs at least one item. To remove the whole product, archive or delete it.')
+  const stock = (db.prepare('SELECT COALESCE(SUM(qty),0) AS n FROM stock_moves WHERE variant_id=?').get(v.id) as { n: number }).n
+  if (stock !== 0) throw new Error(`${v.colour} ${v.size} still has ${stock} ${Math.abs(stock) === 1 ? 'piece' : 'pieces'} in stock. Take them out first (Stock → Stock out), then remove it.`)
+  const { history, purchases } = variantHistory([v.id])
+  const photo = (db.prepare('SELECT file_path AS f FROM product_photos WHERE product_id=? AND colour=?').get(v.pid, v.colour) as { f: string } | undefined)?.f
+  let photoGone = false
+  db.transaction(() => {
+    if (history) db.prepare('UPDATE variants SET active=0 WHERE id=?').run(v.id)
+    else {
+      wipeVariantRecords([v.id], purchases)
+      db.prepare('DELETE FROM variants WHERE id=?').run(v.id)
+      if (!db.prepare('SELECT 1 FROM variants WHERE product_id=? AND colour=?').get(v.pid, v.colour)) { db.prepare('DELETE FROM product_photos WHERE product_id=? AND colour=?').run(v.pid, v.colour); photoGone = true }
+    }
+    audit(actor.id, 'product_item_remove', { id: v.pid, variantId: v.id, how: history ? 'hidden' : 'deleted' })
+  })()
+  if (photoGone && photo && !fileStillUsed(photo)) removeFile(photo)
+  return { how: history ? 'hidden' : 'deleted' }
 }
 
 export function setBrandBarcode(variantId: string, code: string): void {

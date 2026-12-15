@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { getDb, openDb } from '../db'
 import { setPhotoDir } from '../photoStore'
 import { sellableSearch as searchSellable } from './billing'
-import { addVariants, createProduct, getProduct, listCategories, removeVariantPart, renameVariantPart, updatePrices, updateProduct } from './catalogue'
+import { addVariants, createProduct, getProduct, listCategories, removeVariantItem, removeVariantPart, renameVariantPart, updatePrices, updateProduct } from './catalogue'
 import { addMove } from './stock'
 import { setCurrent } from './session'
 
@@ -199,5 +199,20 @@ describe('remove a colour or size from a product', () => {
     removeVariantPart(id, 'colour', 'Red')
     expect(searchSellable(code.barcode)).toEqual([])
     expect(searchSellable('Polo').every((v) => v.colour === 'Blue')).toBe(true)
+  })
+
+  it('removes one item (one row): deleted if unused, refused with stock or when it is the last item', () => {
+    as('owner')
+    const id = make() // Red M 2?, Red L, Blue M 4, Blue L 0
+    const items = getProduct(id).variants
+    const blueL = items.find((v) => v.colour === 'Blue' && v.size === 'L')!
+    const blueM = items.find((v) => v.colour === 'Blue' && v.size === 'M')!
+    expect(() => removeVariantItem(blueM.id)).toThrow(/pieces in stock/)
+    expect(removeVariantItem(blueL.id)).toEqual({ how: 'deleted' })
+    expect(getProduct(id).variants.some((v) => v.id === blueL.id)).toBe(false)
+    expect(getProduct(id).variants.some((v) => v.id === blueM.id)).toBe(true) // the other size stays
+    expect(() => removeVariantItem('nope')).toThrow(/not found/)
+    as('cashier')
+    expect(() => removeVariantItem(blueM.id)).toThrow()
   })
 })
