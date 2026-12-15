@@ -293,6 +293,10 @@ td input[type=number]{width:80px;padding:5px 8px}
 .modal>h2:first-child{font-size:17px;display:flex;align-items:center;gap:8px}
 .modal .x{margin-left:auto;cursor:pointer;color:var(--muted);font-size:22px;line-height:1;border:0;background:none;padding:0 4px}
 .mfoot{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px}
+/* a dialog taller than the window scrolls inside itself and keeps its buttons (Save, Cancel) in view at the bottom */
+.modal{max-height:90vh;overflow-y:auto;overscroll-behavior:contain}
+.modal>.mfoot{position:sticky;bottom:-22px;z-index:2;margin:4px -22px -22px;padding:12px 22px 22px;background:var(--card);border-radius:0 0 26px 26px}
+[data-glass=on] .modal>.mfoot{background:var(--glass-modal);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .receipt{font-family:var(--mono);font-size:12px;font-weight:800;color:var(--print-ink);line-height:1.45;white-space:pre;background:var(--white);border:1px dashed var(--sticker-line);border-radius:12px;padding:14px;overflow:auto;max-height:52vh}
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--toast-bg);color:var(--toast-ink);padding:11px 20px;border-radius:99px;font-weight:700;z-index:99;max-width:calc(100% - 32px);animation:fadeUp .3s backwards;pointer-events:none}
 
@@ -654,6 +658,14 @@ button.cname{border:0;background:none;padding:0;text-align:left;font-weight:800;
 .bar .topsearch button:hover{background:var(--soft)}
 @media (max-width:1300px){[data-theme=pill] .today{display:none}}
 [data-theme=pill] .prof small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px;display:block}
+/* narrow windows: the top bar gives way (the search first, then the second quick button) instead of pushing the profile off the screen or squeezing the tabs */
+.bar .prof,.bar .ptabs{flex:none}
+.bar .topsearch{min-width:0}
+@media (max-width:1000px){.bar .topsearch{flex:0 1 150px;min-width:100px}}
+@media (max-width:860px){.bar .topsearch{display:none}}
+@media (max-width:700px){[data-theme=pill] .qa .btn:not(.p){display:none}.bar{gap:8px;padding-inline:14px}[data-theme=pill] .prof small{display:none}}
+/* Billing's search row: the search shrinks and the buttons move to the next line rather than hiding under the bill */
+.bsearch{flex-wrap:wrap}.bsearch .search{flex:1 1 150px;min-width:0}.bsearch .btn{flex:none}
 /* Settings → Receipt: how to get the Google review link */
 .rvhelp{margin-top:8px;background:var(--soft);border-radius:16px;padding:10px 14px}
 .rvhelp summary{cursor:pointer;font-weight:800;font-size:12.5px;color:var(--accent)}

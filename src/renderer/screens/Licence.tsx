@@ -43,11 +43,10 @@ export function Activate({ info, onDone }: { info: LicenceInfo | null; onDone: (
 }
 
 /** Settings → Licence: what the licence is and a link to the MARS site to check with them. Renewal by code is on the Licence expired screen. */
-export function LicenceTab({ onChange }: { onChange?: (l: LicenceInfo) => void }) {
+export function LicenceTab() {
   const [info, setInfo] = useState<LicenceInfo | null>(null)
   const { run, node } = useMsg()
   useEffect(() => { void run(() => window.api.licence.status()).then((l) => l && setInfo(l)) }, [run])
-  const changed = (l: LicenceInfo) => { setInfo(l); onChange?.(l) }
   if (!info) return <div className="empty">Loading…</div>
   const chip = info.state === 'expired' ? <span className="chip bad">Expired</span>
     : info.state === 'expiring' ? <span className="chip warn">{info.daysLeft === 0 ? 'Last day' : `${info.daysLeft} days left`}</span>

@@ -41,7 +41,7 @@ export function Settings() {
           : tab === 'staff' ? <StaffTab />
           : tab === 'alter' ? (hasAlterations ? <AlterTab /> : <NotInPlan feature="alterations" />)
           : tab === 'help' ? <HelpTab />
-          : tab === 'licence' ? <LicenceTab onChange={() => window.dispatchEvent(new Event('mars:licence-changed'))} />
+          : tab === 'licence' ? <LicenceTab />
           : <BackupTab />}
       </div>
       </div>

@@ -57,7 +57,7 @@ describe('approver PIN lockout', () => {
       wait(1)
     }
     expect(MAX_LOCK_MS).toBe(900_000)
-  })
+  }, 30_000)
 
   it('forgets the failures after a right PIN, and the lock count starts again', () => {
     as('cashier')

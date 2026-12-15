@@ -54,7 +54,6 @@ function sales(from: string): Part {
   const sale = bills.filter((b) => b.type === 'sale')
   const returns = bills.filter((b) => b.type === 'return')
   const total = bills.reduce((a, b) => a + num(b.grand), 0)
-  const saleSum = sale.reduce((a, b) => a + num(b.grand), 0)
   const modes = all("SELECT p.mode,SUM(p.amount) AS amount FROM payments p JOIN bills b ON b.id=p.bill_id WHERE b.status='completed' AND COALESCE(p.at,b.at)>=? GROUP BY p.mode ORDER BY amount DESC", from)
   // sales of the period that are still waiting to be paid
   const owed = num(all(`SELECT COALESCE(SUM(${DUE}),0) AS n FROM bills b WHERE b.at>=?`, from)[0]?.n)
