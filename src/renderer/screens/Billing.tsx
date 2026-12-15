@@ -869,8 +869,8 @@ function BillPreview({ compact, amountsOnly, label = 'To pay', cart, charges, to
       </div>}
       <div className="tot" style={compact ? undefined : { marginTop: 8 }}>
         <span>Items</span><span className="num">{cart.reduce((a, l) => a + l.qty, 0)}</span>
-        <span>Subtotal</span><span className="num">{formatRupees(totals.subtotal)}</span>
-        {totals.lineDisc > 0 && <><span>Item discounts</span><span className="num">−{formatRupees(totals.lineDisc)}</span></>}
+        {/* the subtotal is the sum of the lines listed above: item discounts are already taken off in each line */}
+        <span>Subtotal</span><span className="num">{formatRupees(totals.subtotal - totals.lineDisc)}</span>
         {totals.billDisc > 0 && <><span>Bill discount</span><span className="num">−{formatRupees(totals.billDisc)}</span></>}
         {totals.coinValue > 0 && <><span>Coins ({coinsN})</span><span className="num">−{formatRupees(totals.coinValue)}</span></>}
         <span className="g">{label}</span><span className="g">{formatRupees(totals.grand)}</span>
