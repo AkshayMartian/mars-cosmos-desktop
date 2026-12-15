@@ -706,3 +706,4 @@ button.cname{border:0;background:none;padding:0;text-align:left;font-weight:800;
 .partbtns{display:inline-flex;gap:3px;margin-left:5px;vertical-align:middle;white-space:nowrap}.partbtns .btn{padding:3px 8px;min-width:0;line-height:1.1}
 .tw td .partbtns{margin-left:8px}
 .tw td:first-child,.tw td:nth-child(2){white-space:nowrap}
+.chiplist{background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none}
