@@ -3,7 +3,7 @@ import { getDb } from '../db'
 import type { Role } from '@shared/types'
 import { audit } from './auth'
 import { checkApprover } from './approval'
-import { hashPin, isWeakPin, verifyPin } from './pin'
+import { hashPin, verifyPin } from './pin'
 import { requireRole } from './session'
 import { getSetting } from './settings'
 
@@ -23,7 +23,6 @@ const del = (key: string): void => { getDb().prepare('DELETE FROM settings WHERE
 
 function checkNewPin(pin: string): void {
   if (!/^\d{4}$/.test(String(pin ?? ''))) throw new Error('The new PIN must be 4 digits.')
-  if (isWeakPin(pin)) throw new Error('Choose a PIN that is harder to guess.')
 }
 
 /** Who may reset whom: the owner resets managers, cashiers and store staff; a manager only cashiers and store staff. */

@@ -78,9 +78,9 @@ All calls return `{ ok:true, data }` or `{ ok:false, error:"message" }` at the I
 
 ### `window.api.auth.resetPin({ staffId, approverId, approverPin, newPin })` · channel `auth:resetPin`
 - **Called from:** no screen now (the Login "Forgot PIN?" button is for the owner only, and goes online). The service stays for a future Settings → Staff use · **Roles:** nobody is logged in; an owner/manager approves by name + PIN.
-- **Rules:** the owner resets a manager, cashier or store staff; a manager resets only cashier or store staff; nobody approves their own reset; the owner's own PIN cannot be reset here (use the recovery code). `newPin`: 4 digits, not weak. It is used as it is (no change asked at the next login).
+- **Rules:** the owner resets a manager, cashier or store staff; a manager resets only cashier or store staff; nobody approves their own reset; the owner's own PIN cannot be reset here (use the recovery code). `newPin`: any 4 digits (an easy PIN like 1111 is accepted). It is used as it is (no change asked at the next login).
 - **Approver check:** `checkApprover()`, so wrong approver PINs are counted and lock exactly like other approvals (5 wrong = locked 1, 2, 4... up to 15 min; the right PIN is refused while locked). Works before anyone is logged in (audit actor is then empty).
-- **Errors:** `Unknown staff member.` · `The owner PIN can only be reset with the recovery code.` · `Only the owner can reset a manager PIN.` · `Someone else must approve your PIN reset.` · `The new PIN must be 4 digits.` · `Choose a PIN that is harder to guess.` · approval messages.
+- **Errors:** `Unknown staff member.` · `The owner PIN can only be reset with the recovery code.` · `Only the owner can reset a manager PIN.` · `Someone else must approve your PIN reset.` · `The new PIN must be 4 digits.` · approval messages.
 - **Tables:** write `staff` (`pin_hash`, `must_change_pin=0`, failed counters cleared), `approval_attempts`, `audit_log` (`pin_reset`, `approval_failed`).
 
 ### `window.api.auth.resetOwnerPin(code, newPin)` · channel `auth:resetOwnerPin`
@@ -200,4 +200,4 @@ The owner's PIN is no longer 6 digits: a PIN for anyone, owner included, must be
 ## 2026-12-08: no PIN change after login; simple PINs allowed for the team
 
 - The "Set your own PIN" screen and the `auth:changePin` call are removed.
-- Settings → Staff (add a person, **Set PIN**) accepts any 4 digits, including 1111 or 1234. The "harder to guess" check remains only in the owner's Forgot PIN flows (recovery code, web page).
+- Settings → Staff (add a person, **Set PIN**) accepts any 4 digits, including 1111 or 1234. The Forgot PIN flows (recovery code, web page) and resetting someone's PIN accept any 4 digits too: there is no "harder to guess" check anywhere.

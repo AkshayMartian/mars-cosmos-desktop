@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { MongoClient, type Db } from 'mongodb'
 import { createTransport } from 'nodemailer'
 import type { LicencePayload } from '@shared/licence'
-import { hashPin, isWeakPin } from '../services/pin'
+import { hashPin } from '../services/pin'
 import { signLicence } from '../services/licenceSign'
 import { pinChangedEmail, pinResetEmail, type Email } from './emailTemplates'
 import { RESET_PAGE } from './page'
@@ -392,7 +392,6 @@ export async function startDevServer(root: string, log: (m: string) => void = co
     const pin = String(b['pin'] ?? '')
     if (token.length < 20) throw new HttpError(410, DEAD_LINK)
     if (!/^\d{4}$/.test(pin)) throw new HttpError(400, 'Exactly 4 digits.')
-    if (isWeakPin(pin) || ['4321', '0123', '1212'].includes(pin)) throw new HttpError(400, 'Not an easy PIN like 1111, 1234 or 0000.')
     const newPinHash = hashPin(pin)
     const now = new Date()
     // single use: the first request to flip pending -> ready wins

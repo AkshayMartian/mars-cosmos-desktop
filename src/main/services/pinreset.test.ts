@@ -40,8 +40,8 @@ describe('forgot PIN: approved by a manager or the owner', () => {
     expect(login(id('cashier'), '3333').ok).toBe(true)
   })
 
-  it('refuses a weak or non-4-digit new PIN', () => {
-    expect(() => reset('cashier', 'manager', '2222', '1234')).toThrow(/harder/i)
+  it('refuses a non-4-digit new PIN, and accepts an easy one like 1234', () => {
+    expect(() => reset('cashier', 'manager', '2222', '1234')).not.toThrow()
     expect(() => reset('cashier', 'manager', '2222', '12')).toThrow(/4 digits/i)
   })
 })
