@@ -1,12 +1,11 @@
 import { markUploaded, pendingUpload, setOnNewEntry } from '../errorLog'
 import { setAfterBackup } from './backup'
-import { cloudEnabled } from './cloudBackup'
 import { licenceIdentity, serverRequest } from './licence'
 
 /**
- * Online shops only: the entries of the error log go to the MARS server (POST /v1/errors/report) so MARS sees a problem
- * before the shop calls. An offline shop (data on this PC only) never uploads anything: its owner saves a report from
- * Settings → Help and sends it. Whenever the PC is connected to the internet and entries are waiting, they go: shortly after a
+ * Every activated shop, online or offline mode: the entries of the error log go to the MARS server (POST /v1/errors/report) so
+ * MARS sees a problem before the shop calls. The notes hold no customer or bill data; an offline shop's data itself stays on its
+ * PC. Whenever the PC is connected to the internet and entries are waiting, they go: shortly after a
  * new error, a little after the app starts, every few minutes while some still wait, and when a backup has finished.
  * Never throws and never waits for the shop.
  */
@@ -17,8 +16,8 @@ export async function syncErrorLog(): Promise<{ sent: number; error?: string }> 
   if (running) return { sent: 0 }
   running = true
   try {
-    if (!cloudEnabled()) return { sent: 0 }
-    const id = licenceIdentity()
+    let id: { key: string; machine: string }
+    try { id = licenceIdentity() } catch { return { sent: 0 } } // not activated yet: nothing to send with
     let sent = 0
     for (;;) {
       const batch = pendingUpload().slice(0, BATCH)

@@ -59,12 +59,12 @@ describe('error log upload', () => {
     expect(pendingUpload()).toHaveLength(0)
   })
 
-  it('offline mode (data on this PC only): nothing is ever sent, the entries stay in the log', async () => {
+  it('offline mode (data on this PC only): the error log is sent too, when there is internet', async () => {
     activate('local'); server()
     logError('ipc', 'a:b', new TypeError('one'))
-    expect(await syncErrorLog()).toEqual({ sent: 0 })
-    expect(vi.mocked(fetch)).not.toHaveBeenCalled()
-    expect(pendingUpload()).toHaveLength(1)
+    expect(await syncErrorLog()).toEqual({ sent: 1 })
+    expect(sent[0]!.body.entries.map((e) => e.where)).toEqual(['a:b'])
+    expect(pendingUpload()).toHaveLength(0)
   })
 
   it('a PC that is not activated sends nothing and does not fail', async () => {
@@ -113,13 +113,13 @@ describe('error log upload', () => {
       stop()
     })
 
-    it('an offline shop (data on this PC only) is never uploaded, even when the PC has internet', async () => {
+    it('an offline-mode shop is sent automatically too', async () => {
       vi.useFakeTimers()
       activate('local'); server()
       const stop = startErrorUpload(() => true)
       logError('ipc', 'a:b', new TypeError('one'))
-      await vi.advanceTimersByTimeAsync(10 * 60_000)
-      expect(vi.mocked(fetch)).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(sent).toHaveLength(1)
       stop()
     })
   })

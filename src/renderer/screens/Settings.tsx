@@ -433,7 +433,6 @@ function TailorModal({ t, onClose, onSaved }: { t: TailorDto; onClose: () => voi
 
 function HelpTab() {
   const [s, setS] = useState<{ count: number; last: string | null } | null>(null)
-  const [online, setOnline] = useState<boolean | null>(null)
   const { run, setMsg, node } = useMsg()
   const [open, setOpen] = useState<{ path: string; pw: string; text: string | null; err: string } | null>(null) // a saved report being opened
   const unlock = async () => {
@@ -442,7 +441,6 @@ function HelpTab() {
   }
   useEffect(() => {
     void run(() => window.api.log.summary()).then((x) => x && setS(x))
-    void window.api.licence.status().then((l) => setOnline(l.mode === 'cloud'), () => undefined)
   }, [run])
   return (
     <>
@@ -450,7 +448,7 @@ function HelpTab() {
       <h2 style={{ marginTop: 0 }}>Problems and error reports</h2>
       <div className="hint" style={{ marginTop: 0 }}>
         When something goes wrong, the app writes a short note about it on this PC. It holds no customer names, mobile numbers or bill details.
-        {online === null ? '' : online ? ' New notes are sent to MARS support automatically when the internet is connected, so the problem can be fixed before you call.' : ' This shop keeps its data on this PC only, so nothing is sent. If MARS support asks, save a report and send it to them.'}
+        {' '}New notes are sent to MARS support automatically whenever the internet is connected, so the problem can be fixed before you call. They hold no customer names, mobile numbers or bill details. You can also save a report and send it yourself.
       </div>
       <div className="tot"><span>Notes kept (last 14 days)</span><b>{s ? s.count : '…'}</b><span>Latest</span><span>{s?.last ? fmtDate(s.last) : 'None'}</span></div>
       <div style={{ display: 'flex', gap: 8 }}>

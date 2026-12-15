@@ -190,7 +190,7 @@ export async function startDevServer(root: string, log: (m: string) => void = co
   const HEX16 = /^[0-9a-f]{16}$/
   async function errorsReport(b: Doc): Promise<Doc> {
     const d = await db()
-    const shopId = await cloudShop(d, b)
+    const shopId = await cloudShop(d, b, true) // the error log comes from every shop, offline mode too
     const entries = b['entries']
     if (!Array.isArray(entries) || entries.length < 1 || entries.length > 50) throw new HttpError(400, 'The error report was not in the expected form.')
     const col = d.collection('app_errors')
@@ -209,14 +209,14 @@ export async function startDevServer(root: string, log: (m: string) => void = co
 
   /* ---------- cloud backup: the whole SQLite data into pos_<table>, every record stamped with shopId (same as the portal) ---------- */
   const TABLE_RE = /^[a-z][a-z0-9_]{0,39}$/
-  async function cloudShop(d: Db, b: Doc): Promise<string> {
+  async function cloudShop(d: Db, b: Doc, allowLocal = false): Promise<string> {
     const { key, machine } = identity(b)
     const k = await d.collection('activation_keys').findOne({ key })
     if (!k || k['status'] !== 'activated' || k['machineId'] !== machine) throw new HttpError(403, NOT_ACTIVATED)
     const shop = await d.collection('shops').findOne({ shopId: k['shopId'] })
     if (!shop) throw new HttpError(403, NOT_ACTIVATED)
     if (shop['status'] === 'suspended') throw new HttpError(403, 'This shop is suspended. Contact MARS support.')
-    if (shop['mode'] === 'local') throw new HttpError(403, 'Your plan keeps data on this PC only. Ask MARS to move you to a plan with cloud backup.')
+    if (shop['mode'] === 'local' && !allowLocal) throw new HttpError(403, 'Your plan keeps data on this PC only. Ask MARS to move you to a plan with cloud backup.')
     return k['shopId'] as string
   }
   async function cloudStart(b: Doc): Promise<Doc> {
