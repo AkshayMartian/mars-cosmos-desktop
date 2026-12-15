@@ -139,6 +139,7 @@ export function App() {
   // A menu click during the wizard leaves it for now (like Skip setup, but the shop is not marked as set up: the wizard comes back at the next owner login).
   const leaveWizard = () => { setWizardLeft(true); setWizard(false); setOnboarding(false) }
   const [tour, setTour] = useState(false)
+  const [dismissed, setDismissed] = useState<string[]>([]) // banners the user removed; they stay in the bell and come back after a restart
   const closeTour = () => { setTour(false); void window.api.app.tourDone().then(() => window.api.app.info().then(setInfo), () => undefined) }
 
   // F1 jumps to Billing from anywhere
@@ -214,10 +215,11 @@ export function App() {
           {...(user.role === 'owner' ? { onDeactivate: deactivate } : {})}
         >
           <div className="work" key={wizard ? 'wizard' : view + (intent ?? '') + searchNo}>
-            {alerts.map((a, i) => (
+            {alerts.filter((a) => !dismissed.includes(a.text)).map((a, i) => (
               <div className="notice" role="status" key={i}>
                 <span>{a.text}</span>
                 {a.action ? <button className="btn sm" onClick={a.action.go}>{a.action.label}</button> : <span>{a.label === 'Backup' ? 'Ask the owner to back up (Settings → Backup).' : 'Ask the owner to renew.'}</span>}
+                <button className="btn sm" style={{ marginLeft: 'auto' }} aria-label={`Remove this message: ${a.text}`} onClick={() => setDismissed((d) => [...d, a.text])}>Remove</button>
               </div>
             ))}
             {/* key = remount on switch so each screen reloads fresh data */}
