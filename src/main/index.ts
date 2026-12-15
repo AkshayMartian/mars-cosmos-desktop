@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, net, shell } from 'electron'
 import { openLogFile } from './logViewer'
 import { externalLinkAllowed } from '@shared/review'
 import { startLogoSync, storedIcon } from './logo'
@@ -11,10 +11,10 @@ import { openDb } from './db'
 import { registerIpc } from './ipc'
 import { enableSerialsEverywhere } from './services/catalogue'
 import { purgeTemp, setPhotoDir } from './photoStore'
-import { autoBackupIfDue, setAfterBackup, setBackupDir } from './services/backup'
+import { autoBackupIfDue, setBackupDir } from './services/backup'
 import { isWipeRequest, wipeShopData } from './wipe'
 import { adoptOldEntries, initErrorLog, logError } from './errorLog'
-import { syncErrorLog } from './services/errorSync'
+import { startErrorUpload } from './services/errorSync'
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -116,8 +116,8 @@ app.whenReady().then(() => {
   autoBackupIfDue()
   // A shop that leaves the app open all night still gets its daily backup: look again every hour.
   setInterval(autoBackupIfDue, 60 * 60 * 1000)
-  // online shops: when a backup finishes, new entries of the error log go to MARS (offline shops never upload; they save a report in Settings → Help)
-  setAfterBackup(() => void syncErrorLog())
+  // online shops: whenever the PC is connected to the internet, the error log goes to MARS (after a new error, a bit after start, every 5 minutes while some wait, after a backup) (offline shops never upload; they save a report in Settings → Help)
+  startErrorUpload(() => net.isOnline())
   createWindow()
   app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow())
 })

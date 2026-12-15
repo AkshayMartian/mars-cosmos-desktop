@@ -1,11 +1,14 @@
-import { markUploaded, pendingUpload } from '../errorLog'
+import { markUploaded, pendingUpload, setOnNewEntry } from '../errorLog'
+import { setAfterBackup } from './backup'
 import { cloudEnabled } from './cloudBackup'
 import { licenceIdentity, serverRequest } from './licence'
 
 /**
- * Online shops only: new entries of the error log go to the MARS server (POST /v1/errors/report) so MARS sees a problem
+ * Online shops only: the entries of the error log go to the MARS server (POST /v1/errors/report) so MARS sees a problem
  * before the shop calls. An offline shop (data on this PC only) never uploads anything: its owner saves a report from
- * Settings → Help and sends it. Called whenever a backup has finished (a daily one, at day end, Back up now); never throws and never waits for the shop.
+ * Settings → Help and sends it. Whenever the PC is connected to the internet and entries are waiting, they go: shortly after a
+ * new error, a little after the app starts, every few minutes while some still wait, and when a backup has finished.
+ * Never throws and never waits for the shop.
  */
 const BATCH = 50
 let running = false
@@ -29,5 +32,32 @@ export async function syncErrorLog(): Promise<{ sent: number; error?: string }> 
     return { sent: 0, error: e instanceof Error ? e.message : 'The MARS server did not accept it.' } // no internet, or the server is busy: the entries wait and go with the next try
   } finally {
     running = false
+  }
+}
+
+const AFTER_ERROR_MS = 10_000 // a new error goes soon, several in a row go together
+const AFTER_START_MS = 20_000
+const RETRY_MS = 5 * 60_000
+
+/** Sends what is waiting, if the PC is online. */
+async function attempt(isOnline: () => boolean): Promise<void> {
+  try { if (isOnline() && pendingUpload(1).length) await syncErrorLog() } catch { /* tried again later */ }
+}
+
+/** Starts the automatic upload. `isOnline` tells whether the PC has internet. Returns a function that stops it (tests). */
+export function startErrorUpload(isOnline: () => boolean): () => void {
+  let soon: ReturnType<typeof setTimeout> | null = null
+  const plan = (ms: number): void => {
+    if (soon) return
+    soon = setTimeout(() => { soon = null; void attempt(isOnline) }, ms)
+  }
+  setOnNewEntry(() => plan(AFTER_ERROR_MS))
+  setAfterBackup(() => plan(0))
+  const first = setTimeout(() => void attempt(isOnline), AFTER_START_MS)
+  const every = setInterval(() => void attempt(isOnline), RETRY_MS)
+  return () => {
+    clearTimeout(first); clearInterval(every)
+    if (soon) clearTimeout(soon)
+    setOnNewEntry(null); setAfterBackup(null)
   }
 }

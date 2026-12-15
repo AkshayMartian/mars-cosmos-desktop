@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getDb, openDb } from '../db'
 import { initErrorLog, logError, pendingUpload } from '../errorLog'
-import { syncErrorLog } from './errorSync'
+import { startErrorUpload, syncErrorLog } from './errorSync'
 import { machineId, setLicenceServer, setMachineIdForTests, setPublicKeyForTests } from './licence'
 import { signLicence } from './licenceSign'
 import { setCurrent } from './session'
@@ -79,5 +79,48 @@ describe('error log upload', () => {
     for (let i = 0; i < 120; i++) logError('ipc', `ch:${i}`, new TypeError('m' + i)) // different places = different problems
     expect(await syncErrorLog()).toEqual({ sent: 120 })
     expect(sent.map((s) => s.body.entries.length)).toEqual([50, 50, 20])
+  })
+
+  describe('automatic upload whenever the PC is online', () => {
+    afterEach(() => { vi.useRealTimers() })
+
+    it('sends a new error about 10 seconds after it happens, and many in a row together', async () => {
+      vi.useFakeTimers()
+      activate('cloud'); server()
+      const stop = startErrorUpload(() => true)
+      logError('ipc', 'a:b', new TypeError('one'))
+      logError('ipc', 'c:d', new TypeError('two'))
+      expect(sent).toHaveLength(0)
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(sent).toHaveLength(1)
+      expect(sent[0]!.body.entries.map((e) => e.where)).toEqual(['a:b', 'c:d'])
+      stop()
+    })
+
+    it('without internet nothing is tried, and the waiting errors go within 5 minutes of the internet coming back', async () => {
+      vi.useFakeTimers()
+      activate('cloud'); server()
+      let online = false
+      const stop = startErrorUpload(() => online)
+      logError('ipc', 'a:b', new TypeError('one'))
+      await vi.advanceTimersByTimeAsync(10 * 60_000)
+      expect(vi.mocked(fetch)).not.toHaveBeenCalled()
+      expect(pendingUpload()).toHaveLength(1)
+      online = true
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+      expect(sent).toHaveLength(1)
+      expect(pendingUpload()).toHaveLength(0)
+      stop()
+    })
+
+    it('an offline shop (data on this PC only) is never uploaded, even when the PC has internet', async () => {
+      vi.useFakeTimers()
+      activate('local'); server()
+      const stop = startErrorUpload(() => true)
+      logError('ipc', 'a:b', new TypeError('one'))
+      await vi.advanceTimersByTimeAsync(10 * 60_000)
+      expect(vi.mocked(fetch)).not.toHaveBeenCalled()
+      stop()
+    })
   })
 })

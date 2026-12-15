@@ -51,6 +51,10 @@ export function initErrorLog(folder: string, appVersion: string): void {
 
 export const logFolder = (): string => dir
 
+/** Something to do after a new entry has been written (the upload to MARS is planned then). Set once at start. */
+let onNewEntry: (() => void) | null = null
+export const setOnNewEntry = (f: (() => void) | null): void => { onNewEntry = f }
+
 /** Takes personal details out of a text: 10-digit numbers (mobiles), e-mail addresses, the Windows user name in paths. */
 export function scrub(text: string): string {
   return String(text ?? '')
@@ -100,6 +104,7 @@ export function logError(source: ErrorSource, where: string, err: unknown): { co
   last = Math.max(last + 1, Date.now() * 1000)
   const entry: ErrorEntry = { seq: last, id: randomBytes(8).toString('hex'), code, at: new Date().toISOString(), source, where: scrub(where).slice(0, 80), message, stack, version, fingerprint }
   writeEntry(entry)
+  try { onNewEntry?.() } catch { /* never breaks the shop */ }
   return { code, entry }
 }
 
