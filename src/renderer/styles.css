@@ -707,3 +707,9 @@ button.cname{border:0;background:none;padding:0;text-align:left;font-weight:800;
 .tw td .partbtns{margin-left:8px}
 .tw td:first-child,.tw td:nth-child(2){white-space:nowrap}
 .chiplist{background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none}
+/* dialog scrollbar: slim, rounded and kept clear of the card's curved corners */
+.modal::-webkit-scrollbar{width:14px}
+.modal::-webkit-scrollbar-track{background:transparent;margin:24px 0}
+.modal::-webkit-scrollbar-thumb{background:rgba(110,118,135,.45);border:4px solid transparent;background-clip:padding-box;border-radius:999px}
+.modal::-webkit-scrollbar-thumb:hover{background:rgba(110,118,135,.7);border:4px solid transparent;background-clip:padding-box}
+.modal::-webkit-scrollbar-button{display:none;width:0;height:0}
