@@ -67,6 +67,7 @@ const api = {
     removePhoto: (productId: string, colour: string) => call<void>('cat:removePhoto', productId, colour),
     addVariants: (productId: string, input: { colours: string[]; sizes: string[]; opening?: Record<string, number> }) => call<{ variantIds: string[] }>('cat:addVariants', productId, input),
     renamePart: (productId: string, kind: 'colour' | 'size', from: string, to: string) => call<void>('cat:renamePart', productId, kind, from, to),
+    removePart: (productId: string, kind: 'colour' | 'size', value: string) => call<{ how: 'deleted' | 'hidden'; items: number }>('cat:removePart', productId, kind, value),
     colourShades: () => call<Record<string, string>>('cat:colourShades'),
     saveColourShade: (name: string, hex: string) => call<Record<string, string>>('cat:saveColourShade', name, hex),
     savePhoto: (jpeg: Uint8Array) => call<{ file: string; dataUrl: string }>('photo:save', jpeg),

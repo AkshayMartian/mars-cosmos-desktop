@@ -55,12 +55,12 @@ export function listProducts(q = '', categoryId = '', archived = false): Product
               v.size,v.colour,v.mrp,v.cost,v.min_stock AS minStock,COALESCE(s.qty,0) AS stock
        FROM products p
        JOIN categories c ON c.id=p.category_id
-       JOIN variants v ON v.product_id=p.id
+       JOIN variants v ON v.product_id=p.id AND v.active=1
        LEFT JOIN v_stock s ON s.variant_id=v.id
        WHERE p.active=? AND c.is_service=0
          AND (?='' OR p.category_id=?)
-         AND (p.id IN (SELECT x.id FROM products x JOIN categories xc ON xc.id=x.category_id JOIN variants xv ON xv.product_id=x.id WHERE ${m.sql})
-           OR p.id IN (SELECT product_id FROM variants WHERE barcode=? OR brand_barcode=?))
+         AND (p.id IN (SELECT x.id FROM products x JOIN categories xc ON xc.id=x.category_id JOIN variants xv ON xv.product_id=x.id AND xv.active=1 WHERE ${m.sql})
+           OR p.id IN (SELECT product_id FROM variants WHERE active=1 AND (barcode=? OR brand_barcode=?)))
        ORDER BY p.name, v.rowid`
     )
     .all(archived ? 0 : 1, categoryId, categoryId, ...m.args, exact, exact) as {
@@ -98,7 +98,7 @@ export function getProduct(id: string): ProductDetail {
     .prepare(
       `SELECT v.id,v.product_id AS productId,v.size,v.colour,v.barcode,v.brand_barcode AS brandBarcode,
               v.mrp,v.sale_price AS salePrice,v.cost,v.min_stock AS minStock,COALESCE(s.qty,0) AS stock
-       FROM variants v LEFT JOIN v_stock s ON s.variant_id=v.id WHERE v.product_id=? ORDER BY v.rowid`
+       FROM variants v LEFT JOIN v_stock s ON s.variant_id=v.id WHERE v.product_id=? AND v.active=1 ORDER BY v.rowid`
     )
     .all(id) as VariantDto[]
   return { ...p, variants }
@@ -373,7 +373,7 @@ export function addVariants(productId: string, input: { colours: string[]; sizes
   const actor = requireRole('owner', 'manager')
   const db = getDb()
   if (!db.prepare('SELECT 1 FROM products WHERE id=?').get(productId)) throw new Error('Product not found.')
-  const have = db.prepare('SELECT colour,size,mrp,sale_price AS sale,cost FROM variants WHERE product_id=? ORDER BY rowid').all(productId) as { colour: string; size: string; mrp: number; sale: number; cost: number }[]
+  const have = db.prepare('SELECT colour,size,mrp,sale_price AS sale,cost FROM variants WHERE product_id=? AND active=1 ORDER BY rowid').all(productId) as { colour: string; size: string; mrp: number; sale: number; cost: number }[]
   if (!have.length) throw new Error('This product has no items to copy the prices from.')
   const addC = clean(input.colours ?? []), addS = clean(input.sizes ?? [])
   if (!addC.length && !addS.length) throw new Error('Enter a colour or a size to add.')
@@ -384,16 +384,30 @@ export function addVariants(productId: string, input: { colours: string[]; sizes
   const sizes = merge([...new Set(have.map((v) => v.size))], addS)
   const spelled = (list: string[], t: string): string => list.find((o) => samePart(o, t)) ?? t
   const made: { colour: string; size: string; mrp: number; sale: number; cost: number; qty: number }[] = []
+  // items hidden earlier (removed colour or size) come back instead of being made twice
+  const hidden = db.prepare('SELECT id,colour,size FROM variants WHERE product_id=? AND active=0').all(productId) as { id: string; colour: string; size: string }[]
+  const back: { id: string; qty: number }[] = []
   for (const colour of colours) for (const size of sizes) {
     if (have.some((v) => samePart(v.colour, colour) && samePart(v.size, size))) continue
+    const typed0 = Object.entries(input.opening ?? {}).find(([k]) => { const [c, s] = k.split('|'); return samePart(c ?? '', colour) && samePart(s ?? '', size) })
+    const old = hidden.find((v) => samePart(v.colour, colour) && samePart(v.size, size))
+    if (old) { back.push({ id: old.id, qty: Math.max(0, Math.floor(Number(typed0?.[1] ?? 0)) || 0) }); continue }
     const like = have.find((v) => samePart(v.colour, colour)) ?? have.find((v) => samePart(v.size, size)) ?? have[0]!
     const typed = Object.entries(input.opening ?? {}).find(([k]) => { const [c, s] = k.split('|'); return samePart(c ?? '', colour) && samePart(s ?? '', size) })
     made.push({ colour: spelled(colours, colour), size: spelled(sizes, size), mrp: like.mrp, sale: like.sale, cost: like.cost, qty: Math.max(0, Math.floor(Number(typed?.[1] ?? 0)) || 0) })
   }
-  if (!made.length) throw new Error('This product already has every colour and size you typed.')
+  if (!made.length && !back.length) throw new Error('This product already has every colour and size you typed.')
   const at = new Date().toISOString()
   const variantIds: string[] = []
   db.transaction(() => {
+    for (const b of back) {
+      db.prepare('UPDATE variants SET active=1 WHERE id=?').run(b.id)
+      variantIds.push(b.id)
+      if (b.qty > 0) {
+        addMove({ variantId: b.id, qty: b.qty, type: 'opening', ref: 'product', reason: 'Opening stock', staffId: actor.id, at })
+        receiveBunches(b.id, b.qty, null, { staffId: actor.id, ref: 'opening stock', at })
+      }
+    }
     const ins = db.prepare('INSERT INTO variants (id,product_id,size,colour,barcode,mrp,sale_price,cost) VALUES (?,?,?,?,?,?,?,?)')
     for (const v of made) {
       const vid = randomUUID()
@@ -432,6 +446,42 @@ export function renameVariantPart(productId: string, kind: 'colour' | 'size', fr
   })()
 }
 
+/**
+ * Removes one colour or one size from a product (Edit product → ✕). Needs at least one colour and one size left, and no stock in the
+ * items going: take the pieces out first. Items nothing was ever recorded for are deleted for good; the others are only hidden (they disappear from
+ * billing, stock and this product, while old bills, reports and stock history stay complete). Adding the same colour or size again brings the hidden items back.
+ */
+export function removeVariantPart(productId: string, kind: 'colour' | 'size', value: string): { how: 'deleted' | 'hidden'; items: number } {
+  const actor = requireRole('owner', 'manager')
+  const db = getDb()
+  if (kind !== 'colour' && kind !== 'size') throw new Error('Choose a colour or a size.')
+  const col = kind === 'colour' ? 'colour' : 'size' // fixed words, never user text
+  const all = db.prepare('SELECT id,colour,size FROM variants WHERE product_id=? AND active=1').all(productId) as { id: string; colour: string; size: string }[]
+  if (!db.prepare('SELECT 1 FROM products WHERE id=?').get(productId)) throw new Error('Product not found.')
+  const going = all.filter((v) => v[col] === value)
+  if (!going.length) throw new Error(`This product has no ${kind} "${value}".`)
+  if (going.length === all.length) throw new Error(`A product needs at least one ${kind}. To remove the whole product, archive or delete it.`)
+  const vids = going.map((v) => v.id)
+  const inV = vids.map(() => '?').join(',')
+  const stock = (db.prepare(`SELECT COALESCE(SUM(qty),0) AS n FROM stock_moves WHERE variant_id IN (${inV})`).get(...vids) as { n: number }).n
+  if (stock !== 0) throw new Error(`${value} still has ${stock} ${Math.abs(stock) === 1 ? 'piece' : 'pieces'} in stock. Take them out first (Stock → Stock out), then remove it.`)
+  const { history, purchases } = variantHistory(vids)
+  const photo = kind === 'colour' ? (db.prepare('SELECT file_path AS f FROM product_photos WHERE product_id=? AND colour=?').get(productId, value) as { f: string } | undefined)?.f : undefined
+  let photoGone = false
+  db.transaction(() => {
+    if (history) db.prepare(`UPDATE variants SET active=0 WHERE id IN (${inV})`).run(...vids)
+    else {
+      wipeVariantRecords(vids, purchases)
+      db.prepare(`DELETE FROM variants WHERE id IN (${inV})`).run(...vids)
+      // the colour's photo goes with its last item (hidden items keep it, for when the colour comes back)
+      if (kind === 'colour' && !db.prepare('SELECT 1 FROM variants WHERE product_id=? AND colour=?').get(productId, value)) { db.prepare('DELETE FROM product_photos WHERE product_id=? AND colour=?').run(productId, value); photoGone = true }
+    }
+    audit(actor.id, 'product_part_remove', { id: productId, kind, value, how: history ? 'hidden' : 'deleted', items: vids.length })
+  })()
+  if (photoGone && photo && !fileStillUsed(photo)) removeFile(photo)
+  return { how: history ? 'hidden' : 'deleted', items: vids.length }
+}
+
 export function setBrandBarcode(variantId: string, code: string): void {
   const actor = requireRole('owner', 'manager', 'store')
   const c = code.trim() || null
@@ -454,15 +504,15 @@ export function archiveProduct(id: string): void {
  * return, no stock-out or count, no stock-in other than the supplier purchase made with the opening stock, no piece sold or moved).
  * Anything with history is refused: archive it instead, so bills and reports stay complete.
  */
-export function deleteProduct(id: string): void {
-  const actor = requireRole('owner', 'manager')
+/**
+ * Whether anything is recorded against these items besides their opening stock: a bill, a stock-out, a count, any stock move other than
+ * the opening stock, a piece that left the shop, or a supplier purchase that also holds other items. `purchases` = the stock-ins that hold only these items
+ * (the opening-stock purchase made in Add product), which go with them.
+ */
+function variantHistory(vids: string[]): { history: boolean; purchases: string[] } {
   const db = getDb()
-  const p = db.prepare('SELECT name FROM products WHERE id=?').get(id) as { name: string } | undefined
-  if (!p) throw new Error('Product not found.')
-  const vids = (db.prepare('SELECT id FROM variants WHERE product_id=?').all(id) as { id: string }[]).map((v) => v.id)
   const inV = vids.length ? vids.map(() => '?').join(',') : "''"
   const count = (sql: string): number => (db.prepare(sql).get(...vids) as { n: number }).n
-  // a stock-in that holds only this product's lines is the opening-stock purchase made in Add product: it goes with the product
   const purchases = (db.prepare(`SELECT DISTINCT purchase_id AS id FROM purchase_lines WHERE variant_id IN (${inV})`).all(...vids) as { id: string }[]).map((r) => r.id)
   const shared = purchases.some((pid) => (db.prepare(`SELECT COUNT(*) AS n FROM purchase_lines WHERE purchase_id=? AND variant_id NOT IN (${inV})`).get(pid, ...vids) as { n: number }).n > 0)
   const history =
@@ -472,18 +522,34 @@ export function deleteProduct(id: string): void {
     count(`SELECT COUNT(*) AS n FROM stock_moves WHERE variant_id IN (${inV}) AND type<>'opening'`) > 0 ||
     count(`SELECT COUNT(*) AS n FROM pieces WHERE variant_id IN (${inV}) AND status<>'in_stock'`) > 0 ||
     shared
+  return { history, purchases }
+}
+
+/** Deletes what is recorded for items with no history (see variantHistory), the items themselves excepted. Call inside a transaction. */
+function wipeVariantRecords(vids: string[], purchases: string[]): void {
+  if (!vids.length) return
+  const db = getDb()
+  const inV = vids.map(() => '?').join(',')
+  db.prepare(`DELETE FROM piece_events WHERE piece_id IN (SELECT id FROM pieces WHERE variant_id IN (${inV}))`).run(...vids)
+  db.prepare(`DELETE FROM pieces WHERE variant_id IN (${inV})`).run(...vids)
+  db.prepare(`DELETE FROM bunches WHERE variant_id IN (${inV})`).run(...vids)
+  db.prepare(`DELETE FROM stock_moves WHERE variant_id IN (${inV})`).run(...vids)
+  db.prepare(`DELETE FROM purchase_lines WHERE variant_id IN (${inV})`).run(...vids)
+  for (const pid of purchases) db.prepare('DELETE FROM purchases WHERE id=?').run(pid)
+}
+
+export function deleteProduct(id: string): void {
+  const actor = requireRole('owner', 'manager')
+  const db = getDb()
+  const p = db.prepare('SELECT name FROM products WHERE id=?').get(id) as { name: string } | undefined
+  if (!p) throw new Error('Product not found.')
+  const vids = (db.prepare('SELECT id FROM variants WHERE product_id=?').all(id) as { id: string }[]).map((v) => v.id)
+  const { history, purchases } = variantHistory(vids)
   if (history) throw new Error(`${p.name} has bills or stock records, so it cannot be deleted without breaking your history. Archive it instead: it is hidden from billing and stock.`)
   const files = (db.prepare('SELECT file_path AS f FROM product_photos WHERE product_id=?').all(id) as { f: string }[]).map((r) => r.f)
   const billFiles = purchases.map((pid) => (db.prepare('SELECT bill_file AS f FROM purchases WHERE id=?').get(pid) as { f: string | null } | undefined)?.f).filter((f): f is string => !!f)
   db.transaction(() => {
-    if (vids.length) {
-      db.prepare(`DELETE FROM piece_events WHERE piece_id IN (SELECT id FROM pieces WHERE variant_id IN (${inV}))`).run(...vids)
-      db.prepare(`DELETE FROM pieces WHERE variant_id IN (${inV})`).run(...vids)
-      db.prepare(`DELETE FROM bunches WHERE variant_id IN (${inV})`).run(...vids)
-      db.prepare(`DELETE FROM stock_moves WHERE variant_id IN (${inV})`).run(...vids)
-      db.prepare(`DELETE FROM purchase_lines WHERE variant_id IN (${inV})`).run(...vids)
-      for (const pid of purchases) db.prepare('DELETE FROM purchases WHERE id=?').run(pid)
-    }
+    wipeVariantRecords(vids, purchases)
     db.prepare('DELETE FROM product_photos WHERE product_id=?').run(id)
     db.prepare('DELETE FROM variants WHERE product_id=?').run(id)
     db.prepare('DELETE FROM products WHERE id=?').run(id)

@@ -4,7 +4,9 @@ import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { getDb, openDb } from '../db'
 import { setPhotoDir } from '../photoStore'
-import { addVariants, createProduct, getProduct, listCategories, renameVariantPart, updatePrices, updateProduct } from './catalogue'
+import { sellableSearch as searchSellable } from './billing'
+import { addVariants, createProduct, getProduct, listCategories, removeVariantPart, renameVariantPart, updatePrices, updateProduct } from './catalogue'
+import { addMove } from './stock'
 import { setCurrent } from './session'
 
 const as = (role: string) => setCurrent((getDb().prepare('SELECT id FROM staff WHERE role=?').get(role) as { id: string }).id)
@@ -117,5 +119,85 @@ describe('edit GST, discount and cost of a product that exists', () => {
     as('cashier')
     getDb().prepare('UPDATE staff SET can_change_price=1 WHERE role=?').run('cashier')
     expect(() => updatePrices(v.id, v.mrp, v.salePrice, 1)).toThrow('change the cost')
+  })
+})
+
+describe('remove a colour or size from a product', () => {
+  const staffId = () => (getDb().prepare("SELECT id FROM staff WHERE role='owner'").get() as { id: string }).id
+  const sold = (id: string, colour: string, size: string) => { // a sale and a stock-out leave history, with 0 in stock
+    const v = getProduct(id).variants.find((x) => x.colour === colour && x.size === size)!
+    if (v.stock > 0) addMove({ variantId: v.id, qty: -v.stock, type: 'sale', ref: 'bill', staffId: staffId() })
+    else addMove({ variantId: v.id, qty: 0, type: 'adjust', staffId: staffId() })
+    return v.id
+  }
+
+  it('deletes a colour for good when nothing was recorded for it, and keeps a colour that stays', () => {
+    as('owner')
+    const id = make()
+    addVariants(id, { colours: ['Red'], sizes: [] })
+    const before = getDb().prepare('SELECT COUNT(*) AS n FROM variants').get() as { n: number }
+    expect(removeVariantPart(id, 'colour', 'Red')).toEqual({ how: 'deleted', items: 2 })
+    expect(getProduct(id).variants.map((v) => `${v.colour}|${v.size}`)).toEqual(['Blue|M', 'Blue|L'])
+    expect((getDb().prepare('SELECT COUNT(*) AS n FROM variants').get() as { n: number }).n).toBe(before.n - 2)
+    expect(stockOf(id, 'Blue', 'M')).toBe(4)
+  })
+
+  it('deletes a size from every colour', () => {
+    as('owner')
+    const id = make()
+    addVariants(id, { colours: ['Red'], sizes: [] })
+    expect(removeVariantPart(id, 'size', 'L')).toEqual({ how: 'deleted', items: 2 })
+    expect(getProduct(id).variants.map((v) => `${v.colour}|${v.size}`)).toEqual(['Blue|M', 'Red|M'])
+  })
+
+  it('only hides an item that has a history, and the old record stays; adding it again brings the same item back', () => {
+    as('owner')
+    const id = make()
+    addVariants(id, { colours: ['Red'], sizes: [] })
+    const redM = sold(id, 'Red', 'M')
+    expect(removeVariantPart(id, 'colour', 'Red')).toEqual({ how: 'hidden', items: 2 })
+    expect(getProduct(id).variants.every((v) => v.colour === 'Blue')).toBe(true)
+    expect(getDb().prepare('SELECT active FROM variants WHERE id=?').get(redM)).toEqual({ active: 0 }) // still in the database: old bills keep their item
+    expect(getDb().prepare('SELECT COUNT(*) AS n FROM stock_moves WHERE variant_id=?').get(redM)).toEqual({ n: 1 })
+    const back = addVariants(id, { colours: ['red'], sizes: [] }) // other capitals count as the same
+    expect(back.variantIds).toContain(redM)
+    expect(getProduct(id).variants).toHaveLength(4)
+    expect(getDb().prepare("SELECT COUNT(*) AS n FROM variants WHERE colour='Red'").get()).toEqual({ n: 2 }) // no duplicate items
+  })
+
+  it('refuses while the colour still has stock, and refuses the last colour or size', () => {
+    as('owner')
+    const id = make() // Blue: M 4, L 0
+    addVariants(id, { colours: ['Red'], sizes: [], opening: { 'Red|M': 3 } })
+    expect(() => removeVariantPart(id, 'colour', 'Red')).toThrow(/3 pieces in stock/)
+    expect(() => removeVariantPart(id, 'colour', 'Blue')).toThrow(/4 pieces in stock/)
+    expect(() => removeVariantPart(id, 'size', 'M')).toThrow(/pieces in stock/)
+    sold(id, 'Red', 'M')
+    expect(removeVariantPart(id, 'colour', 'Red').how).toBe('hidden')
+    expect(() => removeVariantPart(id, 'colour', 'Blue')).toThrow(/at least one colour/)
+    removeVariantPart(id, 'size', 'L')
+    expect(() => removeVariantPart(id, 'size', 'M')).toThrow(/at least one size/)
+    expect(getProduct(id).variants.map((v) => `${v.colour}|${v.size}`)).toEqual(['Blue|M'])
+  })
+
+  it('is for the owner and manager, and says when the colour is not on the product', () => {
+    as('owner')
+    const id = make()
+    addVariants(id, { colours: ['Red'], sizes: [] })
+    expect(() => removeVariantPart(id, 'colour', 'Green')).toThrow('has no colour "Green"')
+    as('cashier')
+    expect(() => removeVariantPart(id, 'colour', 'Red')).toThrow()
+  })
+
+  it('hidden items are not sold, searched or counted any more', () => {
+    as('owner')
+    const id = make()
+    addVariants(id, { colours: ['Red'], sizes: [] })
+    sold(id, 'Red', 'M'); sold(id, 'Red', 'L')
+    const code = getDb().prepare("SELECT barcode FROM variants WHERE colour='Red' AND size='M'").get() as { barcode: string }
+    expect(searchSellable(code.barcode).length).toBe(1)
+    removeVariantPart(id, 'colour', 'Red')
+    expect(searchSellable(code.barcode)).toEqual([])
+    expect(searchSellable('Polo').every((v) => v.colour === 'Blue')).toBe(true)
   })
 })

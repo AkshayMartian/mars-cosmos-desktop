@@ -334,5 +334,12 @@ CREATE TABLE error_log (
 );
 CREATE INDEX ix_error_log_up ON error_log(uploaded, seq);
 `
+  },
+  {
+    // a colour or size removed from a product that already has bills or stock records is hidden, not deleted: 0 = hidden from billing, stock and the product
+    version: 18,
+    sql: /* sql */ `
+ALTER TABLE variants ADD COLUMN active INTEGER NOT NULL DEFAULT 1;
+`
   }
 ]

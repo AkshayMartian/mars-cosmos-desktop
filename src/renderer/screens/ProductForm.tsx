@@ -328,6 +328,25 @@ function RenameModal({ productId, kind, from, onClose, onSaved }: { productId: s
   )
 }
 
+/** Edit product → ✕ beside a colour or size: removes every item of it (deleted for good, or hidden when bills or stock records exist). */
+function RemovePartModal({ productId, kind, value, onClose, onDone }: { productId: string; kind: 'colour' | 'size'; value: string; onClose: () => void; onDone: (text: string) => void }) {
+  const { run, node } = useMsg()
+  const go = async () => {
+    const r = await run(() => window.api.catalogue.removePart(productId, kind, value))
+    if (r) onDone(r.how === 'deleted' ? `${value} removed from this product.` : `${value} removed from this product. It is kept in old bills and reports. Add it again to bring it back.`)
+  }
+  return (
+    <Modal title={`Remove the ${kind} “${value}”?`} onClose={onClose}>
+      {node}
+      <p style={{ margin: 0 }}>Every item of “{value}” on this product is removed from billing, stock and the product list. Bills already made, reports and stock history stay as they are. The {kind} must have no pieces in stock.</p>
+      <div className="mfoot">
+        <button className="btn" onClick={onClose}>Keep</button>
+        <button className="btn danger" onClick={() => void go()}>Remove</button>
+      </div>
+    </Modal>
+  )
+}
+
 export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: boolean; onDone: (notice?: string, stickers?: string[]) => void }) {
   const [p, setP] = useState<ProductDetail | null>(null)
   const [cats, setCats] = useState<CategoryDto[]>([])
@@ -347,6 +366,7 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
   const [gstEdit, setGstEdit] = useState<{ on: boolean; val: string } | null>(null)
   const [discEdit, setDiscEdit] = useState<{ kind: DiscountKind; val: string } | null>(null)
   const [renaming, setRenaming] = useState<{ kind: 'colour' | 'size'; from: string } | null>(null)
+  const [removing, setRemoving] = useState<{ kind: 'colour' | 'size'; value: string } | null>(null)
   const { run, attempt, setMsg, node } = useMsg()
 
   const load = useCallback(async () => {
@@ -430,6 +450,7 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
       {saved && <SavedPopup text="Product saved" onClose={() => onDone()} />}
       {addOpen && <AddPartsModal p={p} onClose={() => setAddOpen(false)} onSaved={(text) => { setAddOpen(false); setMsg({ ok: true, text }); void load() }} />}
       {renaming && <RenameModal productId={id} kind={renaming.kind} from={renaming.from} onClose={() => setRenaming(null)} onSaved={(text) => { setRenaming(null); setMsg({ ok: true, text }); void load() }} />}
+      {removing && <RemovePartModal productId={id} kind={removing.kind} value={removing.value} onClose={() => setRemoving(null)} onDone={(text) => { setRemoving(null); setMsg({ ok: true, text }); void load() }} />}
       <div ref={topRef}>{node}</div>
       {!p.active && <div className="banner">This product is archived: it is hidden from the product list, billing and stock. Click Restore to bring it back.</div>}
       {confirmArchive && (
@@ -503,8 +524,8 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
               <tbody>
                 {p.variants.map((v, i) => (
                   <tr key={v.id}>
-                    <td>{colourLabel(v.colour)}{canEdit && p.variants.findIndex((x) => x.colour === v.colour) === i && <button type="button" className="btn sm" style={{ marginLeft: 6 }} title="Rename this colour" aria-label={`Rename colour ${v.colour}`} onClick={() => setRenaming({ kind: 'colour', from: v.colour })}>✎</button>}</td>
-                    <td>{v.size}{canEdit && p.variants.findIndex((x) => x.size === v.size) === i && <button type="button" className="btn sm" style={{ marginLeft: 6 }} title="Rename this size" aria-label={`Rename size ${v.size}`} onClick={() => setRenaming({ kind: 'size', from: v.size })}>✎</button>}</td><td className="mono">{v.barcode}</td>
+                    <td>{colourLabel(v.colour)}{canEdit && p.variants.findIndex((x) => x.colour === v.colour) === i && <span className="partbtns"><button type="button" className="btn sm" title="Rename this colour" aria-label={`Rename colour ${v.colour}`} onClick={() => setRenaming({ kind: 'colour', from: v.colour })}>✎</button>{<button type="button" className="btn sm" title="Remove this colour" aria-label={`Remove colour ${v.colour}`} onClick={() => setRemoving({ kind: 'colour', value: v.colour })}>✕</button>}</span>}</td>
+                    <td>{v.size}{canEdit && p.variants.findIndex((x) => x.size === v.size) === i && <span className="partbtns"><button type="button" className="btn sm" title="Rename this size" aria-label={`Rename size ${v.size}`} onClick={() => setRenaming({ kind: 'size', from: v.size })}>✎</button>{<button type="button" className="btn sm" title="Remove this size" aria-label={`Remove size ${v.size}`} onClick={() => setRemoving({ kind: 'size', value: v.size })}>✕</button>}</span>}</td><td className="mono">{v.barcode}</td>
                     <td className="r num">{v.stock}</td>
                     <td><input type="number" style={{ width: 110 }} aria-label="MRP" disabled={!canEdit} value={prices[v.id]?.mrp ?? ''} onChange={(e) => setPrices({ ...prices, [v.id]: { ...prices[v.id]!, mrp: e.target.value } })} /></td>
                     <td><input type="number" style={{ width: 110 }} aria-label="Sale price" disabled={!canEdit} value={prices[v.id]?.sale ?? ''} onChange={(e) => setPrices({ ...prices, [v.id]: { ...prices[v.id]!, sale: e.target.value } })} /></td>

@@ -95,10 +95,10 @@ export function sellableSearch(q: string): SellableVariant[] {
   q = q.trim()
   if (!q) return []
   const db = getDb()
-  const exact = db.prepare(`${SELL} AND (v.barcode=? OR v.brand_barcode=?)`).all(q, q) as SellRow[]
+  const exact = db.prepare(`${SELL} AND v.active=1 AND (v.barcode=? OR v.brand_barcode=?)`).all(q, q) as SellRow[]
   if (exact.length) return exact.map(toSellable)
   const m = likeAll(q, ['p.name', 'p.internal_name', 'p.brand', 'c.name', 'v.colour', 'v.size', 'v.barcode'])
-  return (db.prepare(`${SELL} AND ${m.sql} ORDER BY p.name, v.rowid LIMIT 8`).all(...m.args) as SellRow[]).map(toSellable)
+  return (db.prepare(`${SELL} AND v.active=1 AND ${m.sql} ORDER BY p.name, v.rowid LIMIT 8`).all(...m.args) as SellRow[]).map(toSellable)
 }
 
 /** Names of archived products that match what was typed, so the screen can say "it is archived" instead of "not found". */

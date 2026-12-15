@@ -65,7 +65,7 @@ export function searchVariants(q: string): VariantSearchRow[] {
   q = q.trim()
   if (!q) return []
   const db = getDb()
-  const exact = db.prepare(`${SEARCH_SELECT} AND (v.barcode=? OR v.brand_barcode=?)`).all(q, q) as SearchRaw[]
+  const exact = db.prepare(`${SEARCH_SELECT} AND v.active=1 AND (v.barcode=? OR v.brand_barcode=?)`).all(q, q) as SearchRaw[]
   if (exact.length) return exact.map(toSearchRow)
   const sticker = resolveSticker(q) // the label on a piece: barcode and serial number together
   if (sticker) {
@@ -73,7 +73,7 @@ export function searchVariants(q: string): VariantSearchRow[] {
     if (row) return [toSearchRow(row)]
   }
   const m = likeAll(q, ['p.name', 'p.internal_name', 'p.brand', 'c.name', 'v.colour', 'v.size', 'v.barcode'])
-  return (db.prepare(`${SEARCH_SELECT} AND ${m.sql} ORDER BY p.name, v.rowid LIMIT 60`).all(...m.args) as SearchRaw[]).map(toSearchRow)
+  return (db.prepare(`${SEARCH_SELECT} AND v.active=1 AND ${m.sql} ORDER BY p.name, v.rowid LIMIT 60`).all(...m.args) as SearchRaw[]).map(toSearchRow)
 }
 
 export function stockLevels(q = '', lowOnly = false): StockRow[] {
@@ -83,7 +83,7 @@ export function stockLevels(q = '', lowOnly = false): StockRow[] {
       `SELECT v.id AS variantId,p.name,v.colour,v.size,v.barcode,COALESCE(s.qty,0) AS qty,v.min_stock AS minStock,v.cost,p.track_serials AS tracked
        FROM variants v JOIN products p ON p.id=v.product_id JOIN categories c ON c.id=p.category_id
        LEFT JOIN v_stock s ON s.variant_id=v.id
-       WHERE p.active=1 AND c.is_service=0
+       WHERE p.active=1 AND v.active=1 AND c.is_service=0
          AND ${m.sql}
          AND (?=0 OR COALESCE(s.qty,0)<=v.min_stock)
        ORDER BY p.name, v.rowid`
@@ -407,7 +407,7 @@ export function startCount(): CountDto {
     db.prepare(
       `INSERT INTO stock_count_lines (count_id,variant_id,system_qty,counted_qty)
        SELECT ?,v.id,COALESCE(s.qty,0),0 FROM variants v JOIN products p ON p.id=v.product_id JOIN categories c ON c.id=p.category_id
-       LEFT JOIN v_stock s ON s.variant_id=v.id WHERE p.active=1 AND c.is_service=0`
+       LEFT JOIN v_stock s ON s.variant_id=v.id WHERE p.active=1 AND v.active=1 AND c.is_service=0`
     ).run(id)
     audit(actor.id, 'count_start', { id })
   })()

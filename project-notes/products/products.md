@@ -168,6 +168,12 @@ IPC result `{ ok:true, data }` / `{ ok:false, error:"message" }`. Roles listed p
 - **Errors:** `Enter the colour.` / `Enter the size.` · `This product has no colour "Pink".` · `This product already has the colour "Blue".` (merging is refused: they are different items with their own stock) · role error.
 - **Tables written:** `variants`, `product_photos` (colour), `audit_log` (`product_part_rename`).
 
+### `window.api.catalogue.removePart(productId, kind, value)` · `cat:removePart`
+- **Called from:** Edit product → ✕ beside a colour or size (shown only while the product has more than one colour, or more than one size). **Roles:** owner, manager. **Request:** `{ "productId":"0123…","kind":"size","value":"XL" }` (`kind` is `colour` or `size`) · **Response:** `{ "how":"deleted","items":2 }` (`how` is `deleted` or `hidden`).
+- **Rule:** every item (size × colour) of that colour or size goes. Items with nothing recorded against them (no bill, stock-out, count, stock move other than opening stock, piece sold, or shared supplier purchase) are **deleted for good** (with their opening-stock records, and the colour's photo when no item of the colour is left). Items with a history are only **hidden** (`variants.active=0`): they disappear from billing, stock, counts, the product list and the product, while old bills, reports and stock history stay complete. Adding the same colour or size again (`cat:addVariants`) brings the hidden items back, same barcode.
+- **Errors:** `This product has no colour "Pink".` · `A product needs at least one colour. To remove the whole product, archive or delete it.` (or size) · `Red still has 3 pieces in stock. Take them out first (Stock → Stock out), then remove it.` · role error.
+- **Tables written:** `variants`, `stock_moves`, `pieces`, `piece_events`, `bunches`, `purchase_lines`, `purchases`, `product_photos` (only when deleting), `audit_log` (`product_part_remove`).
+
 ### `window.api.catalogue.brandBarcode(variantId, code)` · `cat:brandBarcode`
 - **Roles:** owner, manager, store. **Request:** `{ "variantId":"…","code":"8901234567890" }` (blank clears it) · **Response:** `null`.
 - **Errors:** `That barcode is already used by another item.` (checked against our barcode *and* other brand barcodes). **Tables written:** `variants`, `audit_log` (`brand_barcode`).
