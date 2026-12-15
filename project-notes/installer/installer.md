@@ -16,7 +16,7 @@
 ## 3. Planned rules
 
 - **App id / product name** `Mars Cosmos`; per-machine or per-user install to decide.
-- **The database must never be inside the install folder** and the uninstaller must not delete `%APPDATA%\mars-pos` (offer "keep my data").
+- **The database must never be inside the install folder** and the uninstaller removes `%APPDATA%\mars-pos` with everything else (one warning, default Yes; "No" keeps the data). An update never deletes it.
 - The packaged app must not need the dev-only environment (no `ELECTRON_RUN_AS_NODE`).
 - Before go-live: remove sample/demo data, check Content-Security-Policy in the packaged build.
 - Code signing and auto-update: later (SmartScreen will warn on an unsigned installer).

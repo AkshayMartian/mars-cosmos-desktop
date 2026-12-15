@@ -65,8 +65,8 @@ DELETE FROM backups WHERE id=?;
 | 2026-11-16 | Automatic backup at app start when the newest is over 24 hours old (`autoBackupIfDue`); clear message when the backup drive is missing; warning bar (owner, manager) when the newest backup is over 2 days old or none | uncommitted |
 | 2026-11-17 | The app also checks every hour while it stays open, so the daily backup happens even if it is never restarted | uncommitted |
 
-## Uninstall: "Also delete all shop data?"
-- The uninstaller (build/installer.nsh, customUnInstall) asks twice, default No. Never asked on an update (--updated) or a silent uninstall.
-- Yes: it starts the app with `--wipe-shop-data` and `MARS_UNINSTALL_WIPE=1` (both needed; src/main/wipe.ts). The app deletes the database wherever config.json puts it and every backup file listed in its `backups` table, then exits without opening a window. The uninstaller then removes `%APPDATA%\mars-pos` (photos, default backups, config).
+## Uninstall removes everything
+- The uninstaller (build/installer.nsh, customUnInstall) removes the program and all shop data. An interactive uninstall shows one warning, default **Yes** (No = remove only the program and keep the data); a silent uninstall deletes without asking. An update (--updated) never deletes anything.
+- Removing data: it starts the app with `--wipe-shop-data` and `MARS_UNINSTALL_WIPE=1` (both needed; src/main/wipe.ts). The app deletes the database wherever config.json puts it and every backup file listed in its `backups` table, then exits without opening a window. The uninstaller then removes `%APPDATA%\mars-pos` (photos, default backups, config, error logs), the same names under `%LOCALAPPDATA%`, and the error-log viewer's temporary profile (`%TEMP%\mars-logviewer`). DB Browser, its shortcuts and its list entry are removed too.
 - Not deleted: backup copies the owner made by hand, and the MARS cloud copy.
-- No: everything stays; a reinstall opens the same data, already activated.
+- No (interactive only): the data stays; a reinstall opens the same data, already activated.

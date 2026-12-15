@@ -36,31 +36,39 @@
   WriteRegDWORD HKCU "${DBB_KEY}" "EstimatedSize" 49800
 !macroend
 
-; Uninstall: ask whether to delete all shop data as well (default No).
-; Never asked, and never deleted, when a newer version is installing over this one (--updated) or the uninstall is silent.
+; Uninstall removes everything: the app, DB Browser, its shortcuts and list entry, and ALL shop data (database, photos, backups the app made,
+; settings, error logs, caches). The one exception is an update (a newer version installing over this one, --updated): that keeps everything.
+; An interactive uninstall shows one warning (default Yes, answer No to keep the data); a silent uninstall deletes without asking.
+; A copy saved in the MARS cloud, and files the owner copied by hand, are not touched.
 !macro customUnInstall
   ; DB Browser for SQLite lives in $INSTDIR\resources (removed with the app): remove its shortcuts too
   Delete "$DESKTOP\DB Browser for SQLite.lnk"
   Delete "$SMPROGRAMS\DB Browser for SQLite.lnk"
   DeleteRegKey HKCU "${DBB_KEY}"
-  ; a real uninstall (not an update) leaves reactivate.flag, so a reinstall asks for the activation key again; the data stays
   ${ifNot} ${isUpdated}
-    IfFileExists "$APPDATA\mars-pos\*.*" 0 marsNoData
-      FileOpen $0 "$APPDATA\mars-pos\reactivate.flag" w
-      FileClose $0
-    marsNoData:
-  ${endIf}
-  ${ifNot} ${isUpdated}
-  ${andIfNot} ${Silent}
-    MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Also delete all shop data?$\r$\n$\r$\nThis deletes sales, bills, products, stock, customers, staff, settings and the backups on this PC.$\r$\n$\r$\nChoose No to keep the data (for example to reinstall later). The activation key is asked for again after reinstalling." IDNO marsKeepData
-    MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "Are you sure? Deleted shop data cannot be recovered.$\r$\n$\r$\nA copy saved to the MARS cloud is not deleted." IDNO marsKeepData
-      ; the app deletes the database wherever it is (config.json can point elsewhere) and its backup files, then exits
+    StrCpy $1 "wipe"
+    ${ifNot} ${Silent}
+      MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON1 "Mars Cosmos will be removed together with ALL its data on this PC: sales, bills, products, stock, customers, staff, settings, photos, error logs and the backups saved on this PC.$\r$\n$\r$\nDeleted data cannot be recovered. A copy saved to the MARS cloud is not deleted.$\r$\n$\r$\nRemove everything?$\r$\n(Choose No to remove only the program and keep the data, for example to reinstall later.)" IDYES marsWipe
+      StrCpy $1 "keep"
+      marsWipe:
+    ${endIf}
+    ${if} $1 == "wipe"
+      ; the app deletes the database wherever it is (config.json can point elsewhere) and its backup files (a USB or second-disk folder too), then exits
       System::Call 'Kernel32::SetEnvironmentVariable(t "MARS_UNINSTALL_WIPE", t "1")'
       ExecWait '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" --wipe-shop-data'
       System::Call 'Kernel32::SetEnvironmentVariable(t "MARS_UNINSTALL_WIPE", t "")'
-      ; then the app data folder itself (photos, default backups, config, caches)
+      ; then the app data folder itself (photos, default backups, config, error logs, caches) and the error-log viewer's temporary profile
       RMDir /r "$APPDATA\mars-pos"
       RMDir /r "$APPDATA\${PRODUCT_FILENAME}"
-    marsKeepData:
+      RMDir /r "$LOCALAPPDATA\mars-pos"
+      RMDir /r "$LOCALAPPDATA\${PRODUCT_FILENAME}"
+      RMDir /r "$TEMP\mars-logviewer"
+    ${else}
+      ; data kept: a reinstall asks for the activation key again (reactivate.flag)
+      IfFileExists "$APPDATA\mars-pos\*.*" 0 marsNoData
+        FileOpen $0 "$APPDATA\mars-pos\reactivate.flag" w
+        FileClose $0
+      marsNoData:
+    ${endIf}
   ${endIf}
 !macroend
