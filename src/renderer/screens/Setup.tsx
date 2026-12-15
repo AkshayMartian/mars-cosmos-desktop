@@ -42,9 +42,9 @@ export function Setup({ onDone }: { onDone: () => void }) {
           : step === 3 ? <PrintersTab all={all} onSaved={(printers) => setAll({ ...all, printers })} />
           : step === 4 ? <OwnerPinStep />
           : <StaffTab />}
-        <div className="mfoot" style={{ justifyContent: 'space-between' }}>
+        <div className="mfoot">
+          {step < STEPS.length - 1 && <button className="btn" style={{ marginRight: 'auto' }} onClick={() => goStep(step + 1)}>Skip this step</button>}
           <button className="btn" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</button>
-          {step < STEPS.length - 1 && <button className="btn" style={{ marginLeft: 'auto' }} onClick={() => goStep(step + 1)}>Skip this step</button>}
           {step < STEPS.length - 1
             ? <button className="btn p" disabled={step === 0 && !named} title={step === 0 && !named ? 'Type the shop name and press Save first' : undefined} onClick={() => setStep(step + 1)}>Next</button>
             : <button className="btn p" onClick={() => void finish()}>Finish</button>}

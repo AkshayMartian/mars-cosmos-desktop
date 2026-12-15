@@ -156,7 +156,7 @@ function ForgotPin({ who, onBack }: { who: StaffPublic; onBack: (message?: strin
             <div className="sub">Needs internet. A link goes to the email MARS has for your shop.</div>
             <button className="btn lg" onClick={() => { setErr(''); setPhase('code') }}>I have my recovery code</button>
             <div className="sub">The code you wrote down in Settings → Staff. Works without internet.</div>
-            <button className="btn" style={{ alignSelf: 'center' }} onClick={() => onBack()}>Back</button>
+            <button className="btn" style={{ alignSelf: 'flex-end' }} onClick={() => onBack()}>Back</button>
           </>
         )}
         {phase === 'code' && (
@@ -170,7 +170,7 @@ function ForgotPin({ who, onBack }: { who: StaffPublic; onBack: (message?: strin
               <input id="rc-p2" type="password" inputMode="numeric" maxLength={4} className="big" value={np2} onChange={(e) => setNp2(e.target.value.replace(/\D/g, ''))}
                 onKeyDown={(e) => e.key === 'Enter' && void submitCode()} /></div>
             <div className="err" role="alert">{err}</div>
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
               <button className="btn" onClick={() => { setErr(''); setPhase('choose') }}>Back</button>
               <button className="btn p" disabled={busy} onClick={() => void submitCode()}>Set new PIN</button>
             </div>
@@ -180,7 +180,7 @@ function ForgotPin({ who, onBack }: { who: StaffPublic; onBack: (message?: strin
         {phase === 'failed' && (
           <>
             <div className="err" role="alert">{err}</div>
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
               <button className="btn" onClick={() => setPhase('choose')}>Back</button>
               <button className="btn" onClick={() => { setErr(''); setPhase('code') }}>Use recovery code</button>
               <button className="btn p" onClick={() => void start()}>Try again</button>
@@ -190,7 +190,7 @@ function ForgotPin({ who, onBack }: { who: StaffPublic; onBack: (message?: strin
         {phase === 'expired' && (
           <>
             <p>The link has expired or was already used. Send a new email to try again.</p>
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
               <button className="btn" onClick={() => setPhase('choose')}>Back</button>
               <button className="btn p" onClick={() => void start()}>Send a new email</button>
             </div>
@@ -202,7 +202,7 @@ function ForgotPin({ who, onBack }: { who: StaffPublic; onBack: (message?: strin
             <p role="status" style={{ fontWeight: 600 }}>Waiting for you to set the new PIN…</p>
             <div className="err" role="alert">{err}</div>
             {note && <div role="status" style={{ color: 'var(--good)', fontWeight: 600 }}>{note}</div>}
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
               <button className="btn" onClick={() => onBack()}>Back</button>
               <button className="btn" disabled={left <= 0} onClick={() => void resend()} title={left <= 0 ? 'The email was already sent three times' : undefined}>Resend email{left > 0 ? ` (${left} left)` : ''}</button>
             </div>

@@ -49,7 +49,7 @@ const SCREENS: Partial<Record<MenuId, (p: ScreenProps) => ReactElement>> = {
   reports: () => <Reports />,
   settings: () => <Settings />,
   stickers: (p) => <Stickers intent={p.intent} />,
-  stockin: (p) => <StockIn canAddProduct={p.user.role === 'owner' || p.user.role === 'manager'} onNewProduct={() => p.go('products', 'new')} onStickers={(id) => p.go('stickers', 'purchase:' + id)} />,
+  stockin: (p) => <StockIn canAddProduct={p.user.role === 'owner' || p.user.role === 'manager'} onNewProduct={() => p.go('products', 'new')} {...(p.back ? { back: p.back } : {})} onStickers={(id) => p.go('stickers', 'purchase:' + id)} />,
   suppliers: (p) => <Suppliers onStockIn={() => p.go('stockin')} />,
   customers: (p) => <Customers user={p.user} go={p.go} />,
   dayend: () => <DayEnd />,
@@ -174,7 +174,7 @@ export function App() {
   const fromLabel = from ? items.find((m) => m.id === from)?.label : undefined
   const back = from && fromLabel ? { label: fromLabel, go: () => go(from) } : undefined
   // Add product opened from Stock in shows its own "Back to Stock in" in the form, so no second button above it.
-  const screenOwnsBack = view === 'products' && intent === 'new'
+  const screenOwnsBack = (view === 'products' && intent === 'new') || view === 'stockin'
 
   // the alerts behind the bell, from the same facts as the banners
   const alerts: Alert[] = []
@@ -226,7 +226,7 @@ export function App() {
             {wizard
               ? <Setup onDone={() => { setWizard(false); setOnboarding(false); void window.api.app.info().then((i) => { setInfo(i); if (!i.tourDone) setTour(true) }); go(homeFor(user.role, user.menus)) }} />
               : Screen ? <>
-                  {back && !screenOwnsBack && <div><button className="btn sm" data-back onClick={back.go}>&larr; Back to {back.label}</button></div>}
+                  {back && !screenOwnsBack && <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn sm" data-back onClick={back.go}>&larr; Back to {back.label}</button></div>}
                   <Screen key={view} user={user} go={jump} intent={intent} back={back} />
                 </> : <Placeholder title={items.find((m) => m.id === view)?.label ?? ''} />}
           </div>

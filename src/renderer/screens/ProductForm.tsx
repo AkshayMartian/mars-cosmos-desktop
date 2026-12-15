@@ -442,9 +442,9 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
 
   return (
     <>
-      <div className="head" style={{ justifyContent: 'flex-end' }}>
+      <div className="head">
         <h1>Edit product</h1>
-        <button className="btn" onClick={() => onDone()}>Back to products</button>
+        <button className="btn" style={{ marginLeft: 'auto' }} onClick={() => onDone()}>Back to products</button>
       </div>
       {saved && <SavedPopup text="Product saved" onClose={() => onDone()} />}
       {addOpen && <AddPartsModal p={p} onClose={() => setAddOpen(false)} onSaved={(text) => { setAddOpen(false); setMsg({ ok: true, text }); void load() }} />}

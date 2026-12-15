@@ -11,7 +11,7 @@ const today = (): string => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-export function StockIn({ onNewProduct, canAddProduct, onStickers }: { onNewProduct: () => void; canAddProduct: boolean; onStickers: (purchaseId: string) => void }) {
+export function StockIn({ onNewProduct, canAddProduct, onStickers, back }: { onNewProduct: () => void; canAddProduct: boolean; onStickers: (purchaseId: string) => void; back?: { label: string; go: () => void } }) {
   const [suppliers, setSuppliers] = useState<SupplierDto[]>([])
   const [supplierId, setSupplierId] = useState('')
   const [billNo, setBillNo] = useState('')
@@ -84,7 +84,8 @@ export function StockIn({ onNewProduct, canAddProduct, onStickers }: { onNewProd
     <>
       <div className="head">
         <h1>Stock in</h1>
-        {canAddProduct && <button className="btn" onClick={onNewProduct}>+ New product</button>}
+        {canAddProduct ? <button className="btn" onClick={onNewProduct}>+ New product</button> : <span />}
+        {back && <button className="btn sm" data-back onClick={back.go}>&larr; Back to {back.label}</button>}
       </div>
       {node}
       {dlg && <SupplierModal onClose={() => setDlg(false)} onSaved={async (s) => { setDlg(false); await loadSuppliers(); setSupplierId(s.id); setMsg({ ok: true, text: 'Supplier added.' }) }} />}
