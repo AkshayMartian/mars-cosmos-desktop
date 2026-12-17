@@ -257,8 +257,7 @@ function Detail({ p, canDelete, onBill, onOpenBill, onEdit, onDelete }: { p: Cus
   )
 }
 
-const DATE_MSG = 'Not a real date. Use day-month-year, like 21-08-1990 (not in the future).'
-const YEAR_MSG = 'Add the full year: DD-MM-YYYY, like 21-08-1990.'
+const DATE_MSG = 'Not a real date. Use day-month-year, like 21-08-1990 (not in the future), or just day-month.'
 
 /** Add / edit dialog, contact, birthday, anniversary, notes, GSTIN, consent. */
 /** `mobile` pre-fills the number when adding from another screen (Billing, Alterations). */
@@ -274,13 +273,13 @@ export function CustomerForm({ editing, mobile, onClose, onSaved }: { editing: C
   const { run, msg, setMsg } = useMsg()
   const text = (k: 'name' | 'notes') => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
   const date = (k: 'birthday' | 'anniversary') => (e: { target: { value: string } }) => setF({ ...f, [k]: autoDate(e.target.value) })
-  // a customer saved before years were asked for may keep DD-MM as it is; anything new or changed needs DD-MM-YYYY
+  // the year is optional: day-month alone is kept as typed, with no year stored
   const problem = (k: 'birthday' | 'anniversary'): string => {
     const v = f[k]
     if (!v) return ''
     if (v.length === 10) return parseBirthDate(v) !== null ? '' : parseBirthDate(v, new Date(2100, 0, 1)) !== null ? FUTURE_MSG : DATE_MSG
-    if (v.length === 5 && v === toBirthInput(editing?.[k] ?? null)) return ''
-    return YEAR_MSG
+    if (v.length === 5) return parseBirthDate(v) !== null ? '' : DATE_MSG
+    return DATE_MSG
   }
 
   async function save() {
@@ -299,8 +298,8 @@ export function CustomerForm({ editing, mobile, onClose, onSaved }: { editing: C
       <div className="f"><label htmlFor="cu-m">Mobile</label><input id="cu-m" inputMode="numeric" maxLength={10} autoFocus={!editing && !mobile} placeholder="10-digit mobile" value={f.mobile} onChange={(e) => setF({ ...f, mobile: cleanMobile(e.target.value) })} /><MobileHint value={f.mobile} /></div>
       <div className="f"><label htmlFor="cu-b">Birthday / anniversary</label>
         <div className="row" style={{ flexWrap: 'nowrap' }}>
-          <input id="cu-b" inputMode="numeric" maxLength={10} aria-label="Birthday (DD-MM-YYYY)" placeholder="Birthday, e.g. 12-06-1990" value={f.birthday} onChange={date('birthday')} />
-          <input id="cu-a" inputMode="numeric" maxLength={10} aria-label="Anniversary (DD-MM-YYYY)" placeholder="Anniversary, e.g. 04-12-2015" value={f.anniversary} onChange={date('anniversary')} />
+          <input id="cu-b" inputMode="numeric" maxLength={10} aria-label="Birthday (DD-MM, year optional)" placeholder="Birthday, e.g. 12-06 or 12-06-1990" value={f.birthday} onChange={date('birthday')} />
+          <input id="cu-a" inputMode="numeric" maxLength={10} aria-label="Anniversary (DD-MM, year optional)" placeholder="Anniversary, e.g. 04-12 or 04-12-2015" value={f.anniversary} onChange={date('anniversary')} />
         </div>
         {f.birthday.length >= 5 && problem('birthday') && <div className="sub" role="alert" style={{ color: 'var(--bad)', fontWeight: 600 }}>{problem('birthday')}</div>}
         {f.anniversary.length >= 5 && problem('anniversary') && <div className="sub" role="alert" style={{ color: 'var(--bad)', fontWeight: 600 }}>{problem('anniversary')}</div>}

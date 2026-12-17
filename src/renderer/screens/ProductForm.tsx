@@ -81,8 +81,8 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
   const [gstIn, setGstIn] = useState('')
   /** pieces per bunch: the opening stock is packed in bunches of this size, each with ONE barcode (empty = all single pieces) */
   const [bunchIn, setBunchIn] = useState('')
-  /** GST switch: on = the rate box can be edited; off = no GST on this product (0%) and the box is locked */
-  const [gstOn, setGstOn] = useState(true)
+  /** GST switch: on = the rate box can be edited; off = no GST on this product (0%) and the box is locked. Off by default when adding. */
+  const [gstOn, setGstOn] = useState(false)
   /** optional: who the opening stock came from; with one chosen, the opening stock is saved as a purchase from them */
   const [suppliers, setSuppliers] = useState<SupplierDto[]>([])
   const [supplierId, setSupplierId] = useState('')
@@ -108,7 +108,7 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
   const sale = discIn ? (discounted === null ? '' : String(discounted / 100)) : f.sale
   const saleError = toPaise(f.mrp) > 0 && toPaise(sale) > toPaise(f.mrp) ? 'The sale price cannot be more than the MRP.' : ''
   const gst = cat ? gstRate('regular', cat, toPaise(sale || f.mrp)) : 0
-  useEffect(() => { setGstIn(cat?.mode === 'fixed' ? String(cat.rate) : ''); setGstOn(cat?.mode !== 'exempt') }, [cat?.id, cat?.mode, cat?.rate])
+  useEffect(() => { setGstIn(cat?.mode === 'fixed' ? String(cat.rate) : ''); setGstOn((v) => cat?.mode === 'exempt' ? false : v) }, [cat?.id, cat?.mode, cat?.rate])
   const bunchSize = Math.floor(num(bunchIn))
   const cells = Object.values(grid).map((v) => Math.floor(num(v))).filter((n) => n > 0)
   const bunches = bunchSize >= 2 ? cells.reduce((a, n) => a + Math.floor(n / bunchSize), 0) : 0

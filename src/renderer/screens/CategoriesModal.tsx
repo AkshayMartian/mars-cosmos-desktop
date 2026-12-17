@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import type { CategoryDto } from '@shared/catalogue'
 import { GARMENTS, garmentFor } from '@shared/garments'
+import { hsnFor } from '@shared/hsn'
 import { Garment } from '../components/Garment'
 import { Modal, useMsg } from '../ui'
 
@@ -11,7 +12,9 @@ const gstText = (c: CategoryDto): string =>
 export function CategoriesPanel() {
   const [cats, setCats] = useState<CategoryDto[]>([])
   const [name, setName] = useState('')
+  /** '' = not typed yet, so it follows the name as a guess (see hsnFor) */
   const [hsn, setHsn] = useState('')
+  const shownHsn = hsn || hsnFor(name)
   const [gst, setGst] = useState('auto')
   /** the picture for items without a photo; '' = not chosen yet, so it follows the name */
   const [icon, setIcon] = useState('')
@@ -29,7 +32,7 @@ export function CategoriesPanel() {
   }
 
   async function add() {
-    const c = await run(() => window.api.catalogue.addCategory({ name, hsn, gst: gst === 'auto' ? 'auto' : (Number(gst) as 5 | 12 | 18), icon: shownIcon }), 'Category added')
+    const c = await run(() => window.api.catalogue.addCategory({ name, hsn: shownHsn, gst: gst === 'auto' ? 'auto' : (Number(gst) as 5 | 12 | 18), icon: shownIcon }), 'Category added')
     if (c) { setName(''); setHsn(''); setGst('auto'); setIcon(''); await load() }
   }
 
@@ -71,7 +74,7 @@ export function CategoriesPanel() {
       </div>
       <div className="row">
         <div className="f"><label htmlFor="ct-n">New category</label><input id="ct-n" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void add()} /></div>
-        <div className="f"><label htmlFor="ct-h">HSN</label><input id="ct-h" value={hsn} onChange={(e) => setHsn(e.target.value)} /></div>
+        <div className="f"><label htmlFor="ct-h">HSN</label><input id="ct-h" value={shownHsn} onChange={(e) => setHsn(e.target.value)} /></div>
         <div className="f"><label htmlFor="ct-g">GST</label>
           <select id="ct-g" value={gst} onChange={(e) => setGst(e.target.value)}>
             <option value="auto">Clothing auto</option><option value="5">5% fixed</option><option value="12">12% fixed</option><option value="18">18% fixed</option>
