@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { CategoryDto } from '@shared/catalogue'
 import { GARMENTS, garmentFor } from '@shared/garments'
 import { hsnFor } from '@shared/hsn'
@@ -7,6 +7,38 @@ import { Modal, useMsg } from '../ui'
 
 const gstText = (c: CategoryDto): string =>
   c.mode === 'auto' ? 'Clothing auto (5% / 18%)' : c.mode === 'fixed' ? `${c.rate}% fixed` : 'Exempt'
+
+/** A small "Add category" dialog, for use from wherever a category is picked (Add product, Edit product), so a missing one can be added on the spot. */
+export function QuickAddCategory({ onClose, onAdded }: { onClose: () => void; onAdded: (c: CategoryDto) => void }) {
+  const [name, setName] = useState('')
+  const [hsn, setHsn] = useState('')
+  const shownHsn = hsn || hsnFor(name)
+  const [gst, setGst] = useState('auto')
+  const { run, node } = useMsg()
+
+  async function add() {
+    if (!name.trim()) return
+    const c = await run(() => window.api.catalogue.addCategory({ name, hsn: shownHsn, gst: gst === 'auto' ? 'auto' : (Number(gst) as 5 | 12 | 18), icon: garmentFor(name) }), 'Category added')
+    if (c) onAdded(c)
+  }
+
+  return (
+    <Modal title="Add category" onClose={onClose}>
+      {node}
+      <div className="f"><label htmlFor="qc-n">Name</label><input id="qc-n" autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void add()} /></div>
+      <div className="row">
+        <div className="f"><label htmlFor="qc-h">HSN</label><input id="qc-h" value={shownHsn} onChange={(e) => setHsn(e.target.value)} /></div>
+        <div className="f"><label htmlFor="qc-g">GST</label>
+          <select id="qc-g" value={gst} onChange={(e) => setGst(e.target.value)}>
+            <option value="auto">Clothing auto</option><option value="5">5% fixed</option><option value="12">12% fixed</option><option value="18">18% fixed</option>
+          </select>
+        </div>
+      </div>
+      <div className="hint">Ask your CA to confirm the HSN code and GST rate before you start selling.</div>
+      <div className="mfoot"><button className="btn" onClick={onClose}>Cancel</button><button className="btn p" disabled={!name.trim()} onClick={() => void add()}>Add</button></div>
+    </Modal>
+  )
+}
 
 /** The category list + add form; used in the Categories window and in the first-run wizard. */
 export function CategoriesPanel() {
@@ -43,35 +75,33 @@ export function CategoriesPanel() {
         <table>
           <thead><tr><th>Name</th><th>Picture</th><th>HSN</th><th>GST</th><th /></tr></thead>
           <tbody>{cats.map((c) => (
-            <Fragment key={c.id}>
-              <tr>
-                <td>{c.name}</td>
-                <td>
-                  <button type="button" className="btn sm" aria-expanded={editing === c.id} title="Change the picture" aria-label={`Change the picture for ${c.name}`} onClick={() => setEditing(editing === c.id ? null : c.id)}>
-                    <Garment kind={c.icon} size={26} />{GARMENTS.find((g) => g.key === c.icon)?.label ?? 'Other'} ✎
-                  </button>
-                </td>
-                <td className="mono">{c.hsn}</td><td>{gstText(c)}</td>
-                <td className="r"><button type="button" className="btn sm danger" aria-label={`Delete ${c.name}`} onClick={() => void remove(c)}>Delete</button></td>
-              </tr>
-              {editing === c.id && (
-                <tr>
-                  <td colSpan={5}>
-                    <div className="tt" role="group" aria-label={`Type of item for ${c.name}`}>
-                      {GARMENTS.map((g) => (
-                        <button key={g.key} type="button" aria-pressed={c.icon === g.key}
-                          onClick={() => void run(() => window.api.catalogue.setCategoryIcon(c.id, g.key), 'Picture changed').then(() => { setEditing(null); return load() })}>
-                          <span><Garment kind={g.key} size={34} /></span>{g.label}
-                        </button>
-                      ))}
-                    </div>
-                  </td>
-                </tr>
-              )}
-            </Fragment>
+            <tr key={c.id}>
+              <td>{c.name}</td>
+              <td>
+                <button type="button" className="btn sm" aria-expanded={editing === c.id} title="Change the picture" aria-label={`Change the picture for ${c.name}`} onClick={() => setEditing(editing === c.id ? null : c.id)}>
+                  <Garment kind={c.icon} size={26} />{GARMENTS.find((g) => g.key === c.icon)?.label ?? 'Other'} ✎
+                </button>
+              </td>
+              <td className="mono">{c.hsn}</td><td>{gstText(c)}</td>
+              <td className="r"><button type="button" className="btn sm danger" aria-label={`Delete ${c.name}`} onClick={() => void remove(c)}>Delete</button></td>
+            </tr>
           ))}</tbody>
         </table>
       </div>
+      {editing && cats.find((c) => c.id === editing) && (
+        <div className="f catpick">
+          <label>Picture for {cats.find((c) => c.id === editing)!.name}</label>
+          <div className="tt" role="group" aria-label={`Type of item for ${cats.find((c) => c.id === editing)!.name}`}>
+            {GARMENTS.map((g) => (
+              <button key={g.key} type="button" aria-pressed={cats.find((c) => c.id === editing)!.icon === g.key}
+                onClick={() => void run(() => window.api.catalogue.setCategoryIcon(editing, g.key), 'Picture changed').then(() => { setEditing(null); return load() })}>
+                <span><Garment kind={g.key} size={34} /></span>{g.label}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="btn sm" style={{ marginTop: 8 }} onClick={() => setEditing(null)}>Done</button>
+        </div>
+      )}
       <div className="row">
         <div className="f"><label htmlFor="ct-n">New category</label><input id="ct-n" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void add()} /></div>
         <div className="f"><label htmlFor="ct-h">HSN</label><input id="ct-h" value={shownHsn} onChange={(e) => setHsn(e.target.value)} /></div>

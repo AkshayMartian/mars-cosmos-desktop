@@ -3,6 +3,7 @@ import { gstRate } from '@shared/calc'
 import { formatRupees, toPaise, cleanAmountInput, discountedPrice, type DiscountKind } from '@shared/money'
 import type { CategoryDto, ProductDetail, ProductPhotoDto, ProductPurchaseRow, SupplierDto } from '@shared/catalogue'
 import { SupplierModal } from './SupplierModal'
+import { QuickAddCategory } from './CategoriesModal'
 import { Garment } from '../components/Garment'
 import { ChipSelect } from '../components/ChipSelect'
 import { colourLabel, colourOf, setShades } from '../colourDot'
@@ -90,6 +91,7 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
   const [billFile, setBillFile] = useState<BillFile | null>(null)
   const [saved, setSaved] = useState<{ notice: string; stickers?: string[] } | null>(null)
   const [supDlg, setSupDlg] = useState(false)
+  const [addCat, setAddCat] = useState(false)
   const { run, setMsg, node } = useMsg()
 
   useEffect(() => {
@@ -152,8 +154,9 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
           <div className="row" style={{ alignItems: 'flex-start' }}>
             <div className="f">
               <label htmlFor="e-cat">Category</label>
-              <select id="e-cat" value={f.categoryId} onChange={set('categoryId')}>
+              <select id="e-cat" value={f.categoryId} onChange={(e) => (e.target.value === '__new__' ? setAddCat(true) : set('categoryId')(e))}>
                 {cats.map((c) => <option key={c.id} value={c.id}>{c.name} (HSN {c.hsn})</option>)}
+                <option value="__new__">+ Add new category…</option>
               </select>
             </div>
             <div className="f">
@@ -253,6 +256,7 @@ export function NewProduct({ onDone, backLabel = 'Back to products' }: { onDone:
         if (!colours.some((c) => c.toLowerCase() === name.toLowerCase())) setF((x) => ({ ...x, colours: [...split(x.colours), spelled].join(', ') }))
       })} />}
       {supDlg && <SupplierModal onClose={() => setSupDlg(false)} onSaved={async (s) => { setSupDlg(false); await loadSuppliers(); setSupplierId(s.id) }} />}
+      {addCat && <QuickAddCategory onClose={() => setAddCat(false)} onAdded={(c) => { setCats((x) => [...x, c]); setF((x) => ({ ...x, categoryId: c.id })); setAddCat(false) }} />}
     </>
   )
 }
@@ -360,6 +364,7 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
   useEffect(() => { void window.api.stock.suppliers().then(setSuppliers).catch(() => undefined) }, [])
   const [saved, setSaved] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
+  const [addCat, setAddCat] = useState(false)
   const [costs, setCosts] = useState<Record<string, string>>({})
   /** typed GST and discount; null = still what the product has */
   const [gstEdit, setGstEdit] = useState<{ on: boolean; val: string } | null>(null)
@@ -450,6 +455,7 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
       {addOpen && <AddPartsModal p={p} onClose={() => setAddOpen(false)} onSaved={(text) => { setAddOpen(false); setMsg({ ok: true, text }); void load() }} />}
       {renaming && <RenameModal productId={id} kind={renaming.kind} from={renaming.from} onClose={() => setRenaming(null)} onSaved={(text) => { setRenaming(null); setMsg({ ok: true, text }); void load() }} />}
       {removing && <RemovePartModal variantId={removing.id} label={removing.label} onClose={() => setRemoving(null)} onDone={(text) => { setRemoving(null); setMsg({ ok: true, text }); void load() }} />}
+      {addCat && <QuickAddCategory onClose={() => setAddCat(false)} onAdded={(c) => { setCats((x) => [...x, c]); setHead((x) => ({ ...x, categoryId: c.id })); setAddCat(false) }} />}
       <div ref={topRef}>{node}</div>
       {!p.active && <div className="banner">This product is archived: it is hidden from the product list, billing and stock. Click Restore to bring it back.</div>}
       {confirmArchive && (
@@ -479,8 +485,9 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
           <div className="f"><label htmlFor="h-int">Internal name (optional)</label><input id="h-int" maxLength={60} disabled={!canEdit} placeholder="Your own name or code, only your team sees it" value={head.internalName} onChange={(e) => setHead({ ...head, internalName: e.target.value })} /></div>
           <div className="row">
             <div className="f"><label htmlFor="h-cat">Category</label>
-              <select id="h-cat" disabled={!canEdit} value={head.categoryId} onChange={(e) => setHead({ ...head, categoryId: e.target.value })}>
+              <select id="h-cat" disabled={!canEdit} value={head.categoryId} onChange={(e) => (e.target.value === '__new__' ? setAddCat(true) : setHead({ ...head, categoryId: e.target.value }))}>
                 {cats.map((c) => <option key={c.id} value={c.id}>{c.name} (HSN {c.hsn})</option>)}
+                <option value="__new__">+ Add new category…</option>
               </select>
             </div>
           </div>

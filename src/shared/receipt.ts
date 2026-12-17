@@ -13,6 +13,11 @@ export function discountParts(b: BillDto): { item: number; bill: number } | null
   return { item, bill: Math.max(0, b.discount - item) }
 }
 
+/** What was saved against the MRP by each item's own markdown (the "15% off" already baked into its sale price), before the bill's own discount. */
+function markdownSaved(b: BillDto): number {
+  return b.type === 'sale' ? b.lines.filter((l) => !l.service && l.mrp).reduce((a, l) => a + Math.max(0, l.mrp! - l.price) * l.qty, 0) : 0
+}
+
 /**
  * Where the GST goes on a bill: `added` rows are part of the sum above the total (old bills only), `included` rows are
  * the tax already inside the total, shown below it.
@@ -40,11 +45,11 @@ export function receiptText(b: BillDto, shop: ShopInfo, scheme: GstScheme, copy 
   if (scheme === 'regular' && shop.gstin) out.push(center('GSTIN ' + shop.gstin))
   out.push(center(b.type === 'return' ? 'RETURN / CREDIT NOTE' : scheme === 'regular' ? 'TAX INVOICE' : scheme === 'composition' ? 'BILL OF SUPPLY' : 'BILL'), first ? heavy : line)
   out.push(lr('Bill ' + b.no, ''))
-  out.push(lr(new Date(b.at).toLocaleString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }), b.staffName))
+  out.push(lr(new Date(b.at).toLocaleString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }), 'By ' + b.staffName))
   if (b.customer) out.push(lr(b.customer.name, b.customer.mobile ?? ''))
   if (b.customer?.gstin && scheme === 'regular') out.push('Buyer GSTIN ' + b.customer.gstin)
   out.push(line)
-  if (first) out.push(lr('ITEM', ''), lr('  QTY x RATE' + (scheme === 'regular' ? '  GST' : ''), 'AMOUNT'), line)
+  if (first) out.push(lr('  QTY x RATE', 'AMOUNT'), line)
   for (const l of b.lines) {
     out.push((l.service ? l.name : `${l.name} ${l.colour} ${l.size}`).slice(0, W))
     // the discount on the MRP (already in the price below), said the way the product was given it
@@ -54,12 +59,10 @@ export function receiptText(b: BillDto, shop: ShopInfo, scheme: GstScheme, copy 
       const off = offer.kind === 'percent' ? `${offer.percent}% off` : `Flat Rs ${formatPlain(offer.amount).replace(/.00$/, '')} off`
       out.push(...(was.length + off.length + 2 > W ? [was, '  ' + off] : [was + '  ' + off]))
     }
-    out.push(lr(`  ${l.qty} x ${formatPlain(l.price)}${scheme === 'regular' ? '  ' + l.rate + '%' : ''}`, formatPlain(b.type === 'return' ? l.total : l.price * l.qty)))
+    out.push(lr(`  ${l.qty} x ${formatPlain(l.price)}`, formatPlain(b.type === 'return' ? l.total : l.price * l.qty)))
     if (l.itemDisc && b.type === 'sale') out.push(lr('  Item discount', formatPlain(-l.itemDisc)))
   }
   out.push(line)
-  const goods = b.lines.filter((l) => !l.service)
-  if (first && goods.length) out.push(lr(`Items ${goods.length}`, `Qty ${goods.reduce((n, l) => n + l.qty, 0)}`))
   const parts = discountParts(b)
   if (b.type !== 'return' && (b.discount || scheme === 'regular')) out.push(lr('Subtotal', formatPlain(b.subtotal)))
   if (parts) {
@@ -68,13 +71,14 @@ export function receiptText(b: BillDto, shop: ShopInfo, scheme: GstScheme, copy 
   } else if (b.discount) out.push(lr('Discount', formatPlain(-b.discount)))
   if (b.coinsUsed && b.coinValue) out.push(lr(`Coins used (${b.coinsUsed})`, formatPlain(-b.coinValue)))
   const gst = gstRows(b)
-  if (scheme === 'regular') for (const [label, amount] of gst.added) out.push(lr(label, formatPlain(amount)))
+  if (scheme === 'regular') for (const [label, amount] of gst.added) if (amount) out.push(lr(label, formatPlain(amount)))
   if (b.roundOff) out.push(lr('Round off', formatPlain(b.roundOff)))
   if (first) out.push(heavy)
   out.push(lr('TOTAL', 'Rs ' + formatPlain(b.grand)))
   if (first) out.push(heavy)
-  if (scheme === 'regular') for (const [label, amount] of gst.included) out.push(lr(`${label} (included)`, formatPlain(amount)))
-  if (first && b.discount > 0) out.push(center('You saved Rs ' + formatPlain(b.discount) + '!'))
+  if (scheme === 'regular') for (const [label, amount] of gst.included) if (amount) out.push(lr(`${label} (included)`, formatPlain(amount)))
+  const saved = markdownSaved(b) + b.discount
+  if (first && saved > 0) out.push(center('You saved Rs ' + formatPlain(saved) + '!'))
   out.push(line)
   for (const p of b.payments) out.push(lr('Paid ' + p.mode.replace('_', ' ').toUpperCase(), formatPlain(p.amount)))
   if (b.due > 0) out.push(lr('UNPAID (to pay)', 'Rs ' + formatPlain(b.due)))

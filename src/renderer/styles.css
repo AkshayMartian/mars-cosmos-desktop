@@ -697,6 +697,8 @@ button.cname{border:0;background:none;padding:0;text-align:left;font-weight:800;
 .tt button:hover{transform:translateY(-2px)}
 .tt button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
 .tt button span{display:grid;place-items:center;height:36px}
+/* the picker for one category's picture (Categories): set apart from the table, so it is never squeezed into a table row */
+.catpick{background:var(--soft);border:1px solid var(--line);border-radius:var(--field-r);padding:12px;margin-top:-4px}
 
 /* ---------- smaller windows and screens ---------- */
 @media (max-width:1280px){:root{--side-w:84px}[data-theme=blue]{--side-w:200px}.billing{grid-template-columns:140px minmax(0,1fr) minmax(360px,400px)}.cols{grid-template-columns:minmax(0,1.4fr) minmax(280px,1fr)}.g3{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}}
