@@ -71,7 +71,7 @@ export function CategoriesPanel() {
   return (
     <>
       {node}
-      <div className="tw">
+      <div className="tw scroll">
         <table>
           <thead><tr><th>Name</th><th>Picture</th><th>HSN</th><th>GST</th><th /></tr></thead>
           <tbody>{cats.map((c) => (
