@@ -28,6 +28,7 @@ import { Dashboard } from './screens/Dashboard'
 import { Shell, type Alert } from './shell/Shell'
 import { ToastHost, toast } from './components/Toast'
 import { setShades } from './colourDot'
+import { Calculator } from './components/Calculator'
 
 /** Screens are registered here as they are built. Anything missing falls back to Placeholder. */
 interface ScreenProps {
@@ -139,12 +140,15 @@ export function App() {
   // A menu click during the wizard leaves it for now (like Skip setup, but the shop is not marked as set up: the wizard comes back at the next owner login).
   const leaveWizard = () => { setWizardLeft(true); setWizard(false); setOnboarding(false) }
   const [tour, setTour] = useState(false)
-  const [dismissed, setDismissed] = useState<string[]>([]) // banners the user removed; they stay in the bell and come back after a restart
+  const [dismissed, setDismissed] = useState<string[]>([]) // banners the user removed; they come back after a restart
   const closeTour = () => { setTour(false); void window.api.app.tourDone().then(() => window.api.app.info().then(setInfo), () => undefined) }
 
-  // F1 jumps to Billing from anywhere
+  // F1 jumps to Billing from anywhere; F8 opens and closes the calculator
+  const [calc, setCalc] = useState(false)
+  useEffect(() => { if (!user) setCalc(false) }, [user])
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
+      if (e.key === 'F8' && user) { e.preventDefault(); setCalc((v) => !v) }
       if (e.key === 'F1' && user && menuFor(user.role, user.menus).some((m) => m.id === 'billing')) { e.preventDefault(); go('billing') }
     }
     window.addEventListener('keydown', f)
@@ -176,7 +180,7 @@ export function App() {
   // Add product opened from Stock in shows its own "Back to Stock in" in the form, so no second button above it.
   const screenOwnsBack = (view === 'products' && intent === 'new') || view === 'stockin'
 
-  // the alerts behind the bell, from the same facts as the banners
+  // the banners above the screen (backup, licence)
   const alerts: Alert[] = []
   if (user && info?.backupWarn && (user.role === 'owner' || user.role === 'manager')) {
     alerts.push({ tone: 'warn', label: 'Backup', text: info.backupDays === null ? 'No backup has been taken yet.' : `The last backup is ${info.backupDays} days old.`, ...(user.role === 'owner' ? { action: { label: 'Back up now', go: () => jump('settings') } } : {}) })
@@ -202,12 +206,12 @@ export function App() {
           title={wizard ? 'Set up your shop' : items.find((m) => m.id === view)?.label ?? ''}
           onNav={(id) => { if (wizard) leaveWizard(); go(id) }}
           onTour={() => setTour(true)}
+          onCalc={() => setCalc((v) => !v)}
           canSearch={items.some((m) => m.id === 'products')}
           onSearch={(text) => { if (wizard) leaveWizard(); setSearchNo((n) => n + 1); go('products', 'q:' + text) }}
           user={{ name: user.name, roleName: user.roleName ?? roleName[user.role] }}
           shop={info?.shopName ?? ''}
           clock={clock}
-          alerts={alerts}
           today={wizard ? null : today}
           onNewBill={canBill && !wizard ? () => go('billing') : undefined}
           logo={logo ?? defaultLogo}
@@ -232,6 +236,7 @@ export function App() {
           </div>
         </Shell>
       )}
+      {calc && user && <Calculator onClose={() => setCalc(false)} />}
       {tour && user && !wizard && <Tour steps={tourSteps(user.role, items.map((m) => m.id))} onClose={closeTour} />}
       <ToastHost />
     </div>

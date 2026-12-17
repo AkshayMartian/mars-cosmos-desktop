@@ -32,12 +32,13 @@ export function Shell(props: {
   title: string
   onNav: (id: MenuId) => void
   onTour: () => void
+  /** the calculator button in the top bar (F8 does the same) */
+  onCalc: () => void
   onSearch: (q: string) => void
   canSearch: boolean
   user: { name: string; roleName: string }
   shop: string
   clock: string
-  alerts: Alert[]
   /** today's sales and bills for the top bar (owner and manager); null hides it */
   today?: { sales: string; bills: number } | null
   /** + New bill and Scan in the top bar (people who can bill) */
@@ -53,7 +54,6 @@ export function Shell(props: {
   const key = `${props.active}|${ap.look}|${ap.glass}`
   const nind = useIndicator(navs, key, 'y')
   const [menu, setMenu] = useState(false)
-  const [alerts, setAlerts] = useState(false)
   const [askOff, setAskOff] = useState(false)
   const [q, setQ] = useState('')
   const prof = useRef<HTMLDivElement>(null)
@@ -111,7 +111,7 @@ export function Shell(props: {
             </form>
           )}
           <div className="ibtns">
-            <button className="ib" title="Alerts" aria-label="Alerts" onClick={() => setAlerts(true)}><Icon name="bell" />{props.alerts.length > 0 && <span className="dot" />}</button>
+            <button className="ib" data-tour="calc" title="Calculator (F8)" aria-label="Calculator" onClick={props.onCalc}><Icon name="calc" /></button>
           </div>
           <div className="prof" ref={prof} data-tour="lock" role="button" tabIndex={0} aria-haspopup="menu" aria-expanded={menu}
             onClick={() => setMenu((v) => !v)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMenu((v) => !v) } }}>
@@ -138,18 +138,6 @@ export function Shell(props: {
             <button className="btn" onClick={() => setAskOff(false)}>Cancel</button>
             <button className="btn danger" onClick={() => { setAskOff(false); props.onDeactivate?.() }}>Deactivate</button>
           </div>
-        </Modal>
-      )}
-
-      {alerts && (
-        <Modal title="Alerts" onClose={() => setAlerts(false)}>
-          {props.alerts.length ? props.alerts.map((a, i) => (
-            <div className="srow" key={i}>
-              <span className={`chip ${a.tone}`}>{a.label}</span>
-              <div className="grow">{a.text}</div>
-              {a.action && <button className="btn sm" onClick={() => { setAlerts(false); a.action!.go() }}>{a.action.label}</button>}
-            </div>
-          )) : <div className="empty">Nothing needs your attention.</div>}
         </Modal>
       )}
     </div>
