@@ -159,7 +159,7 @@ export async function startDevServer(root: string, log: (m: string) => void = co
     }
     // the shop's details too (the app uses them only while its own are still the unconfirmed ones taken from MARS)
     return {
-      licence: signLicence(payload, cfg!.privatePem), expires: doc['licenceExpires'],
+      licence: signLicence(payload, cfg!.privatePem), expires: doc['licenceExpires'], ownerMobile: doc['mobile'],
       shop: { name: shop['name'], description: shop['description'] ?? '', contactNumber: shop['contactNumber'], gstin: shop['gstin'] ?? '', address: shop['address'] }
     }
   }

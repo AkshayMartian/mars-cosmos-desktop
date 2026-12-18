@@ -328,7 +328,7 @@ function StaffModal({ form, roles, onClose, onSaved }: { form: StaffForm; roles:
               ? <option value="owner">{ROLE_NAMES.owner}</option>
               : roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
       </div>
-      <div className="f"><label htmlFor="st-ph">Mobile, for the receipt</label><input id="st-ph" inputMode="numeric" maxLength={10} placeholder="10 digits (optional)" value={f.phone} onChange={(e) => setF({ ...f, phone: cleanMobile(e.target.value) })} /><MobileHint value={f.phone} /></div>
+      <div className="f"><label htmlFor="st-ph">Mobile, for the receipt *</label><input id="st-ph" inputMode="numeric" maxLength={10} placeholder="10 digits" required value={f.phone} onChange={(e) => setF({ ...f, phone: cleanMobile(e.target.value) })} /><MobileHint value={f.phone} /></div>
       <div className="row">
         <div className="f"><label htmlFor="st-d">Max discount %</label><input id="st-d" type="number" min="0" max="100" value={f.maxDiscountPct} onChange={(e) => setF({ ...f, maxDiscountPct: e.target.value })} /></div>
         <div className="f"><label htmlFor="st-cm">Commission %</label><input id="st-cm" type="number" min="0" max="100" step="0.5" value={f.commissionPct} onChange={(e) => setF({ ...f, commissionPct: e.target.value })} /></div>

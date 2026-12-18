@@ -24,7 +24,7 @@ const shop = { name: 'Raj Fashion', phone: '98250 00010', address: 'Shop 4, CG R
 
 describe('Roles the owner makes', () => {
   const make = () => saveRole({ name: 'Floor supervisor', menus: ['billing', 'bills', 'settings'] }).find((r) => !r.builtIn)!
-  const staff = { name: 'Neha', role: 'cashier' as const, maxDiscountPct: 5, commissionPct: 0, canCancel: false, canChangePrice: false, active: true }
+  const staff = { name: 'Neha', role: 'cashier' as const, maxDiscountPct: 5, commissionPct: 0, canCancel: false, canChangePrice: false, active: true, phone: '9876543210' }
 
   it('never includes Settings, and shows on the login screen and at login', () => {
     const r = make()
@@ -155,7 +155,7 @@ describe('Receipt, printers, coins', () => {
 })
 
 describe('Staff', () => {
-  const base = { name: 'Priya', role: 'cashier' as const, maxDiscountPct: 10, commissionPct: 1, canCancel: false, canChangePrice: false, active: true }
+  const base = { name: 'Priya', role: 'cashier' as const, maxDiscountPct: 10, commissionPct: 1, canCancel: false, canChangePrice: false, active: true, phone: '9876543211' }
   it('adds a person who goes straight in with the PIN given, even a simple one', () => {
     const rows = saveStaff({ ...base, pin: '4821' })
     const p = rows.find((s) => s.name === 'Priya')!
@@ -165,6 +165,7 @@ describe('Staff', () => {
     expect(login(simple.id, '1111').ok).toBe(true)
   })
   it('checks name, PIN and limits; there is one owner', () => {
+    expect(() => saveStaff({ ...base, phone: '', pin: '4821' })).toThrow()
     expect(() => saveStaff({ ...base, name: '', pin: '4821' })).toThrow('Name')
     expect(() => saveStaff({ ...base, pin: '12' })).toThrow('4 digits')
     expect(() => saveStaff({ ...base, pin: '4821', maxDiscountPct: 120 })).toThrow('0 to 100')

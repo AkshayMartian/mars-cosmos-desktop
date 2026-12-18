@@ -141,7 +141,7 @@ describe('3. online activation, then the whole first-run', () => {
     expect(login(id('owner'), '1111').ok).toBe(false)
     expect(login(id('owner'), '4826').ok).toBe(true)
     as('owner')
-    const staff = saveStaff({ name: 'Priya', role: 'cashier', maxDiscountPct: 10, commissionPct: 1, canCancel: false, canChangePrice: false, active: true, pin: '7391' })
+    const staff = saveStaff({ name: 'Priya', role: 'cashier', maxDiscountPct: 10, commissionPct: 1, canCancel: false, canChangePrice: false, active: true, phone: '9876543211', pin: '7391' })
     expect(staff.some((s) => s.name === 'Priya')).toBe(true)
     expect(listStaffAdmin().find((s) => s.name === 'Priya')!.role).toBe('cashier')
 

@@ -109,7 +109,9 @@ type Raw = { id: string; name: string; role: Role; max_discount_pct: number; com
 const toRow = (r: Raw): StaffAdminRow => ({
   id: r.id, name: r.name, role: r.role, maxDiscountPct: r.max_discount_pct, commissionPct: r.commission_pct,
   canCancel: !!r.can_cancel, canChangePrice: !!r.can_change_price, active: !!r.active,
-  customRoleId: r.role_name ? r.custom_role_id : null, roleName: r.role_name ?? ROLE_NAMES[r.role], phone: r.phone
+  customRoleId: r.role_name ? r.custom_role_id : null, roleName: r.role_name ?? ROLE_NAMES[r.role],
+  // the owner's number MARS has from onboarding fills the box until another is typed
+  phone: r.phone || (r.role === 'owner' ? getSetting<string>('owner_mobile', '') : '')
 })
 
 export function listStaffAdmin(): StaffAdminRow[] {
@@ -183,7 +185,7 @@ export function saveStaff(i: StaffSaveInput): StaffAdminRow[] {
   if (!ROLES.includes(wanted)) throw new Error('Choose a role.')
   if (!Number.isFinite(i.maxDiscountPct) || i.maxDiscountPct < 0 || i.maxDiscountPct > 100) throw new Error('Max discount must be 0 to 100%.')
   if (!Number.isFinite(i.commissionPct) || i.commissionPct < 0 || i.commissionPct > 100) throw new Error('Commission must be 0 to 100%.')
-  const phone = checkMobile(i.phone, true)
+  const phone = checkMobile(i.phone)
   if (i.id) {
     const cur = db.prepare('SELECT role FROM staff WHERE id=?').get(i.id) as { role: Role } | undefined
     if (!cur) throw new Error('Staff member not found.')
