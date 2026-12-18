@@ -122,6 +122,8 @@ export interface BillDto {
   status: 'completed' | 'cancelled'
   at: string
   staffName: string
+  /** the staff member's own mobile number, so the "By <name>" line is never mistaken for the customer's; '' if they never set one */
+  staffPhone: string
   customer: { name: string; mobile: string | null; gstin: string | null; /** agreed to get the bill on WhatsApp */ waConsent?: boolean } | null
   lines: { name: string; colour: string; size: string; qty: number; price: Paise; rate: number; total: Paise; hsn: string; /** this item's own discount (null on bills made before it was kept apart) */ itemDisc?: Paise | null; mrp?: Paise; /** percentage of the discount on the MRP; 0 = it was a flat amount */ offerPercent?: number; /** an alteration charge, not a piece of stock */ service?: boolean }[]
   subtotal: Paise

@@ -45,8 +45,10 @@ export function receiptText(b: BillDto, shop: ShopInfo, scheme: GstScheme, copy 
   if (scheme === 'regular' && shop.gstin) out.push(center('GSTIN ' + shop.gstin))
   out.push(center(b.type === 'return' ? 'RETURN / CREDIT NOTE' : scheme === 'regular' ? 'TAX INVOICE' : scheme === 'composition' ? 'BILL OF SUPPLY' : 'BILL'), first ? heavy : line)
   out.push(lr('Bill ' + b.no, ''))
+  // the staff member's own number, right on their "By <name>" line, so it is never mistaken for the customer's mobile below
   out.push(lr(new Date(b.at).toLocaleString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }), 'By ' + b.staffName))
-  if (b.customer) out.push(lr(b.customer.name, b.customer.mobile ?? ''))
+  // the owner/staff number sits right under "By <name>"; the customer's own mobile is not printed here
+  if (b.customer || b.staffPhone) out.push(lr(b.customer?.name ?? '', b.staffPhone))
   if (b.customer?.gstin && scheme === 'regular') out.push('Buyer GSTIN ' + b.customer.gstin)
   out.push(line)
   if (first) out.push(lr('  QTY x RATE', 'AMOUNT'), line)

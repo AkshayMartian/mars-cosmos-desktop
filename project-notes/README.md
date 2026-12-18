@@ -64,6 +64,7 @@ SQLite, money in integer paise, timestamps ISO-8601 text. Migrations are in `src
 | 16 | `bills.tax_included`: 1 on sales whose prices include GST (0 on earlier sales, which added it on top) |
 | 17 | `error_log`: the error log (Settings → Help). **No longer used**: the log is kept in locked files in the logs folder; the table is emptied at start |
 | 18 | `variants.active`: 0 = a colour or size removed from a product that already has bills or stock records (hidden from billing, stock and the product, kept for history) |
+| 19 | `staff.phone`: the staff member's own mobile number, printed on the receipt next to "By <name>" so it is never confused with the customer's; '' if not set |
 
 ## 8. Roles and permissions
 

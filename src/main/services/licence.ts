@@ -303,9 +303,16 @@ export function seedShopNameFromLicence(): void {
   } catch { /* an invalid licence seeds nothing */ }
 }
 
+/** The owner's mobile as MARS has it: printed on receipts after "By Owner" unless a number is saved on the owner's staff record. */
+function keepOwnerMobile(m: unknown): void {
+  const d = String(m ?? '').replace(/\D/g, '').slice(-10)
+  if (/^[6-9]\d{9}$/.test(d)) put('owner_mobile', d)
+}
+
 export async function activateOnline(key: string, mobile: string): Promise<LicenceInfo> {
   const r = await post<{ licence: string; shop?: ServerShop }>('/v1/activate', { key: validKey(key), mobile: mobile10(mobile), machine: machineId() })
   const info = saveToken(r.licence ?? '', 'online')
+  keepOwnerMobile(mobile)
   seedShopFromServer(r.shop)
   return info
 }
@@ -332,7 +339,8 @@ export async function refreshLicence(force = false): Promise<LicenceInfo> {
   if (!force && !unconfirmed && s.checkedAt && Date.now() - new Date(s.checkedAt).getTime() < CHECK_EVERY) return licenceStatus()
   try {
     const key = verifyToken(s.token).key
-    const r = await post<{ licence?: string; shop?: ServerShop }>('/v1/refresh', { key, machine: machineId() })
+    const r = await post<{ licence?: string; shop?: ServerShop; ownerMobile?: string }>('/v1/refresh', { key, machine: machineId() })
+    keepOwnerMobile(r.ownerMobile)
     seedShopFromServer(r.shop, true) // only while the shop details are still the unconfirmed ones from MARS
     if (r.licence) return saveToken(r.licence, 'online')
     put('licence', { ...s, checkedAt: new Date().toISOString() })

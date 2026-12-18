@@ -341,5 +341,12 @@ CREATE INDEX ix_error_log_up ON error_log(uploaded, seq);
     sql: /* sql */ `
 ALTER TABLE variants ADD COLUMN active INTEGER NOT NULL DEFAULT 1;
 `
+  },
+  {
+    // the staff member's own mobile number, printed on the receipt next to "By <name>" so it is never confused with the customer's
+    version: 19,
+    sql: /* sql */ `
+ALTER TABLE staff ADD COLUMN phone TEXT NOT NULL DEFAULT '';
+`
   }
 ]

@@ -230,8 +230,8 @@ function CoinsTab({ all, onSaved }: { all: AllSettings; onSaved: (c: AllSettings
 
 /* ---------- staff ---------- */
 
-interface StaffForm { id?: string; name: string; role: Role; customRoleId: string | null; maxDiscountPct: string; commissionPct: string; canCancel: boolean; canChangePrice: boolean; active: boolean; pin: string }
-const blankStaff: StaffForm = { name: '', role: 'cashier', customRoleId: null, maxDiscountPct: '10', commissionPct: '1', canCancel: false, canChangePrice: false, active: true, pin: '' }
+interface StaffForm { id?: string; name: string; role: Role; customRoleId: string | null; maxDiscountPct: string; commissionPct: string; canCancel: boolean; canChangePrice: boolean; active: boolean; pin: string; phone: string }
+const blankStaff: StaffForm = { name: '', role: 'cashier', customRoleId: null, maxDiscountPct: '10', commissionPct: '1', canCancel: false, canChangePrice: false, active: true, pin: '', phone: '' }
 
 export function StaffTab() {
   const [rows, setRows] = useState<StaffAdminRow[]>([])
@@ -244,7 +244,7 @@ export function StaffTab() {
   }, [run])
   useEffect(load, [load])
   const open = (s?: StaffAdminRow) => setEdit(s
-    ? { id: s.id, name: s.name, role: s.role, customRoleId: s.customRoleId, maxDiscountPct: String(s.maxDiscountPct), commissionPct: String(s.commissionPct), canCancel: s.canCancel, canChangePrice: s.canChangePrice, active: s.active, pin: '' }
+    ? { id: s.id, name: s.name, role: s.role, customRoleId: s.customRoleId, maxDiscountPct: String(s.maxDiscountPct), commissionPct: String(s.commissionPct), canCancel: s.canCancel, canChangePrice: s.canChangePrice, active: s.active, pin: '', phone: s.phone }
     : blankStaff)
   return (
     <>
@@ -312,7 +312,7 @@ function StaffModal({ form, roles, onClose, onSaved }: { form: StaffForm; roles:
   const isOwner = f.role === 'owner'
   const save = () => run(() => window.api.settings.saveStaff({
     id: f.id, name: f.name, role: f.role, customRoleId: f.customRoleId, maxDiscountPct: num(f.maxDiscountPct), commissionPct: num(f.commissionPct),
-    canCancel: f.canCancel, canChangePrice: f.canChangePrice, active: f.active, pin: f.pin
+    canCancel: f.canCancel, canChangePrice: f.canChangePrice, active: f.active, pin: f.pin, phone: f.phone
   })).then((r) => r && onSaved(r))
   return (
     <Modal title={f.id ? 'Edit staff' : 'Add staff'} onClose={onClose}>
@@ -328,6 +328,7 @@ function StaffModal({ form, roles, onClose, onSaved }: { form: StaffForm; roles:
               ? <option value="owner">{ROLE_NAMES.owner}</option>
               : roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
       </div>
+      <div className="f"><label htmlFor="st-ph">Mobile, for the receipt</label><input id="st-ph" inputMode="numeric" maxLength={10} placeholder="10 digits (optional)" value={f.phone} onChange={(e) => setF({ ...f, phone: cleanMobile(e.target.value) })} /><MobileHint value={f.phone} /></div>
       <div className="row">
         <div className="f"><label htmlFor="st-d">Max discount %</label><input id="st-d" type="number" min="0" max="100" value={f.maxDiscountPct} onChange={(e) => setF({ ...f, maxDiscountPct: e.target.value })} /></div>
         <div className="f"><label htmlFor="st-cm">Commission %</label><input id="st-cm" type="number" min="0" max="100" step="0.5" value={f.commissionPct} onChange={(e) => setF({ ...f, commissionPct: e.target.value })} /></div>

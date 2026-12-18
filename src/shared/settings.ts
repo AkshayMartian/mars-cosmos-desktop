@@ -18,6 +18,8 @@ export interface StaffAdminRow {
   canCancel: boolean; canChangePrice: boolean; active: boolean
   /** the saved role this person is linked to (owner-made, or an edited built-in one), and the name to show */
   customRoleId: string | null; roleName: string
+  /** this person's own mobile number, printed on the receipt next to "By <name>"; '' if not set */
+  phone: string
 }
 export type BaseRole = Exclude<Role, 'owner'>
 /**
@@ -43,6 +45,8 @@ export interface StaffSaveInput {
   customRoleId?: string | null
   /** required for a new person: 4 digits */
   pin?: string
+  /** this person's own mobile number, for the receipt; optional */
+  phone?: string
 }
 
 export interface BackupRow { file: string; at: string; sizeBytes: number }

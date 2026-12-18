@@ -143,7 +143,7 @@ export function Bills({ intent }: { user: StaffPublic; intent?: string }) {
           {b && detail ? (
             <>
               <h2 className="mono">{b.no}</h2>
-              <div className="sub">{fmtDate(b.at)} · {b.staffName} · {b.customer?.name ?? 'Walk-in'}{b.customer?.mobile ? ` · ${b.customer.mobile}` : ''}</div>
+              <div className="sub">{fmtDate(b.at)} · {b.staffName}{b.staffPhone ? ` ${b.staffPhone}` : ''} · {b.customer?.name ?? 'Walk-in'}{b.customer?.mobile ? ` ${b.customer.mobile}` : ''}</div>
               {b.customer?.gstin && <div className="sub">Buyer GSTIN {b.customer.gstin}</div>}
               <div className="tw"><table><tbody>
                 {b.lines.map((l, i) => {

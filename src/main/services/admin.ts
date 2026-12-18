@@ -105,16 +105,16 @@ export function saveCoins(c: CoinSettings): CoinSettings {
 /* ---------- staff ---------- */
 
 const ROLES: Role[] = ['owner', 'manager', 'cashier', 'store']
-type Raw = { id: string; name: string; role: Role; max_discount_pct: number; commission_pct: number; can_cancel: number; can_change_price: number; active: number; custom_role_id: string | null; role_name: string | null }
+type Raw = { id: string; name: string; role: Role; max_discount_pct: number; commission_pct: number; can_cancel: number; can_change_price: number; active: number; custom_role_id: string | null; role_name: string | null; phone: string }
 const toRow = (r: Raw): StaffAdminRow => ({
   id: r.id, name: r.name, role: r.role, maxDiscountPct: r.max_discount_pct, commissionPct: r.commission_pct,
   canCancel: !!r.can_cancel, canChangePrice: !!r.can_change_price, active: !!r.active,
-  customRoleId: r.role_name ? r.custom_role_id : null, roleName: r.role_name ?? ROLE_NAMES[r.role]
+  customRoleId: r.role_name ? r.custom_role_id : null, roleName: r.role_name ?? ROLE_NAMES[r.role], phone: r.phone
 })
 
 export function listStaffAdmin(): StaffAdminRow[] {
   owner()
-  return (getDb().prepare(`SELECT s.id,s.name,s.role,s.max_discount_pct,s.commission_pct,s.can_cancel,s.can_change_price,s.active,s.custom_role_id,r.name AS role_name
+  return (getDb().prepare(`SELECT s.id,s.name,s.role,s.max_discount_pct,s.commission_pct,s.can_cancel,s.can_change_price,s.active,s.custom_role_id,s.phone,r.name AS role_name
     FROM staff s LEFT JOIN roles r ON r.id=COALESCE(s.custom_role_id,s.role) ORDER BY s.rowid`).all() as Raw[]).map(toRow)
 }
 
@@ -183,22 +183,23 @@ export function saveStaff(i: StaffSaveInput): StaffAdminRow[] {
   if (!ROLES.includes(wanted)) throw new Error('Choose a role.')
   if (!Number.isFinite(i.maxDiscountPct) || i.maxDiscountPct < 0 || i.maxDiscountPct > 100) throw new Error('Max discount must be 0 to 100%.')
   if (!Number.isFinite(i.commissionPct) || i.commissionPct < 0 || i.commissionPct > 100) throw new Error('Commission must be 0 to 100%.')
+  const phone = checkMobile(i.phone, true)
   if (i.id) {
     const cur = db.prepare('SELECT role FROM staff WHERE id=?').get(i.id) as { role: Role } | undefined
     if (!cur) throw new Error('Staff member not found.')
     const role = cur.role === 'owner' ? 'owner' : wanted === 'owner' ? cur.role : wanted // the owner role is never given or taken here
     const active = cur.role === 'owner' ? true : i.active
     if (i.id === a.id && !i.active) throw new Error('You cannot make yourself inactive.')
-    db.prepare('UPDATE staff SET name=?,role=?,max_discount_pct=?,commission_pct=?,can_cancel=?,can_change_price=?,active=?,custom_role_id=? WHERE id=?')
-      .run(name, role, i.maxDiscountPct, i.commissionPct, i.canCancel ? 1 : 0, i.canChangePrice ? 1 : 0, active ? 1 : 0, role === 'owner' ? null : custom?.id ?? null, i.id)
+    db.prepare('UPDATE staff SET name=?,role=?,max_discount_pct=?,commission_pct=?,can_cancel=?,can_change_price=?,active=?,custom_role_id=?,phone=? WHERE id=?')
+      .run(name, role, i.maxDiscountPct, i.commissionPct, i.canCancel ? 1 : 0, i.canChangePrice ? 1 : 0, active ? 1 : 0, role === 'owner' ? null : custom?.id ?? null, phone, i.id)
     audit(a.id, 'staff_save', { id: i.id, name })
   } else {
     if (wanted === 'owner') throw new Error('There is one owner. Choose Manager, Cashier or Store staff.')
     const pin = i.pin ?? ''
     if (!/^\d{4}$/.test(pin)) throw new Error('PIN must be 4 digits.')
     const id = randomUUID()
-    db.prepare('INSERT INTO staff (id,name,role,pin_hash,must_change_pin,max_discount_pct,commission_pct,can_cancel,can_change_price,active,custom_role_id) VALUES (?,?,?,?,0,?,?,?,?,?,?)')
-      .run(id, name, wanted, hashPin(pin), i.maxDiscountPct, i.commissionPct, i.canCancel ? 1 : 0, i.canChangePrice ? 1 : 0, i.active ? 1 : 0, custom?.id ?? null)
+    db.prepare('INSERT INTO staff (id,name,role,pin_hash,must_change_pin,max_discount_pct,commission_pct,can_cancel,can_change_price,active,custom_role_id,phone) VALUES (?,?,?,?,0,?,?,?,?,?,?,?)')
+      .run(id, name, wanted, hashPin(pin), i.maxDiscountPct, i.commissionPct, i.canCancel ? 1 : 0, i.canChangePrice ? 1 : 0, i.active ? 1 : 0, custom?.id ?? null, phone)
     audit(a.id, 'staff_save', { id, name, new: true })
   }
   return listStaffAdmin()

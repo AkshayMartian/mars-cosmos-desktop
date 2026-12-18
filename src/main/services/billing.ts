@@ -388,10 +388,10 @@ export function getBill(id: string): BillDto {
     .prepare(
       `SELECT b.id,b.no,b.type,b.status,b.at,b.subtotal,b.discount,b.taxable,b.cgst,b.sgst,b.round_off AS roundOff,b.grand,b.tax_included AS taxIncluded,
               b.coins_used AS coinsUsed,b.coins_earned AS coinsEarned,b.customer_id AS custId,
-              s.name AS staffName,c.name AS cName,c.mobile AS cMobile,c.gstin AS cGstin,c.wa_consent AS cWa
+              s.name AS staffName,CASE WHEN s.phone='' AND s.role='owner' THEN ? ELSE s.phone END AS staffPhone,c.name AS cName,c.mobile AS cMobile,c.gstin AS cGstin,c.wa_consent AS cWa
        FROM bills b JOIN staff s ON s.id=b.staff_id LEFT JOIN customers c ON c.id=b.customer_id WHERE b.id=?`
     )
-    .get(id) as (Omit<BillDto, 'customer' | 'due' | 'lines' | 'payments' | 'alterations' | 'coinValue' | 'coinBalance' | 'gstAdded'> & { taxIncluded: number; custId: string | null; cWa: number | null; cName: string | null; cMobile: string | null; cGstin: string | null }) | undefined
+    .get(getSetting<string>('owner_mobile', ''), id) as (Omit<BillDto, 'customer' | 'due' | 'lines' | 'payments' | 'alterations' | 'coinValue' | 'coinBalance' | 'gstAdded'> & { taxIncluded: number; custId: string | null; cWa: number | null; cName: string | null; cMobile: string | null; cGstin: string | null }) | undefined
   if (!b) throw new Error('Bill not found.')
   const { cName, cMobile, cGstin, cWa, custId, taxIncluded, ...rest } = b
   const lines = (db.prepare(
