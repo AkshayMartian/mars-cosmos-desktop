@@ -18,6 +18,8 @@ const SVC = "EXISTS (SELECT 1 FROM variants v JOIN products p ON p.id=v.product_
 
 /** SQL: an alteration job (not cancelled) was made on this item of this bill. An altered garment cannot come back. */
 const ALT = "EXISTS (SELECT 1 FROM alterations a WHERE a.bill_id=bill_lines.bill_id AND a.variant_id=bill_lines.variant_id AND a.status<>'cancelled')"
+/** SQL: something on bill `b` can still come back (a bill that has been returned in full is not offered again). */
+const CAN_RETURN = `EXISTS (SELECT 1 FROM bill_lines WHERE bill_lines.bill_id=b.id AND bill_lines.qty>bill_lines.returned_qty AND NOT ${SVC} AND NOT ${ALT})`
 const ALTERED_MSG = 'has been altered, so it cannot be returned. (Cancel the alteration job first if it was never done.)'
 
 const receiptSettings = () => getSetting<{ returnDays?: number; creditNoteDays?: number }>('receipt', {})
@@ -33,7 +35,7 @@ export function findBillsForReturn(q: string): ReturnBillRow[] {
   if (!t) {
     // nothing typed: the latest bills, so the shop can just pick one
     return getDb()
-      .prepare("SELECT b.id,b.no,b.at,c.name AS customerName,b.grand FROM bills b LEFT JOIN customers c ON c.id=b.customer_id WHERE b.type='sale' AND b.status='completed' ORDER BY b.at DESC, b.rowid DESC LIMIT 10")
+      .prepare(`SELECT b.id,b.no,b.at,c.name AS customerName,b.grand FROM bills b LEFT JOIN customers c ON c.id=b.customer_id WHERE b.type='sale' AND b.status='completed' AND ${CAN_RETURN} ORDER BY b.at DESC, b.rowid DESC LIMIT 10`)
       .all() as ReturnBillRow[]
   }
   // Partial matches while typing: digits = part of the running number, or part of a mobile (2+ digits);
@@ -50,7 +52,7 @@ export function findBillsForReturn(q: string): ReturnBillRow[] {
     .prepare(
       `SELECT b.id,b.no,b.at,c.name AS customerName,b.grand
        FROM bills b LEFT JOIN customers c ON c.id=b.customer_id
-       WHERE b.type='sale' AND b.status='completed' AND ${cond}
+       WHERE b.type='sale' AND b.status='completed' AND ${CAN_RETURN} AND ${cond}
        ORDER BY b.at DESC, b.rowid DESC LIMIT 20`
     )
     .all(...args) as ReturnBillRow[]
