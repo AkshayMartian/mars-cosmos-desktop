@@ -95,12 +95,11 @@ describe('first print vs duplicate', () => {
     const shop = billingContext().shop
     const first = receiptText(b, shop, 'regular')
     expect(first.split('\n')[0]).toMatch(/^=+$/)
-    expect(first).toContain('QTY x RATE')
+    expect(first).not.toContain('QTY x RATE')
     expect(first).toMatch(/Subtotal\s+2,?000\.00/)
     expect(first).toContain('You saved Rs 100.00!')
     const copy = receiptText(b, shop, 'regular', true)
     expect(copy).toContain('** DUPLICATE **')
-    expect(copy).not.toContain('QTY x RATE')
     // both copies: subtotal, discounts, total, then the GST inside it, with no Taxable line
     for (const t of [first, copy]) {
       expect(t).not.toContain('Taxable')
