@@ -163,3 +163,7 @@ UPDATE stock_counts SET status='approved',approved_by=? WHERE id=?;
 ## 2026-12-21: Stock in and Stock out buttons
 
 For anyone who has Stock, the side menu no longer lists Stock in and Stock out: they open from the **Stock in** and **Stock out** buttons on this screen (each shown only if the role has that screen), and Stock stays highlighted while they are open. A custom role without Stock still sees them in the menu.
+
+## 2026-12-21: screen renamed to Master
+
+The Stock screen is now called **Master** in the menu, its title, the tour and messages that point to it. **Stock in**, **Stock out**, the code and the database keep their names.

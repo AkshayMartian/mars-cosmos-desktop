@@ -50,7 +50,7 @@ export function Shell(props: {
   children: ReactNode
 }) {
   // No side-menu entry: Billing (+ New bill button or F1), Stock in and Stock out (buttons on Stock), Print stickers (button on Products),
-  // Return / exchange (Bills), Suppliers (Stock), Reports (Dashboard), Settings (user menu).
+  // Return / exchange (Bills), Suppliers (Stock), Day end (Dashboard), Settings (user menu).
   const ids = props.items.map((m) => m.id)
   const navItems = props.items.filter((m) => m.id !== 'billing' && m.id !== 'settings' && !menuParent(m.id, ids))
   // the screen they were opened from stays highlighted

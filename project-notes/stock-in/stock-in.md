@@ -159,3 +159,7 @@ INSERT INTO stock_moves (variant_id,qty,type,ref,reason,staff_id,at) VALUES (?,?
 | 2026-11-12 | Recent purchases ordered by time then insertion (ties) | n/a |
 | 2026-12-08 | Supplier address; supplier bill upload (photo or PDF) with View | uncommitted |
 | 2026-11-16 | Saving the same supplier bill number again asks first ("Duplicate purchase") | uncommitted |
+
+## 2026-12-21: screen renamed to Purchase
+
+Stock in is now called **Purchase** on its button, title, the tour and messages that point to it. The code, database and this note keep the name Stock in.

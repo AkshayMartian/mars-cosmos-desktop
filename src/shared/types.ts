@@ -49,19 +49,19 @@ export type MenuId =
 export const MENU: { id: MenuId; label: string; key?: string; roles: Role[]; group: number }[] = [
   { id: 'dashboard', label: 'Dashboard', roles: ['owner', 'manager'], group: 1 },
   { id: 'billing', label: 'Billing', key: 'F1', roles: ['owner', 'manager', 'cashier'], group: 1 },
+  { id: 'stock', label: 'Master', roles: ['owner', 'manager', 'store'], group: 1 },
+  { id: 'products', label: 'Products', roles: ['owner', 'manager', 'cashier', 'store'], group: 1 },
   { id: 'bills', label: 'Bills', roles: ['owner', 'manager', 'cashier'], group: 1 },
-  { id: 'returns', label: 'Return / exchange', roles: ['owner', 'manager', 'cashier'], group: 1 },
+  { id: 'customers', label: 'Customers', roles: ['owner', 'manager', 'cashier'], group: 1 },
   { id: 'alterations', label: 'Alterations', roles: ['owner', 'manager', 'cashier', 'store'], group: 1 },
-  { id: 'products', label: 'Products', roles: ['owner', 'manager', 'cashier', 'store'], group: 2 },
-  { id: 'stickers', label: 'Print stickers', roles: ['owner', 'manager', 'store'], group: 2 },
-  { id: 'stockin', label: 'Stock in', roles: ['owner', 'manager', 'store'], group: 2 },
-  { id: 'stockout', label: 'Stock out', roles: ['owner', 'manager', 'store'], group: 2 },
-  { id: 'stock', label: 'Stock', roles: ['owner', 'manager', 'store'], group: 2 },
-  { id: 'suppliers', label: 'Suppliers', roles: ['owner', 'manager', 'store'], group: 2 },
-  { id: 'customers', label: 'Customers', roles: ['owner', 'manager', 'cashier'], group: 3 },
-  { id: 'reports', label: 'Reports', roles: ['owner', 'manager'], group: 3 },
-  { id: 'dayend', label: 'Day end', roles: ['owner', 'manager', 'cashier'], group: 3 },
-  { id: 'settings', label: 'Settings', roles: ['owner'], group: 3 }
+  { id: 'reports', label: 'Reports', roles: ['owner', 'manager'], group: 1 },
+  { id: 'returns', label: 'Return / exchange', roles: ['owner', 'manager', 'cashier'], group: 1 },
+  { id: 'stickers', label: 'Print stickers', roles: ['owner', 'manager', 'store'], group: 1 },
+  { id: 'stockin', label: 'Purchase', roles: ['owner', 'manager', 'store'], group: 1 },
+  { id: 'stockout', label: 'Purchase out', roles: ['owner', 'manager', 'store'], group: 1 },
+  { id: 'suppliers', label: 'Suppliers', roles: ['owner', 'manager', 'store'], group: 1 },
+  { id: 'dayend', label: 'Day end', roles: ['owner', 'manager', 'cashier'], group: 1 },
+  { id: 'settings', label: 'Settings', roles: ['owner'], group: 1 }
 ]
 
 /**
@@ -71,7 +71,7 @@ export const MENU: { id: MenuId; label: string; key?: string; roles: Role[]; gro
 export const ENABLED: MenuId[] = ['dashboard', 'billing', 'bills', 'returns', 'alterations', 'products', 'stickers', 'stockin', 'stockout', 'stock', 'suppliers', 'customers', 'dayend', 'reports', 'settings']
 
 /** Screens opened from a button on another screen: they have no side-menu entry for anyone who has that other screen. */
-const OPENED_FROM: Partial<Record<MenuId, MenuId>> = { stockin: 'stock', stockout: 'stock', stickers: 'products', returns: 'bills', suppliers: 'stock', reports: 'dashboard' }
+const OPENED_FROM: Partial<Record<MenuId, MenuId>> = { stockin: 'stock', stockout: 'stock', stickers: 'products', returns: 'bills', suppliers: 'stock', dayend: 'dashboard' }
 export const menuParent = (id: MenuId, visible: MenuId[]): MenuId | undefined => {
   const from = OPENED_FROM[id]
   return from && visible.includes(from) ? from : undefined

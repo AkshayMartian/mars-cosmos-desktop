@@ -466,7 +466,7 @@ export function removeVariantPart(productId: string, kind: 'colour' | 'size', va
   const vids = going.map((v) => v.id)
   const inV = vids.map(() => '?').join(',')
   const stock = (db.prepare(`SELECT COALESCE(SUM(qty),0) AS n FROM stock_moves WHERE variant_id IN (${inV})`).get(...vids) as { n: number }).n
-  if (stock !== 0) throw new Error(`${value} still has ${stock} ${Math.abs(stock) === 1 ? 'piece' : 'pieces'} in stock. Take them out first (Stock → Stock out), then remove it.`)
+  if (stock !== 0) throw new Error(`${value} still has ${stock} ${Math.abs(stock) === 1 ? 'piece' : 'pieces'} in stock. Take them out first (Master → Purchase out), then remove it.`)
   const { history, purchases } = variantHistory(vids)
   const photo = kind === 'colour' ? (db.prepare('SELECT file_path AS f FROM product_photos WHERE product_id=? AND colour=?').get(productId, value) as { f: string } | undefined)?.f : undefined
   let photoGone = false
@@ -493,7 +493,7 @@ export function removeVariantItem(variantId: string): { how: 'deleted' | 'hidden
   const left = (db.prepare('SELECT COUNT(*) AS n FROM variants WHERE product_id=? AND active=1').get(v.pid) as { n: number }).n
   if (left <= 1) throw new Error('A product needs at least one item. To remove the whole product, archive or delete it.')
   const stock = (db.prepare('SELECT COALESCE(SUM(qty),0) AS n FROM stock_moves WHERE variant_id=?').get(v.id) as { n: number }).n
-  if (stock !== 0) throw new Error(`${v.colour} ${v.size} still has ${stock} ${Math.abs(stock) === 1 ? 'piece' : 'pieces'} in stock. Take them out first (Stock → Stock out), then remove it.`)
+  if (stock !== 0) throw new Error(`${v.colour} ${v.size} still has ${stock} ${Math.abs(stock) === 1 ? 'piece' : 'pieces'} in stock. Take them out first (Master → Purchase out), then remove it.`)
   const { history, purchases } = variantHistory([v.id])
   const photo = (db.prepare('SELECT file_path AS f FROM product_photos WHERE product_id=? AND colour=?').get(v.pid, v.colour) as { f: string } | undefined)?.f
   let photoGone = false

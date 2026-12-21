@@ -83,7 +83,7 @@ export function StockIn({ onNewProduct, canAddProduct, onStickers, back }: { onN
   return (
     <>
       <div className="head">
-        <h1>Stock in</h1>
+        <h1>Purchase</h1>
         {canAddProduct ? <button className="btn" onClick={onNewProduct}>+ New product</button> : <span />}
         {back && <button className="btn sm" data-back onClick={back.go}>&larr; Back to {back.label}</button>}
       </div>

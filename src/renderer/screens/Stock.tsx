@@ -82,8 +82,8 @@ function Levels({ user, onStockIn, onStockOut, onSuppliers }: { user: StaffPubli
         <TopTabs label="Show" value={show} options={[['all', 'All'], ['low', 'Low stock'], ['out', 'Out']] as const} onChange={setShow} />
         <span className="grow" />
         {onSuppliers && <button className="btn p" onClick={onSuppliers}><Icon name="truck" />Suppliers</button>}
-        {onStockOut && <button className="btn p" onClick={onStockOut}><Icon name="boxOut" />Stock out</button>}
-        {onStockIn && <button className="btn p" onClick={onStockIn}><Icon name="plus" />Stock in</button>}
+        {onStockOut && <button className="btn p" onClick={onStockOut}><Icon name="boxOut" />Purchase out</button>}
+        {onStockIn && <button className="btn p" onClick={onStockIn}><Icon name="plus" />Purchase</button>}
       </div>
       {shown.length ? (
         <div className="sgrid">

@@ -587,8 +587,8 @@ export function ApprovalModal({ reasons, error, approvers, onCancel, onApprove }
 const MODES: { k: PayMode; label: string; icon: IconName }[] = [{ k: 'cash', label: 'Cash', icon: 'cash' }, { k: 'upi', label: 'UPI', icon: 'swap' }, { k: 'card', label: 'Card', icon: 'card' }]
 
 /**
- * How the bill is settled: paid in full, or (partly) due. One amount, paid one way; what is not paid now is due
- * from the customer. A credit note the customer holds comes off first.
+ * How the bill is settled: paid in full, or (partly) due. One amount paid one way, or "Split" with an amount each
+ * for cash, UPI and card; what is not paid now is due from the customer. A credit note the customer holds comes off first.
  */
 function PayModal({ first = 'cash', preview, grand, customer, creditBalance, error, onBack, onSave }: { first?: PayMode; preview: ReactNode; grand: number; customer: CustomerDto; creditBalance: number; error?: string; onBack: () => void; onSave: (p: { mode: PayMode; amount: number }[], credit: number, unpaid: number) => Promise<void> }) {
   const [mode, setMode] = useState<PayMode>(first)
@@ -597,18 +597,41 @@ function PayModal({ first = 'cash', preview, grand, customer, creditBalance, err
   const [busy, setBusy] = useState(false)
   const credit = useCredit ? Math.min(creditBalance, grand) : 0
   const payable = grand - credit
-  const paid = Math.min(toPaise(amt), payable)
+  const [split, setSplit] = useState(false)
+  const [parts, setParts] = useState<Record<PayMode, string>>({ cash: '', upi: '', card: '' })
+  const sumOf = (p: Record<PayMode, string>) => MODES.reduce((n, m) => n + toPaise(p[m.k]), 0)
+  const paid = Math.min(split ? sumOf(parts) : toPaise(amt), payable)
   const due = payable - paid
-  const payFull = () => setAmt(String(payable / 100))
-  const payNothing = () => setAmt('')
+  const noParts = { cash: '', upi: '', card: '' }
+  /** what one method can still take: the payable amount less what the other two already hold */
+  const roomFor = (k: PayMode) => Math.max(0, payable - sumOf(parts) + toPaise(parts[k]))
+  const setPart = (k: PayMode, v: string) => setParts({ ...parts, [k]: cleanAmountInput(v, roomFor(k) / 100) })
+  const fillRest = (k: PayMode) => setParts({ ...parts, [k]: roomFor(k) ? String(roomFor(k) / 100) : '' })
+  const payFull = () => {
+    if (!split) return setAmt(String(payable / 100))
+    if (paid < payable) fillRest(MODES.find((m) => !toPaise(parts[m.k]))?.k ?? 'cash')
+  }
+  const payNothing = () => { setAmt(''); setParts(noParts) }
+  const startSplit = () => {
+    if (split) return
+    setSplit(true)
+    // a part payment already typed stays on its method; a full one is cleared so it can be divided
+    setParts(paid > 0 && paid < payable ? { ...noParts, [mode]: amt } : noParts)
+  }
+  const pickMode = (k: PayMode) => {
+    if (split) { setSplit(false); setAmt(paid > 0 ? String(paid / 100) : String(payable / 100)) }
+    setMode(k)
+  }
   const toggleCredit = (on: boolean) => {
     setUseCredit(on)
+    setParts(noParts)
     setAmt(String((grand - (on ? Math.min(creditBalance, grand) : 0)) / 100)) // start again from what is left to pay
   }
   const save = async () => {
     if (busy) return
     setBusy(true)
-    await onSave(paid > 0 ? [{ mode, amount: paid }] : [], credit, due)
+    const payments = split ? MODES.map((m) => ({ mode: m.k, amount: toPaise(parts[m.k]) })).filter((x) => x.amount > 0) : paid > 0 ? [{ mode, amount: paid }] : []
+    await onSave(payments, credit, due)
     setBusy(false) // only matters when saving failed and this dialog stays open
   }
   return (
@@ -632,6 +655,21 @@ function PayModal({ first = 'cash', preview, grand, customer, creditBalance, err
               Use credit note (balance {formatRupees(creditBalance)}){credit > 0 ? `: −${formatRupees(credit)}` : ''}</label>
           )}
           <div className="f">
+            {split ? (
+              <div className="payx-split" role="group" aria-label="Split payment">
+                {MODES.map((m, i) => (
+                  <div className="f" key={m.k}>
+                    <label htmlFor={'pay-' + m.k}>{m.label}</label>
+                    <span className="payx-box">
+                      <span aria-hidden="true">₹</span>
+                      <input id={'pay-' + m.k} type="text" inputMode="decimal" autoComplete="off" placeholder="0" autoFocus={i === 0} value={parts[m.k]} onFocus={(e) => e.target.select()}
+                        onChange={(e) => setPart(m.k, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void save() } }} />
+                    </span>
+                    <button type="button" className="btn sm" disabled={due === 0} onClick={() => fillRest(m.k)} aria-label={`Put the rest on ${m.label}`}>Rest</button>
+                  </div>
+                ))}
+              </div>
+            ) : (<>
             <label htmlFor="pay-amt">Amount customer has paid</label>
             <div className="payx-amt">
               <span className="payx-box">
@@ -641,13 +679,15 @@ function PayModal({ first = 'cash', preview, grand, customer, creditBalance, err
               </span>
               <button type="button" className="btn" onClick={payFull}>Full</button>
             </div>
+            </>)}
             <b role="status">{due === 0 ? 'Paid in full. Nothing left to collect' : paid === 0 ? `Nothing paid. ${formatRupees(due)} stays due` : `${formatRupees(due)} will stay due`}</b>
           </div>
           {/* both blocks always take their space, so the dialog keeps one size whatever is picked */}
           <div className="f">
             <span className="sub">Paid by</span>
             <div className="payx-modes" role="group" aria-label="Paid by">
-              {MODES.map((m) => <button type="button" key={m.k} disabled={paid === 0} aria-pressed={paid > 0 && mode === m.k} onClick={() => setMode(m.k)}><Icon name={m.icon} size={20} />{m.label}</button>)}
+              {MODES.map((m) => <button type="button" key={m.k} disabled={!split && paid === 0} aria-pressed={!split && paid > 0 && mode === m.k} onClick={() => pickMode(m.k)}><Icon name={m.icon} size={20} />{m.label}</button>)}
+              <button type="button" aria-pressed={split} onClick={startSplit}>Split</button>
             </div>
           </div>
           <div className="tot" style={due > 0 ? undefined : { visibility: 'hidden' }}>

@@ -78,7 +78,7 @@ export function Suppliers({ onStockIn }: { onStockIn: () => void }) {
                 </button>
               ))}
             </div>
-          ) : list && <div className="empty">{needle ? 'No suppliers match.' : 'No suppliers yet. Click "Add", or add one in Stock in.'}</div>}
+          ) : list && <div className="empty">{needle ? 'No suppliers match.' : 'No suppliers yet. Click "Add", or add one in Purchase.'}</div>}
         </div>
 
         <div className="card cdet" key={sel?.id ?? 'none'}>
@@ -88,7 +88,7 @@ export function Suppliers({ onStockIn }: { onStockIn: () => void }) {
                 <h3>Supplier details</h3>
                 <div className="row">
                   <button className="btn" onClick={() => setDlg({ editing: sel })}>Edit</button>
-                  <button className="btn p" onClick={onStockIn}>Stock in</button>
+                  <button className="btn p" onClick={onStockIn}>Purchase</button>
                 </div>
               </div>
               <SupplierDetails s={sel} />
@@ -144,7 +144,7 @@ export function Suppliers({ onStockIn }: { onStockIn: () => void }) {
                         </table>
                       </div>
                     </>
-                  ) : <div className="empty">Nothing bought from this supplier yet. Their bills appear here after a Stock in.</div>}
+                  ) : <div className="empty">Nothing bought from this supplier yet. Their bills appear here after a Purchase.</div>}
                 </>
               )}
             </>

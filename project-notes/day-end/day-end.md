@@ -150,3 +150,7 @@ INSERT INTO backups (at,file,size_bytes) VALUES (?,?,?);
 | 2026-11-12 | Close day runs a real database backup (`backup.ts`); backup name collision in the same second fixed | n/a |
 | 2026-11-16 | Print day-end slip after closing (`print:dayEnd`) | uncommitted |
 | 2026-11-16 | Found by running the app: the result message after closing (short/over, backup path or failure) was wiped by the screen reloading; it now stays | uncommitted |
+
+## 2026-12-21: where it opens from
+
+For anyone who has Dashboard (owner, manager), Day end has no side-menu entry: it opens from the button at the top of Dashboard. A role without Dashboard, such as Cashier, still sees it in the menu.

@@ -88,7 +88,7 @@ export function Stickers({ intent }: { intent?: string }) {
   async function loadLast(purchaseId?: string) {
     const items = await run(() => window.api.stickers.lastPurchase(purchaseId))
     if (!items) return
-    if (!items.length) return setMsg({ ok: false, text: 'There is no purchase yet. Receive stock in Stock in first.' })
+    if (!items.length) return setMsg({ ok: false, text: 'There is no purchase yet. Receive stock in Purchase first.' })
     put(items, (i) => i.qty)
     setMsg({ ok: true, text: `Added the ${items.length} item${items.length === 1 ? '' : 's'} of the purchase, one sticker per piece received.` })
   }

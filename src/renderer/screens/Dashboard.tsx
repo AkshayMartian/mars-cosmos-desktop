@@ -36,7 +36,7 @@ const shortRupees = (paise: number): string => {
 }
 const isToday = (iso: string): boolean => dayKey(new Date(iso)) === dayKey(new Date())
 
-export function Dashboard({ user, go, onReports }: { user: StaffPublic; go: (v: MenuId, intent?: string) => void; onReports?: () => void }) {
+export function Dashboard({ user, go, onDayEnd }: { user: StaffPublic; go: (v: MenuId, intent?: string) => void; onDayEnd?: () => void }) {
   const [range, setRange] = useState<Range>('7')
   const [sales, setSales] = useState<ReportDto | null>(null)
   const [best, setBest] = useState<ReportDto | null>(null)
@@ -155,7 +155,7 @@ export function Dashboard({ user, go, onReports }: { user: StaffPublic; go: (v: 
     <>
       <div className="greet">
         <div><h1>{greeting()}, {user.name.split(/\s+/)[0]}</h1><p>Stay on top of today's sales, stock and customers.</p></div>
-        {onReports && <button className="btn p" style={{ marginLeft: 'auto' }} onClick={onReports}><Icon name="chart" />Reports</button>}
+        {onDayEnd && <button className="btn p" style={{ marginLeft: 'auto' }} onClick={onDayEnd}><Icon name="moon" />Day end</button>}
       </div>
 
       <div className="kpis five">

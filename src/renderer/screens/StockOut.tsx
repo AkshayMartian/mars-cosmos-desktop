@@ -87,7 +87,7 @@ export function StockOut({ user }: { user: StaffPublic }) {
 
   return (
     <>
-      <div className="head"><h1>Stock out</h1></div>
+      <div className="head"><h1>Purchase out</h1></div>
       {node}
       {asking && <ApprovalModal reasons={['Some items would go below zero stock.', ...asking]} approvers={approvers} error={msg && !msg.ok ? msg.text : undefined}
         onCancel={() => { setAsking(null); setMsg(null) }} onApprove={(a) => void submit(a)} />}
@@ -104,7 +104,7 @@ export function StockOut({ user }: { user: StaffPublic }) {
               <div className="f">
                 <label htmlFor="so-s">Supplier</label>
                 <select id="so-s" value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
-                  {suppliers.length === 0 && <option value="">Add a supplier in Stock in first</option>}
+                  {suppliers.length === 0 && <option value="">Add a supplier in Purchase first</option>}
                   {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
               </div>
@@ -144,7 +144,7 @@ export function StockOut({ user }: { user: StaffPublic }) {
         </div>
         <div className="panel">
           <div className="tot"><span>Pieces going out</span><span className="g">{pieces}</span></div>
-          <button className="btn p lg block" disabled={!pieces || busy} onClick={save}>Save stock out</button>
+          <button className="btn p lg block" disabled={!pieces || busy} onClick={save}>Save purchase out</button>
           <div className="hint">Stock goes down at once. Going below zero needs manager approval.</div>
         </div>
       </div>

@@ -43,7 +43,7 @@ interface ScreenProps {
 const canOpen = (u: StaffPublic, id: MenuId) => menuFor(u.role, u.menus).some((m) => m.id === id)
 
 const SCREENS: Partial<Record<MenuId, (p: ScreenProps) => ReactElement>> = {
-  dashboard: (p) => <Dashboard user={p.user} go={p.go} onReports={canOpen(p.user, 'reports') ? () => p.go('reports') : undefined} />,
+  dashboard: (p) => <Dashboard user={p.user} go={p.go} onDayEnd={canOpen(p.user, 'dayend') ? () => p.go('dayend') : undefined} />,
   billing: (p) => <Billing user={p.user} intent={p.intent} />,
   bills: (p) => <Bills user={p.user} intent={p.intent} onReturns={canOpen(p.user, 'returns') ? () => p.go('returns') : undefined} />,
   alterations: (p) => <PlanGate feature="alterations"><Alterations user={p.user} /></PlanGate>,

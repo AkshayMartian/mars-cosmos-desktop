@@ -308,3 +308,7 @@ The Payment dialog opens with the amounts only above the payment boxes: Items, S
 ## 2026-12-21: how Billing is opened
 
 Billing has no side-menu entry. It opens with **+ New bill** in the top bar (people whose role can bill; hidden during the setup wizard) or **F1**.
+
+## 2026-12-21: split payment in the Payment dialog
+
+**Paid by** has a fourth choice, **Split**: an amount each for Cash, UPI and Card, with a **Rest** button that puts what is left on that method. The boxes together cannot exceed the amount payable (after any credit note). Anything not covered stays due, as before. Each method is saved as its own payment and printed on its own line on the receipt. Picking Cash, UPI or Card goes back to one method.

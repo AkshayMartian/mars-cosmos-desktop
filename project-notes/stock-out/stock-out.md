@@ -107,3 +107,7 @@ INSERT INTO stock_moves (variant_id,qty,type,ref,reason,staff_id,at) VALUES (?, 
 | 2026-11-12 | Stock out screen and `stock.out` with approval for going below zero | n/a (no git) |
 | 2026-11-12 | Shared approval dialog extracted from Billing and reused here | n/a |
 | 2026-11-13 | Approval is now protected by the approver lockout (K-01 fixed); test "stock out below zero by store staff" in `approval.test.ts` | n/a |
+
+## 2026-12-21: screen renamed to Purchase out
+
+Stock out is now called **Purchase out** on its button, title, Save button, the tour and messages that point to it. The code, database, stock history entries and this note keep the name Stock out.

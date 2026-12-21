@@ -201,3 +201,7 @@ The owner's PIN is no longer 6 digits: a PIN for anyone, owner included, must be
 
 - The "Set your own PIN" screen and the `auth:changePin` call are removed.
 - Settings → Staff (add a person, **Set PIN**) accepts any 4 digits, including 1111 or 1234. The Forgot PIN flows (recovery code, web page) and resetting someone's PIN accept any 4 digits too: there is no "harder to guess" check anywhere.
+
+## 2026-12-21: side menu order
+
+The side menu reads Dashboard, Master, Products, Bills, Customers, Alterations, Reports, with no divider lines. Anything a role cannot reach through a button (for example Day end for a cashier) is listed after these. The first item a person can open is still their home screen: cashiers start on Billing, store staff now start on Master.
