@@ -745,3 +745,28 @@ button.cname{border:0;background:none;padding:0;text-align:left;font-weight:800;
 .ck.eq{background:var(--pri);color:var(--on-pri);border-color:transparent;box-shadow:var(--hero-sh)}
 .ck.zero{grid-column:span 2}
 .cfoot{margin:9px 4px 0;font-size:11px;color:var(--muted)}
+
+/* Payment dialog: the bill on the left, how it is settled on the right */
+.payx{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:18px;align-items:stretch}
+.payx-side{background:var(--soft);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:12px}
+.payx-side [aria-label="Bill preview"]{margin:0!important;flex:1;display:flex;flex-direction:column}
+.payx-side [aria-label="Bill preview"]>.tot{margin-top:auto}
+.payx-cust{display:flex;align-items:center;gap:10px}
+.payx-cust>span:last-child{display:flex;flex-direction:column;min-width:0}
+.payx-main{display:flex;flex-direction:column;gap:12px;min-width:0}
+.payx-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--soft);border-radius:var(--rs)}
+.payx-seg button{border:0;background:none;color:var(--text);border-radius:var(--rs);padding:11px;font-weight:800;cursor:pointer}
+.payx-seg button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.payx-amt{display:flex;gap:8px;align-items:center}
+.payx-box{flex:1;min-width:0;display:flex;align-items:center;gap:8px;font-size:20px;font-weight:800}
+.payx-box input{flex:1;width:0;min-width:0;font-size:22px;font-weight:800}
+.payx-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.payx-modes button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border:2px solid var(--line);border-radius:var(--rs);background:none;color:var(--text);font-weight:800;cursor:pointer}
+.payx-modes button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}
+.payx-modes button:disabled{opacity:.45;cursor:not-allowed}
+.payx-modes svg{width:20px;height:20px}
+.payx-end{margin-top:auto;position:sticky;bottom:-22px;z-index:2;display:flex;flex-direction:column;gap:8px;padding:8px 0 22px;margin-bottom:-22px;background:var(--card)}
+[data-glass=on] .payx-end{background:var(--glass-modal);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.payx-foot{display:flex;gap:8px}
+.payx-foot .btn:last-child{flex:1;justify-content:center}
+@media (max-width:760px){.payx{grid-template-columns:minmax(0,1fr)}}

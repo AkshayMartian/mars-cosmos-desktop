@@ -15,7 +15,7 @@ import { removeScannedPiece } from '@shared/serials'
 import { /* WHATSAPP-FUTURE: cleanMobile, */ isIndianMobile } from '@shared/mobile'
 import { fmtDate, Modal, useMsg, useScanFocus } from '../ui'
 import { BrowseItems, Categories } from './BrowseItems'
-import { Icon } from '../components/Icon'
+import { Icon, type IconName } from '../components/Icon'
 import { Avatar, Thumb } from '../components/Parts'
 
 /**
@@ -71,8 +71,8 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
   const pickMode = (m: 'normal' | 'add' | 'remove') => { setScanMode(m); setMsg(null); scanRef.current?.focus() }
   const [heldCount, setHeldCount] = useState(0)
   const [cat, setCat] = useState('') // Browse items: category
-  /** The mode the Payment dialog starts with (Cash / UPI / Card under the bill); split payments are still made there. */
-  const payFirst: PayMode = 'cash' // the payment window opens on Cash; the mode (and any split) is chosen there
+  /** The mode the Payment dialog starts with. */
+  const payFirst: PayMode = 'cash' // the payment window opens on Cash; the mode is chosen there
   const [notes, setNotes] = useState<CreditNoteDto[]>([])
   const [altCtx, setAltCtx] = useState<AltContext | null>(null)
   const [alts, setAlts] = useState<Record<string, AltDraft>>(saved?.alts ?? {})
@@ -525,7 +525,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
         const sums = totals.lines[i]
         return line && sums ? <LineDetails line={line} sums={sums} photo={photos[line.v.id] ?? null} alteration={alts[line.v.id] ?? null} onClose={() => setDlg(null)} /> : null
       })()}
-      {dlg?.t === 'pay' && ctx && <PayModal first={payFirst} preview={<BillPreview amountsOnly cart={cart} charges={charges} totals={totals} scheme={scheme} gstTotal={gstTotal} coinsN={coinsN} customer={customer} />} grand={totals.grand} creditBalance={notes.reduce((a, n) => a + n.balance, 0)} error={msg && !msg.ok ? msg.text : undefined} onBack={() => { setMsg(null); setDlg(null) }} onSave={saveBill} />}
+      {dlg?.t === 'pay' && ctx && customer && <PayModal first={payFirst} customer={customer} preview={<BillPreview compact amountsOnly label="Bill total" cart={cart} charges={charges} totals={totals} scheme={scheme} gstTotal={gstTotal} coinsN={coinsN} customer={customer} />} grand={totals.grand} creditBalance={notes.reduce((a, n) => a + n.balance, 0)} error={msg && !msg.ok ? msg.text : undefined} onBack={() => { setMsg(null); setDlg(null) }} onSave={saveBill} />}
       {dlg?.t === 'approval' && ctx && (
         <ApprovalModal reasons={dlg.reasons} error={dlg.error} approvers={ctx.approvers}
           onCancel={() => setDlg(null)} onApprove={(a) => { approval.current = a; setDlg({ t: 'pay' }) }} />
@@ -584,69 +584,89 @@ export function ApprovalModal({ reasons, error, approvers, onCancel, onApprove }
   )
 }
 
-const MODES: { k: PayMode; label: string }[] = [{ k: 'cash', label: 'Cash' }, { k: 'upi', label: 'UPI' }, { k: 'card', label: 'Card' }]
+const MODES: { k: PayMode; label: string; icon: IconName }[] = [{ k: 'cash', label: 'Cash', icon: 'cash' }, { k: 'upi', label: 'UPI', icon: 'swap' }, { k: 'card', label: 'Card', icon: 'card' }]
 
-function PayModal({ first = 'cash', preview, grand, creditBalance, error, onBack, onSave }: { first?: PayMode; preview?: ReactNode; grand: number; creditBalance: number; error?: string; onBack: () => void; onSave: (p: { mode: PayMode; amount: number }[], credit: number, unpaid: number) => Promise<void> }) {
-  const [amt, setAmt] = useState<Record<PayMode, string>>({ cash: '', upi: '', card: '', [first]: String(grand / 100) })
-  const [recv, setRecv] = useState('')
+/**
+ * How the bill is settled: paid in full, or (partly) due. One amount, paid one way; what is not paid now is due
+ * from the customer. A credit note the customer holds comes off first.
+ */
+function PayModal({ first = 'cash', preview, grand, customer, creditBalance, error, onBack, onSave }: { first?: PayMode; preview: ReactNode; grand: number; customer: CustomerDto; creditBalance: number; error?: string; onBack: () => void; onSave: (p: { mode: PayMode; amount: number }[], credit: number, unpaid: number) => Promise<void> }) {
+  const [mode, setMode] = useState<PayMode>(first)
+  const [amt, setAmt] = useState(String(grand / 100))
+  const [useCredit, setUseCredit] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [cn, setCn] = useState('')
-  /** the part the customer will pay later */
-  const [later, setLater] = useState('')
-  const paid = MODES.reduce((a, m) => a + toPaise(amt[m.k]), 0) + toPaise(cn)
-  const left = grand - paid - toPaise(later)
-  // Unpaid "Full": the rest of the bill; when nothing is left (Cash is filled in already) the whole bill is unpaid
-  const allLater = () => {
-    if (grand - paid > 0) return setLater(String((grand - paid) / 100))
-    setAmt({ cash: '', upi: '', card: '' }); setCn(''); setRecv(''); setLater(String(grand / 100))
+  const credit = useCredit ? Math.min(creditBalance, grand) : 0
+  const payable = grand - credit
+  const paid = Math.min(toPaise(amt), payable)
+  const due = payable - paid
+  const payFull = () => setAmt(String(payable / 100))
+  const payNothing = () => setAmt('')
+  const toggleCredit = (on: boolean) => {
+    setUseCredit(on)
+    setAmt(String((grand - (on ? Math.min(creditBalance, grand) : 0)) / 100)) // start again from what is left to pay
   }
-  const change = toPaise(recv) - toPaise(amt.cash)
-  const full = (k: PayMode) => setAmt({ ...amt, [k]: String(Math.max(0, grand - toPaise(cn) - MODES.filter((m) => m.k !== k).reduce((a, m) => a + toPaise(amt[m.k]), 0)) / 100) })
-  const fullCn = () => setCn(String(Math.max(0, Math.min(creditBalance, grand - MODES.reduce((a, m) => a + toPaise(amt[m.k]), 0))) / 100))
   const save = async () => {
+    if (busy) return
     setBusy(true)
-    await onSave(MODES.filter((m) => toPaise(amt[m.k]) > 0).map((m) => ({ mode: m.k, amount: toPaise(amt[m.k]) })), toPaise(cn), toPaise(later))
+    await onSave(paid > 0 ? [{ mode, amount: paid }] : [], credit, due)
     setBusy(false) // only matters when saving failed and this dialog stays open
   }
   return (
-    <Modal title={`Payment · ${formatRupees(grand)}`} wide onClose={onBack}>
-      {preview}
-      <div className="tw">
-        <table><tbody>
-          {MODES.map((m) => (
-            <tr key={m.k}>
-              <td><b>{m.label}</b></td>
-              <td><input type="number" min="0" aria-label={`${m.label} amount`} value={amt[m.k]} onChange={(e) => setAmt({ ...amt, [m.k]: e.target.value })} /></td>
-              <td><button className="btn sm" onClick={() => full(m.k)}>Full</button></td>
-            </tr>
-          ))}
-          {creditBalance > 0 && (
-            <tr>
-              <td><b>Credit note</b><div className="sub">balance {formatRupees(creditBalance)}</div></td>
-              <td><input type="number" min="0" aria-label="Credit note amount" value={cn} onChange={(e) => setCn(e.target.value)} /></td>
-              <td><button className="btn sm" onClick={fullCn}>Full</button></td>
-            </tr>
-          )}
-          <tr>
-            <td><b>Unpaid</b><div className="sub">pays later</div></td>
-            <td><input type="number" min="0" aria-label="Unpaid amount" value={later} onChange={(e) => setLater(e.target.value)} /></td>
-            <td><button className="btn sm" onClick={allLater}>Full</button></td>
-          </tr>
-        </tbody></table>
-      </div>
-      {toPaise(amt.cash) > 0 && (
-        <div className="row">
-          <div className="f"><label htmlFor="recv">Cash received ₹</label><input id="recv" type="number" value={recv} onChange={(e) => setRecv(e.target.value)} /></div>
-          {recv !== '' && <div className={`chip ${change < 0 ? 'bad' : 'good'}`} style={{ marginBottom: 8 }}>Return change {formatRupees(Math.max(0, change))}</div>}
+    <Modal title="Payment" wide onClose={onBack}>
+      <div className="payx">
+        <div className="payx-side">
+          <div className="payx-cust">
+            <Avatar name={customer.name} />
+            <span><b>{customer.name}</b><span className="sub">{customer.due > 0 ? `Existing due ${formatRupees(customer.due)}` : customer.mobile}</span></span>
+          </div>
+          {preview}
         </div>
-      )}
-      <div className="tot">
-        <span>Paid</span><span className="num">{formatRupees(paid)}</span>
-        {toPaise(later) > 0 && <><span>Unpaid</span><span className="num">{formatRupees(toPaise(later))}</span></>}
-        <span className="g">{left > 0 ? 'Still to pay' : left < 0 ? 'Too much' : toPaise(later) > 0 ? 'To collect later' : 'Fully paid'}</span><span className="g">{formatRupees(left ? Math.abs(left) : toPaise(later))}</span>
+        <div className="payx-main">
+          <h3>How is this bill settled?</h3>
+          <div className="payx-seg" role="group" aria-label="Paid or due">
+            <button type="button" aria-pressed={due === 0} onClick={payFull}>Paid in full</button>
+            <button type="button" aria-pressed={due > 0} onClick={payNothing}>Due</button>
+          </div>
+          {creditBalance > 0 && (
+            <label className="check"><input type="checkbox" checked={useCredit} onChange={(e) => toggleCredit(e.target.checked)} />
+              Use credit note (balance {formatRupees(creditBalance)}){credit > 0 ? `: −${formatRupees(credit)}` : ''}</label>
+          )}
+          <div className="f">
+            <label htmlFor="pay-amt">Amount customer has paid</label>
+            <div className="payx-amt">
+              <span className="payx-box">
+                <span aria-hidden="true">₹</span>
+                <input id="pay-amt" type="text" inputMode="decimal" autoComplete="off" placeholder="0" autoFocus value={amt} onFocus={(e) => e.target.select()}
+                  onChange={(e) => setAmt(cleanAmountInput(e.target.value, payable / 100))} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void save() } }} />
+              </span>
+              <button type="button" className="btn" onClick={payFull}>Full</button>
+            </div>
+            <b role="status">{due === 0 ? 'Paid in full. Nothing left to collect' : paid === 0 ? `Nothing paid. ${formatRupees(due)} stays due` : `${formatRupees(due)} will stay due`}</b>
+          </div>
+          {/* both blocks always take their space, so the dialog keeps one size whatever is picked */}
+          <div className="f">
+            <span className="sub">Paid by</span>
+            <div className="payx-modes" role="group" aria-label="Paid by">
+              {MODES.map((m) => <button type="button" key={m.k} disabled={paid === 0} aria-pressed={paid > 0 && mode === m.k} onClick={() => setMode(m.k)}><Icon name={m.icon} size={20} />{m.label}</button>)}
+            </div>
+          </div>
+          <div className="tot" style={due > 0 ? undefined : { visibility: 'hidden' }}>
+            <span>Earlier due</span><span className="num">{formatRupees(customer.due)}</span>
+            <span>This bill</span><span className="num">{formatRupees(due)}</span>
+            <span>Total due from {customer.name}</span><span className="num"><b>{formatRupees(customer.due + due)}</b></span>
+          </div>
+          <div className="payx-end">
+            <span className={`chip ${due === 0 ? 'good' : paid > 0 ? 'warn' : 'bad'}`}>Bill will be marked {due === 0 ? 'PAID' : paid > 0 ? 'PART PAID' : 'DUE'}</span>
+            <div className="err" role="alert">{error ?? ''}</div>
+            <div className="payx-foot">
+              <button type="button" className="btn lg" onClick={onBack}>Back</button>
+              <button type="button" className="btn acc lg" disabled={busy} onClick={() => void save()}>
+                Save bill · {due === 0 ? `Paid ${formatRupees(paid + credit)}` : paid === 0 ? `Due ${formatRupees(due)}` : `Paid ${formatRupees(paid)}, due ${formatRupees(due)}`}
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
-      <div className="err" role="alert">{error ?? ''}</div>
-      <div className="mfoot"><button className="btn" onClick={onBack}>Back</button><button className="btn p lg" disabled={left !== 0 || busy} onClick={() => void save()}>Save bill</button></div>
     </Modal>
   )
 }

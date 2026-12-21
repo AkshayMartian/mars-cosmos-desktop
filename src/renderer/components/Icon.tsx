@@ -21,6 +21,8 @@ const PATHS = {
   down: <path d="M6 9l6 6 6-6" />,
   arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
   // extra, same style
+  cash: <><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="3" /></>,
+  card: <><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></>,
   list: <><path d="M8 6h13M8 12h13M8 18h13" /><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" /></>,
   swap: <path d="M4 8h13l-3-3M20 16H7l3 3" />,
   boxIn: <><path d="M3 9l9-4 9 4v9l-9 4-9-4z" /><path d="M12 1v8M9 6l3 3 3-3" /></>,
