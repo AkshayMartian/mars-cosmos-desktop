@@ -304,3 +304,7 @@ INSERT INTO payments (bill_id,mode,amount) VALUES (?,?,?);
 ## 2026-11-23: bill preview before payment
 
 The Payment dialog opens with the amounts only above the payment boxes: Items, Subtotal, Item discounts, Bill discount, Coins, **To pay** and GST included. The item list (names, serials, discounts) is not repeated there; it is in the side panel of the Billing screen. Display only; nothing is saved by it (`BillPreview` in `Billing.tsx`).
+
+## 2026-12-21: how Billing is opened
+
+Billing has no side-menu entry. It opens with **+ New bill** in the top bar (people whose role can bill; hidden during the setup wizard) or **F1**.

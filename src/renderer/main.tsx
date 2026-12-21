@@ -14,7 +14,7 @@ import '@fontsource/jetbrains-mono/400.css'
 import '@fontsource/jetbrains-mono/600.css'
 import { App } from './App'
 import { LogViewer } from './screens/LogViewer'
-import { AppearanceProvider, paint } from './appearance'
+import { paint } from './appearance'
 import './theme.css'
 import './styles.css'
 
@@ -26,12 +26,10 @@ const report = (where: string, e: unknown): void => {
 window.addEventListener('error', (ev) => report(location.hash || 'screen', ev.error ?? ev.message))
 window.addEventListener('unhandledrejection', (ev) => report(location.hash || 'screen', ev.reason))
 
-paint() // before the first paint: the saved look, accent and glass show at once
+paint() // before the first paint: the look and accent show at once
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <AppearanceProvider>
-      {location.hash.startsWith('#logview=') ? <LogViewer file={decodeURIComponent(location.hash.slice(9))} /> : <App />}
-    </AppearanceProvider>
+    {location.hash.startsWith('#logview=') ? <LogViewer file={decodeURIComponent(location.hash.slice(9))} /> : <App />}
   </StrictMode>
 )

@@ -19,8 +19,8 @@ const typeText = (t: string) => t.replace(/_/g, ' ')
  * Stock: the stock levels. (Stock count, Recent moves and the piece look-up are kept below as StockCount, StockMoves and
  * PieceModal but are not shown on this screen.)
  */
-export function Stock({ user, onStockIn }: { user: StaffPublic; onStockIn?: () => void }) {
-  return <Levels user={user} onStockIn={onStockIn} />
+export function Stock({ user, onStockIn, onStockOut }: { user: StaffPublic; onStockIn?: () => void; onStockOut?: () => void }) {
+  return <Levels user={user} onStockIn={onStockIn} onStockOut={onStockOut} />
 }
 
 /* ---------- levels ---------- */
@@ -28,7 +28,7 @@ export function Stock({ user, onStockIn }: { user: StaffPublic; onStockIn?: () =
 type Show = 'all' | 'low' | 'out'
 const isLow = (r: StockRow) => r.qty > 0 && r.qty <= r.minStock
 
-function Levels({ user, onStockIn }: { user: StaffPublic; onStockIn?: () => void }) {
+function Levels({ user, onStockIn, onStockOut }: { user: StaffPublic; onStockIn?: () => void; onStockOut?: () => void }) {
   const [rows, setRows] = useState<StockRow[]>([])
   const [q, setQ] = useState('')
   const [show, setShow] = useState<Show>('all')
@@ -81,6 +81,7 @@ function Levels({ user, onStockIn }: { user: StaffPublic; onStockIn?: () => void
         <label className="search" style={{ minWidth: 260 }}><Icon name="srch" /><input id="stq" aria-label="Search" placeholder="Search item or barcode…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
         <TopTabs label="Show" value={show} options={[['all', 'All'], ['low', 'Low stock'], ['out', 'Out']] as const} onChange={setShow} />
         <span className="grow" />
+        {onStockOut && <button className="btn p" onClick={onStockOut}><Icon name="boxOut" />Stock out</button>}
         {onStockIn && <button className="btn p" onClick={onStockIn}><Icon name="plus" />Stock in</button>}
       </div>
       {shown.length ? (

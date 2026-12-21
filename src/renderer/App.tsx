@@ -46,7 +46,7 @@ const SCREENS: Partial<Record<MenuId, (p: ScreenProps) => ReactElement>> = {
   bills: (p) => <Bills user={p.user} intent={p.intent} />,
   alterations: (p) => <PlanGate feature="alterations"><Alterations user={p.user} /></PlanGate>,
   returns: (p) => <Returns onOpenBill={(id) => p.go('bills', 'bill:' + id)} />,
-  products: (p) => <Products user={p.user} intent={p.intent} back={p.back} onStickers={(ids) => p.go('stickers', 'variants:' + ids.join(','))} />,
+  products: (p) => <Products user={p.user} intent={p.intent} back={p.back} onStickers={(ids) => p.go('stickers', 'variants:' + ids.join(','))} onPrintStickers={menuFor(p.user.role, p.user.menus).some((m) => m.id === 'stickers') ? () => p.go('stickers') : undefined} />,
   reports: () => <Reports />,
   settings: () => <Settings />,
   stickers: (p) => <Stickers intent={p.intent} />,
@@ -55,7 +55,10 @@ const SCREENS: Partial<Record<MenuId, (p: ScreenProps) => ReactElement>> = {
   customers: (p) => <Customers user={p.user} go={p.go} />,
   dayend: () => <DayEnd />,
   stockout: (p) => <StockOut user={p.user} />,
-  stock: (p) => <Stock user={p.user} onStockIn={p.user.role === 'owner' || p.user.role === 'manager' || p.user.role === 'store' ? () => p.go('stockin') : undefined} />
+  stock: (p) => {
+    const can = (id: MenuId) => menuFor(p.user.role, p.user.menus).some((m) => m.id === id)
+    return <Stock user={p.user} onStockIn={can('stockin') ? () => p.go('stockin') : undefined} onStockOut={can('stockout') ? () => p.go('stockout') : undefined} />
+  }
 }
 
 /** The screen when the plan includes the feature, else the "not in your plan" card. */
@@ -136,10 +139,11 @@ export function App() {
   // left = the owner clicked the menu during the wizard: no wizard again until the next login
   const [wizardLeft, setWizardLeft] = useState(false)
   useEffect(() => { if (user?.role === 'owner' && info && !wizardLeft && (!info.setupDone || onboarding)) setWizard(true); if (!user) { setWizard(false); setWizardLeft(false) } }, [user, info, onboarding, wizardLeft])
-  // Guided tour: opens once, right after the setup wizard is finished or skipped (the shop is marked in the database); replay it any time from "Take a tour" in the menu.
+  // Guided tour: opens right after the setup wizard. Every activation shows it (even on a PC that has seen it before); otherwise only once per shop.
+  // It has no menu button.
   // A menu click during the wizard leaves it for now (like Skip setup, but the shop is not marked as set up: the wizard comes back at the next owner login).
-  const leaveWizard = () => { setWizardLeft(true); setWizard(false); setOnboarding(false) }
   const [tour, setTour] = useState(false)
+  const leaveWizard = () => { setWizardLeft(true); setWizard(false); setOnboarding(false); if (onboarding || !info?.tourDone) setTour(true) }
   const [dismissed, setDismissed] = useState<string[]>([]) // banners the user removed; they come back after a restart
   const closeTour = () => { setTour(false); void window.api.app.tourDone().then(() => window.api.app.info().then(setInfo), () => undefined) }
 
@@ -205,7 +209,6 @@ export function App() {
           active={wizard ? 'settings' : view}
           title={wizard ? 'Set up your shop' : items.find((m) => m.id === view)?.label ?? ''}
           onNav={(id) => { if (wizard) leaveWizard(); go(id) }}
-          onTour={() => setTour(true)}
           onCalc={() => setCalc((v) => !v)}
           canSearch={items.some((m) => m.id === 'products')}
           onSearch={(text) => { if (wizard) leaveWizard(); setSearchNo((n) => n + 1); go('products', 'q:' + text) }}
@@ -228,7 +231,7 @@ export function App() {
             ))}
             {/* key = remount on switch so each screen reloads fresh data */}
             {wizard
-              ? <Setup onDone={() => { setWizard(false); setOnboarding(false); void window.api.app.info().then((i) => { setInfo(i); if (!i.tourDone) setTour(true) }); go(homeFor(user.role, user.menus)) }} />
+              ? <Setup onDone={() => { setWizard(false); setOnboarding(false); void window.api.app.info().then((i) => { setInfo(i); if (onboarding || !i.tourDone) setTour(true) }); go(homeFor(user.role, user.menus)) }} />
               : Screen ? <>
                   {back && !screenOwnsBack && <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn sm" data-back onClick={back.go}>&larr; Back to {back.label}</button></div>}
                   <Screen key={view} user={user} go={jump} intent={intent} back={back} />

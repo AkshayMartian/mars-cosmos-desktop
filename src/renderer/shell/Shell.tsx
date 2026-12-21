@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { MenuId } from '@shared/types'
+import { menuParent } from '@shared/types'
 import { Icon, MENU_ICON } from '../components/Icon'
 import { initials } from '../components/Parts'
 import { Modal } from '../ui'
-import { LOOK_LABEL, NEXT_LOOK, useAppearance } from '../appearance'
+import { useAppearance } from '../appearance'
 import { BAR_SLOT } from '../components/TopTabs'
 
 export interface NavItem { id: MenuId; label: string; key?: string; group: number }
@@ -31,7 +32,6 @@ export function Shell(props: {
   active: MenuId | null
   title: string
   onNav: (id: MenuId) => void
-  onTour: () => void
   /** the calculator button in the top bar (F8 does the same) */
   onCalc: () => void
   onSearch: (q: string) => void
@@ -41,7 +41,7 @@ export function Shell(props: {
   clock: string
   /** today's sales and bills for the top bar (owner and manager); null hides it */
   today?: { sales: string; bills: number } | null
-  /** + New bill and Scan in the top bar (people who can bill) */
+  /** + New bill in the top bar (people who can bill) */
   onNewBill?: () => void
   logo: string
   onLock: () => void
@@ -49,6 +49,11 @@ export function Shell(props: {
   onDeactivate?: () => void
   children: ReactNode
 }) {
+  // No side-menu entry: Billing (+ New bill button or F1), Stock in and Stock out (buttons on Stock), Print stickers (button on Products).
+  const ids = props.items.map((m) => m.id)
+  const navItems = props.items.filter((m) => m.id !== 'billing' && !menuParent(m.id, ids))
+  // the screen they were opened from stays highlighted
+  const current = (props.active && menuParent(props.active, ids)) || props.active
   const ap = useAppearance()
   const navs = useRef<HTMLElement>(null)
   const key = `${props.active}|${ap.look}|${ap.glass}`
@@ -71,16 +76,14 @@ export function Shell(props: {
         <div className="logo"><i><img src={props.logo} alt="" /></i><span>Mars Cosmos</span></div>
         <nav className="navs" ref={navs} aria-label="Main menu">
           <div className="nind" style={nind ? { top: nind.a, height: nind.b, opacity: 1 } : { opacity: 0 }} />
-          {props.items.map((m, i) => (
+          {navItems.map((m, i) => (
             <div key={m.id} style={{ display: 'contents' }}>
-              {i > 0 && props.items[i - 1]!.group !== m.group && <div className="nav-sep" />}
-              <button className="nav" data-tour={'menu-' + m.id} title={m.key ? `${m.label} (${m.key})` : m.label} aria-current={props.active === m.id ? 'page' : undefined} onClick={() => props.onNav(m.id)}>
+              {i > 0 && navItems[i - 1]!.group !== m.group && <div className="nav-sep" />}
+              <button className="nav" data-tour={'menu-' + m.id} title={m.key ? `${m.label} (${m.key})` : m.label} aria-current={current === m.id ? 'page' : undefined} onClick={() => props.onNav(m.id)}>
                 <Icon name={MENU_ICON[m.id]} /><span>{m.label}</span>{m.key && <kbd>{m.key}</kbd>}
               </button>
             </div>
           ))}
-          <div className="nav-sep" />
-          <button className="nav" data-tour="menu-tour" onClick={props.onTour} title="Take a tour: show the guided tour again"><Icon name="help" /><span>Take a tour</span></button>
         </nav>
         <div className="whocard">
           <b>{props.shop}</b>
@@ -98,8 +101,7 @@ export function Shell(props: {
           <span className="sp" />
           {props.onNewBill && (
             <div className="qa">
-              <button className="btn p sm" onClick={props.onNewBill}><Icon name="plus" />New bill</button>
-              <button className="btn sm" title="Open Billing to scan a barcode" onClick={props.onNewBill}><Icon name="scan" />Scan</button>
+              <button className="btn p" data-tour="menu-billing" title="New bill (F1)" onClick={props.onNewBill}><Icon name="plus" />New bill</button>
             </div>
           )}
           {props.canSearch && (
@@ -120,8 +122,6 @@ export function Shell(props: {
             <span className="muted"><Icon name="down" size={14} /></span>
             {menu && (
               <div className="pmenu" role="menu" onClick={(e) => e.stopPropagation()}>
-                <button role="menuitem" onClick={(e) => { setMenu(false); ap.setLook(NEXT_LOOK[ap.look], e) }}>Switch look · {LOOK_LABEL[NEXT_LOOK[ap.look]]}</button>
-                <button role="menuitem" onClick={(e) => { setMenu(false); ap.setGlass(!ap.glass, e) }}>Liquid Glass · {ap.glass ? 'turn off' : 'turn on'}</button>
                 <button role="menuitem" onClick={() => { setMenu(false); props.onLock() }}>Lock screen</button>
                 {props.onDeactivate && <button role="menuitem" onClick={() => { setMenu(false); setAskOff(true) }}>Deactivate this PC</button>}
               </div>

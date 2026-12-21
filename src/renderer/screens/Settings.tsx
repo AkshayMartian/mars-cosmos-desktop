@@ -8,12 +8,11 @@ import { menuFor, type GstScheme, type MenuId, type Role } from '@shared/types'
 import { cleanMobile } from '@shared/mobile'
 import { MobileHint, Modal, PinInput, fmtDate, num, useMsg } from '../ui'
 import { LicenceTab } from './Licence'
-import { AppearanceTab } from './Appearance'
 import { NotInPlan, useFeature } from '../features'
 import { shopErrors } from '@shared/shopValidation'
 import { STATE_OPTIONS, stateForCode } from '@shared/states'
 
-const TABS = [['look', 'Appearance'], ['shop', 'Shop'], ['gst', 'GST'], ['receipt', 'Receipt'], ['printers', 'Printers'], ['coins', 'Coins'], ['staff', 'Staff'], ['alter', 'Alterations'], ['backup', 'Backup'], ['help', 'Help'], ['licence', 'Licence']] as const
+const TABS = [['shop', 'Shop'], ['gst', 'GST'], ['receipt', 'Receipt'], ['printers', 'Printers'], ['coins', 'Coins'], ['staff', 'Staff'], ['alter', 'Alterations'], ['backup', 'Backup'], ['help', 'Help'], ['licence', 'Licence']] as const
 type Tab = (typeof TABS)[number][0]
 
 const changed = (): void => { window.dispatchEvent(new Event('mars:settings-saved')) }
@@ -31,8 +30,7 @@ export function Settings() {
       <div className="set">
       <div className="stabs" role="tablist" aria-orientation="vertical">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
       <div className="panel" key={tab}>
-        {tab === 'look' ? <AppearanceTab />
-          : !all ? <div className="empty">Loading…</div>
+        {!all ? <div className="empty">Loading…</div>
           : tab === 'shop' ? <ShopTab all={all} onSaved={(shop) => { setAll({ ...all, shop }); changed() }} />
           : tab === 'gst' ? <GstTab value={all.gst} onSaved={(gst) => setAll({ ...all, gst })} />
           : tab === 'receipt' ? <ReceiptTab all={all} onSaved={(receipt) => setAll({ ...all, receipt })} />

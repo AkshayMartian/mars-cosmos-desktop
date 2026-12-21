@@ -118,7 +118,7 @@ All calls return `{ ok:true, data }` or `{ ok:false, error:"message" }` at the I
 ### `window.api.app.tourDone()` · channel `app:tourDone`
 - **Called from:** the guided tour (`src/renderer/Tour.tsx`) when it is finished or skipped · **Roles:** logged in.
 - **Response:** `true`. **Errors:** `Not logged in.`
-- **Effect:** writes `settings.tour_done = true`; `app:info` then returns `tourDone: true`. The tour opens by itself only once, right after the setup wizard; "Take a tour" at the bottom of the menu replays it any time.
+- **Effect:** writes `settings.tour_done = true`; `app:info` then returns `tourDone: true`. The tour opens right after the setup wizard (or when the owner leaves the wizard from the menu): after every activation, and otherwise only once per shop. There is no menu button to replay it.
 
 ### `window.api.stock.approvers()` · channel `app:approvers`
 - **Called from:** approval dialogs in Stock out and Stock · **Roles:** logged in.

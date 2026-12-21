@@ -73,3 +73,7 @@ No new table. Reads `variants`, `products`, `purchases`, `purchase_lines`; reads
 | 2026-11-13 | Placeholder note created | n/a (no git) |
 | 2026-11-13 | Print stickers screen, EAN-13 labels, print through the Windows driver, label settings, Stock in link, tests | uncommitted |
 | 2026-11-16 | Labels from Products ("Save & print stickers", "Print stickers" on an item) and after an Excel import: opens this screen with one label per piece in stock (`stickers:stock`) | uncommitted |
+
+## 2026-12-21: Print stickers button
+
+For anyone who has Products, the side menu no longer lists Print stickers: it opens from the **Print stickers** button at the top of Products (shown only if the role has that screen), and Products stays highlighted. A custom role without Products still sees it in the menu.

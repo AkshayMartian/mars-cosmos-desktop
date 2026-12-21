@@ -159,3 +159,7 @@ UPDATE stock_counts SET status='approved',approved_by=? WHERE id=?;
 | 2026-11-12 | Adjust with approval, stock count (start, scan, set, approve, discard), recent moves tab | n/a |
 | 2026-11-12 | Screen matches the prototype tabs; History and Adjust open dialogs | n/a |
 | 2026-11-13 | Adjust and count approval protected by the approver lockout (K-01 fixed); tests "stock adjust by store staff" and "stock count approval by store staff" in `approval.test.ts` | n/a |
+
+## 2026-12-21: Stock in and Stock out buttons
+
+For anyone who has Stock, the side menu no longer lists Stock in and Stock out: they open from the **Stock in** and **Stock out** buttons on this screen (each shown only if the role has that screen), and Stock stays highlighted while they are open. A custom role without Stock still sees them in the menu.

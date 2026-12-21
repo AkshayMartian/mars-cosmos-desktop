@@ -15,7 +15,7 @@ import { EditProduct, NewProduct } from './ProductForm'
 
 type Mode = { k: 'list' } | { k: 'new' } | { k: 'edit'; id: string }
 
-export function Products({ user, intent, back: returnTo, onStickers }: { user: StaffPublic; intent?: string; back?: { label: string; go: () => void }; onStickers: (variantIds: string[]) => void }) {
+export function Products({ user, intent, back: returnTo, onStickers, onPrintStickers }: { onPrintStickers?: () => void; user: StaffPublic; intent?: string; back?: { label: string; go: () => void }; onStickers: (variantIds: string[]) => void }) {
   const canEdit = user.role === 'owner' || user.role === 'manager'
   // intent 'new' = sent here by "+ New product" on Stock in: open the Add product form straight away
   const [mode, setMode] = useState<Mode>(intent === 'new' && canEdit ? { k: 'new' } : { k: 'list' })
@@ -32,14 +32,14 @@ export function Products({ user, intent, back: returnTo, onStickers }: { user: S
   }
 
   // Add product is a popup over the list (or over the screen it was opened from: Back / the × return there)
-  if (mode.k === 'new') return <><ProductList key="behind" canEdit={canEdit} notice={notice} onNew={() => undefined} onOpen={() => undefined} onStickers={onStickers} /><NewProduct onDone={back} backLabel={returning && returnTo ? 'Back to ' + returnTo.label : undefined} /></>
+  if (mode.k === 'new') return <><ProductList key="behind" canEdit={canEdit} notice={notice} onNew={() => undefined} onOpen={() => undefined} onStickers={onStickers} onPrintStickers={onPrintStickers} /><NewProduct onDone={back} backLabel={returning && returnTo ? 'Back to ' + returnTo.label : undefined} /></>
   if (mode.k === 'edit') return <EditProduct id={mode.id} canEdit={canEdit} onDone={back} />
-  return <ProductList key="list" search={searched} canEdit={canEdit} notice={notice} onNew={() => { setReturning(false); setMode({ k: 'new' }) }} onOpen={(id) => setMode({ k: 'edit', id })} onStickers={onStickers} />
+  return <ProductList key="list" search={searched} canEdit={canEdit} notice={notice} onNew={() => { setReturning(false); setMode({ k: 'new' }) }} onOpen={(id) => setMode({ k: 'edit', id })} onStickers={onStickers} onPrintStickers={onPrintStickers} />
 }
 
 type Show = 'active' | 'archived'
 
-function ProductList({ search = '', canEdit, notice, onNew, onOpen, onStickers }: { search?: string; canEdit: boolean; notice: string | null; onNew: () => void; onOpen: (id: string) => void; onStickers: (variantIds: string[]) => void }) {
+function ProductList({ search = '', canEdit, notice, onNew, onOpen, onStickers, onPrintStickers }: { onPrintStickers?: () => void; search?: string; canEdit: boolean; notice: string | null; onNew: () => void; onOpen: (id: string) => void; onStickers: (variantIds: string[]) => void }) {
   const [rows, setRows] = useState<ProductListRow[]>([])
   const [cats, setCats] = useState<CategoryDto[]>([])
   const [q, setQ] = useState(search)
@@ -62,11 +62,14 @@ function ProductList({ search = '', canEdit, notice, onNew, onOpen, onStickers }
     <>
       <div className="head">
         <h1>Products</h1>
-        {canEdit && (
+        {(canEdit || onPrintStickers) && (
           <div className="row">
-            <button className="btn" onClick={() => setDlg('cats')}>Categories</button>
-            <button className="btn" onClick={() => setDlg('import')}>Import from Excel</button>
-            <button className="btn p" onClick={onNew}><Icon name="plus" />Add product</button>
+            {canEdit && <>
+              <button className="btn" onClick={() => setDlg('cats')}>Categories</button>
+              <button className="btn" onClick={() => setDlg('import')}>Import from Excel</button>
+              <button className="btn p" onClick={onNew}><Icon name="plus" />Add product</button>
+            </>}
+            {onPrintStickers && <button className="btn p" onClick={onPrintStickers}><Icon name="print" />Print stickers</button>}
           </div>
         )}
       </div>

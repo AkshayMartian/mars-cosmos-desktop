@@ -37,7 +37,7 @@ export interface AppInfo {
   backupWarn: boolean
   /** false until the owner has made a recovery code (the way back in if the owner PIN is forgotten) */
   recoveryCodeSet: boolean
-  /** the guided tour was shown (or skipped) once for this shop; it can still be replayed from the menu */
+  /** the guided tour was shown (or skipped) once for this shop; a new activation shows it again */
   tourDone: boolean
 }
 
@@ -69,6 +69,13 @@ export const MENU: { id: MenuId; label: string; key?: string; roles: Role[]; gro
  * milestone is ready: add an id here to show it (and register its screen in renderer/App.tsx).
  */
 export const ENABLED: MenuId[] = ['dashboard', 'billing', 'bills', 'returns', 'alterations', 'products', 'stickers', 'stockin', 'stockout', 'stock', 'suppliers', 'customers', 'dayend', 'reports', 'settings']
+
+/** Screens opened from a button on another screen: they have no side-menu entry for anyone who has that other screen. */
+const OPENED_FROM: Partial<Record<MenuId, MenuId>> = { stockin: 'stock', stockout: 'stock', stickers: 'products' }
+export const menuParent = (id: MenuId, visible: MenuId[]): MenuId | undefined => {
+  const from = OPENED_FROM[id]
+  return from && visible.includes(from) ? from : undefined
+}
 
 /** `only` = the screens of a role the owner made; it can narrow the built-in role's screens, never add to them. */
 export const menuFor = (role: Role, only?: MenuId[]) => MENU.filter((m) => ENABLED.includes(m.id) && m.roles.includes(role) && (!only || only.includes(m.id)))

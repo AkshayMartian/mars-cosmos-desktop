@@ -648,11 +648,11 @@ button.cname{border:0;background:none;padding:0;text-align:left;font-weight:800;
 .barsub:empty{display:none!important}
 .barsub .ptabs{overflow-x:auto;scrollbar-width:none}.barsub .ptabs::-webkit-scrollbar{display:none}
 .barsub .ptabs button{flex:none}
-/* Today chip and quick actions */
-.today,.qa{display:none}
+/* Today chip and the New bill button */
+.today{display:none}
 [data-theme=pill] .today{display:flex;align-items:baseline;gap:7px;background:var(--tab-bg);border-radius:999px;padding:9px 16px;white-space:nowrap;flex:none}
 .today small{font-size:11px;font-weight:700;color:var(--muted)}.today b{font-size:14px;font-weight:800}.today span{font-size:11px;font-weight:700;color:var(--good)}
-[data-theme=pill] .qa{display:flex;gap:8px;flex:none}
+.qa{display:flex;flex:none}.qa .btn{min-height:40px}
 [data-glass=on][data-theme=pill] .today{background:var(--card);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:1px solid var(--glass-border)}
 /* top-bar product search: always open, the magnifying glass is its button */
 .bar .topsearch{flex:0 1 220px;min-width:140px;padding:4px 4px 4px 14px}
@@ -660,12 +660,12 @@ button.cname{border:0;background:none;padding:0;text-align:left;font-weight:800;
 .bar .topsearch button:hover{background:var(--soft)}
 @media (max-width:1300px){[data-theme=pill] .today{display:none}}
 [data-theme=pill] .prof small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px;display:block}
-/* narrow windows: the top bar gives way (the search first, then the second quick button) instead of pushing the profile off the screen or squeezing the tabs */
+/* narrow windows: the top bar gives way (the search first) instead of pushing the profile off the screen or squeezing the tabs */
 .bar .prof,.bar .ptabs{flex:none}
 .bar .topsearch{min-width:0}
 @media (max-width:1000px){.bar .topsearch{flex:0 1 150px;min-width:100px}}
 @media (max-width:860px){.bar .topsearch{display:none}}
-@media (max-width:700px){[data-theme=pill] .qa .btn:not(.p){display:none}.bar{gap:8px;padding-inline:14px}[data-theme=pill] .prof small{display:none}}
+@media (max-width:700px){.bar{gap:8px;padding-inline:14px}[data-theme=pill] .prof small{display:none}}
 /* Billing's search row: the search shrinks and the buttons move to the next line rather than hiding under the bill */
 .bsearch{flex-wrap:wrap}.bsearch .search{flex:1 1 150px;min-width:0}.bsearch .btn{flex:none}
 /* Settings → Receipt: how to get the Google review link */

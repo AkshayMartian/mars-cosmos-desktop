@@ -130,3 +130,7 @@ Errors are stored in locked files on this PC (not in the shop's database) and, f
 
 ### `window.api.log.save()` · `log:save`
 - **Called from:** Settings → Help → Save error report. **Roles:** owner, manager. Asks where to save at that moment: a locked `.marslog` file named with the date and time (`mars-error-report-20261214-153045.marslog`), which needs the support password to open · **Response:** `null` if cancelled, else the path. The file has a header (version, Windows, licence) and every entry.
+
+## 2026-12-21: fixed appearance
+
+The Appearance tab and the "Switch look" / "Liquid Glass" user-menu items are removed. Every PC uses the Deep Blue Pro look with the orange accent (`src/renderer/appearance.tsx`); earlier choices saved on a PC are ignored. Settings opens on Shop.

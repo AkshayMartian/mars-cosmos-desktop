@@ -35,7 +35,7 @@ export function appInfo(): AppInfo {
   }
 }
 
-/** The guided tour was shown or skipped: it does not open by itself again (anyone can replay it from the menu). */
+/** The guided tour was shown or skipped: it does not open again until the PC is activated again. */
 export function markTourDone(): true {
   current() // someone must be logged in
   getDb().prepare("INSERT INTO settings (key,value) VALUES ('tour_done','true') ON CONFLICT(key) DO UPDATE SET value=excluded.value").run()
