@@ -25,18 +25,25 @@ export function Categories({ value, onChange }: { value: string; onChange: (id: 
  */
 export function BrowseItems({ cat, query = '', onPick, fallback }: { cat: string; query?: string; onPick: (v: SellableVariant) => void; fallback?: ReactNode }) {
   const [items, setItems] = useState<ProductListRow[] | null>(null)
+  // a saved bill takes stock off: the tiles are read again, so a sold-out item does not stay on screen
+  const [sales, setSales] = useState(0)
+  useEffect(() => {
+    const f = () => setSales((n) => n + 1)
+    window.addEventListener('mars:sale-saved', f)
+    return () => window.removeEventListener('mars:sale-saved', f)
+  }, [])
+  useEffect(() => setItems(null), [cat, query]) // "Loading…" for a new list only, not for the re-read after a sale
   useEffect(() => {
     let stale = false
-    setItems(null)
     void window.api.catalogue.products(query, cat).then((p) => { if (!stale) setItems(p.filter((x) => x.stock > 0)) }, () => { if (!stale) setItems([]) })
     return () => { stale = true }
-  }, [cat, query])
+  }, [cat, query, sales])
 
   const { shown, more } = useChunk(items ?? [], cat + query, 24)
 
   return items === null ? <div className="empty">Loading…</div> : items.length ? (
     <div className="pgrid">
-      {shown.map((p, k) => <ProductTile key={p.id} p={p} i={Math.min(k % 24, 12)} onPick={onPick} />)}
+      {shown.map((p, k) => <ProductTile key={`${p.id}:${sales}`} p={p} i={Math.min(k % 24, 12)} onPick={onPick} />)}
       {more}
     </div>
   ) : fallback ?? <div className="empty">{query ? 'No item in stock matches this search.' : 'No items in stock here.'}</div>
@@ -56,6 +63,13 @@ function ProductTile({ p, i, onPick }: { p: ProductListRow; i: number; onPick: (
   const load = () => { if (!detail) void window.api.catalogue.product(p.id).then(setDetail, () => undefined) }
   const variantFor = (size: string) => detail?.variants.find((v) => v.size === size && v.colour === colour)
 
+  /** true once the stock is read and this colour + size has some; until then every size and colour is listed */
+  const has = (c: string, size?: string) => !detail || detail.variants.some((v) => v.colour === c && (size === undefined || v.size === size) && v.stock > 0)
+  // the shown colour is sold out: move to one that is not
+  useEffect(() => {
+    if (detail && !has(colour)) setColour(p.colours.find((c) => has(c)) ?? colour)
+  }, [detail]) // eslint-disable-line react-hooks/exhaustive-deps
+
   async function pick(size: string, e: React.MouseEvent<HTMLElement>) {
     const v = variantFor(size)
     if (!v) return
@@ -72,11 +86,7 @@ function ProductTile({ p, i, onPick }: { p: ProductListRow; i: number; onPick: (
         {p.stock <= 3 && <span className="badge">Low</span>}
         {photo ? <img src={photo} alt="" /> : <Garment kind={p.categoryIcon} colour={colour} size={96} />}
         <div className="szs">
-          {p.sizes.map((s) => {
-            const v = variantFor(s)
-            const out = !!detail && (!v || v.stock <= 0)
-            return <button key={s} type="button" disabled={!detail || out} className={out ? 'x' : undefined} onClick={(e) => void pick(s, e)}>{s}</button>
-          })}
+          {p.sizes.filter((s) => has(colour, s)).map((s) => <button key={s} type="button" disabled={!detail} onClick={(e) => void pick(s, e)}>{s}</button>)}
         </div>
       </div>
       <div className="nm">{p.name}</div>
@@ -84,7 +94,7 @@ function ProductTile({ p, i, onPick }: { p: ProductListRow; i: number; onPick: (
         <span className="num">{formatRupees(p.mrp)}</span>
         {/* one dot per colour: a click shows that colour's photo and sizes */}
         <span className="sw" role="group" aria-label="Colour">
-          {p.colours.map((c) => <button key={c} type="button" title={c} aria-label={c} aria-pressed={c === colour} style={{ background: colourOf(c) }} onClick={() => setColour(c)} />)}
+          {p.colours.filter((c) => has(c)).map((c) => <button key={c} type="button" title={c} aria-label={c} aria-pressed={c === colour} style={{ background: colourOf(c) }} onClick={() => setColour(c)} />)}
         </span>
       </div>
     </div>
