@@ -71,7 +71,7 @@ export const MENU: { id: MenuId; label: string; key?: string; roles: Role[]; gro
 export const ENABLED: MenuId[] = ['dashboard', 'billing', 'bills', 'returns', 'alterations', 'products', 'stickers', 'stockin', 'stockout', 'stock', 'suppliers', 'customers', 'dayend', 'reports', 'settings']
 
 /** Screens opened from a button on another screen: they have no side-menu entry for anyone who has that other screen. */
-const OPENED_FROM: Partial<Record<MenuId, MenuId>> = { stockin: 'stock', stockout: 'stock', stickers: 'products' }
+const OPENED_FROM: Partial<Record<MenuId, MenuId>> = { stockin: 'stock', stockout: 'stock', stickers: 'products', returns: 'bills', suppliers: 'stock', reports: 'dashboard' }
 export const menuParent = (id: MenuId, visible: MenuId[]): MenuId | undefined => {
   const from = OPENED_FROM[id]
   return from && visible.includes(from) ? from : undefined

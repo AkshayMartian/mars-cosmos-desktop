@@ -49,9 +49,10 @@ export function Shell(props: {
   onDeactivate?: () => void
   children: ReactNode
 }) {
-  // No side-menu entry: Billing (+ New bill button or F1), Stock in and Stock out (buttons on Stock), Print stickers (button on Products).
+  // No side-menu entry: Billing (+ New bill button or F1), Stock in and Stock out (buttons on Stock), Print stickers (button on Products),
+  // Return / exchange (Bills), Suppliers (Stock), Reports (Dashboard), Settings (user menu).
   const ids = props.items.map((m) => m.id)
-  const navItems = props.items.filter((m) => m.id !== 'billing' && !menuParent(m.id, ids))
+  const navItems = props.items.filter((m) => m.id !== 'billing' && m.id !== 'settings' && !menuParent(m.id, ids))
   // the screen they were opened from stays highlighted
   const current = (props.active && menuParent(props.active, ids)) || props.active
   const ap = useAppearance()
@@ -123,6 +124,7 @@ export function Shell(props: {
             {menu && (
               <div className="pmenu" role="menu" onClick={(e) => e.stopPropagation()}>
                 <button role="menuitem" onClick={() => { setMenu(false); props.onLock() }}>Lock screen</button>
+                {ids.includes('settings') && <button role="menuitem" onClick={() => { setMenu(false); props.onNav('settings') }}>Settings</button>}
                 {props.onDeactivate && <button role="menuitem" onClick={() => { setMenu(false); setAskOff(true) }}>Deactivate this PC</button>}
               </div>
             )}

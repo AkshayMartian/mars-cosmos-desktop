@@ -13,13 +13,13 @@ describe('guided tour', () => {
   })
   it('never points at a menu item the person cannot see', () => {
     const steps = tourSteps('cashier', ids('cashier'))
-    expect(steps.some((s) => s.target === 'menu-settings')).toBe(false)
-    expect(tourSteps('owner', ids('owner')).some((s) => s.target === 'menu-settings')).toBe(true)
+    expect(steps.some((s) => s.id === 'settings')).toBe(false)
+    expect(tourSteps('owner', ids('owner')).some((s) => s.id === 'settings')).toBe(true)
   })
   it('every menu item has tour text, and step ids are unique', () => {
     const steps = tourSteps('owner', MENU.map((m) => m.id))
     const all: MenuId[] = MENU.map((m) => m.id)
-    for (const m of MENU) expect(steps.find((s) => s.id === m.id)?.target, m.id).toBe('menu-' + (menuParent(m.id, all) ?? m.id))
+    for (const m of MENU) expect(steps.find((s) => s.id === m.id)?.target, m.id).toBe(m.id === 'settings' ? 'lock' : 'menu-' + (menuParent(m.id, all) ?? m.id))
     expect(new Set(steps.map((s) => s.id)).size).toBe(steps.length)
   })
 })

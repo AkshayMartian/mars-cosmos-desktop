@@ -134,3 +134,7 @@ Errors are stored in locked files on this PC (not in the shop's database) and, f
 ## 2026-12-21: fixed appearance
 
 The Appearance tab and the "Switch look" / "Liquid Glass" user-menu items are removed. Every PC uses the Deep Blue Pro look with the orange accent (`src/renderer/appearance.tsx`); earlier choices saved on a PC are ignored. Settings opens on Shop.
+
+## 2026-12-21: where it opens from
+
+Settings has no side-menu entry: it opens from the user menu (the name at the top right), shown to people whose role has Settings.

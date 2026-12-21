@@ -6,6 +6,7 @@ import type { BillDto, BillingContext } from '@shared/billing'
 import type { StaffPublic } from '@shared/types'
 import { fmtDate, Modal, useMsg } from '../ui'
 import { ApprovalModal } from './Billing'
+import { Icon } from '../components/Icon'
 
 const modeName = (m: string): string => m.replace('_', ' ').toUpperCase()
 
@@ -42,7 +43,7 @@ function BillTotals({ b }: { b: BillDto }) {
 }
 
 /** intent 'bill:<id>' (from Return / exchange): open that bill straight away, with the list on All. */
-export function Bills({ intent }: { user: StaffPublic; intent?: string }) {
+export function Bills({ intent, onReturns }: { user: StaffPublic; intent?: string; onReturns?: () => void }) {
   const openId = intent?.startsWith('bill:') ? intent.slice(5) : null
   const [period, setPeriod] = useState<BillPeriod>(openId ? 'all' : 'today')
   const [q, setQ] = useState('')
@@ -109,7 +110,10 @@ export function Bills({ intent }: { user: StaffPublic; intent?: string }) {
 
   return (
     <>
-      <div className="head"><h1>Bills</h1></div>
+      <div className="head">
+        <h1>Bills</h1>
+        {onReturns && <button className="btn p" onClick={onReturns}><Icon name="swap" />Return / exchange</button>}
+      </div>
       {node}
       <div className="cols">
         <div className="panel">

@@ -40,10 +40,12 @@ interface ScreenProps {
   back?: { label: string; go: () => void }
 }
 
+const canOpen = (u: StaffPublic, id: MenuId) => menuFor(u.role, u.menus).some((m) => m.id === id)
+
 const SCREENS: Partial<Record<MenuId, (p: ScreenProps) => ReactElement>> = {
-  dashboard: (p) => <Dashboard user={p.user} go={p.go} />,
+  dashboard: (p) => <Dashboard user={p.user} go={p.go} onReports={canOpen(p.user, 'reports') ? () => p.go('reports') : undefined} />,
   billing: (p) => <Billing user={p.user} intent={p.intent} />,
-  bills: (p) => <Bills user={p.user} intent={p.intent} />,
+  bills: (p) => <Bills user={p.user} intent={p.intent} onReturns={canOpen(p.user, 'returns') ? () => p.go('returns') : undefined} />,
   alterations: (p) => <PlanGate feature="alterations"><Alterations user={p.user} /></PlanGate>,
   returns: (p) => <Returns onOpenBill={(id) => p.go('bills', 'bill:' + id)} />,
   products: (p) => <Products user={p.user} intent={p.intent} back={p.back} onStickers={(ids) => p.go('stickers', 'variants:' + ids.join(','))} onPrintStickers={menuFor(p.user.role, p.user.menus).some((m) => m.id === 'stickers') ? () => p.go('stickers') : undefined} />,
@@ -55,10 +57,10 @@ const SCREENS: Partial<Record<MenuId, (p: ScreenProps) => ReactElement>> = {
   customers: (p) => <Customers user={p.user} go={p.go} />,
   dayend: () => <DayEnd />,
   stockout: (p) => <StockOut user={p.user} />,
-  stock: (p) => {
-    const can = (id: MenuId) => menuFor(p.user.role, p.user.menus).some((m) => m.id === id)
-    return <Stock user={p.user} onStockIn={can('stockin') ? () => p.go('stockin') : undefined} onStockOut={can('stockout') ? () => p.go('stockout') : undefined} />
-  }
+  stock: (p) => <Stock user={p.user}
+    onStockIn={canOpen(p.user, 'stockin') ? () => p.go('stockin') : undefined}
+    onStockOut={canOpen(p.user, 'stockout') ? () => p.go('stockout') : undefined}
+    onSuppliers={canOpen(p.user, 'suppliers') ? () => p.go('suppliers') : undefined} />
 }
 
 /** The screen when the plan includes the feature, else the "not in your plan" card. */

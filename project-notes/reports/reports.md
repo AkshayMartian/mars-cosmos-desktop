@@ -67,3 +67,7 @@ Reads only: `bills`, `bill_lines`, `payments`, `stock_moves`, `v_stock`, `varian
 |---|---|---|
 | 2026-11-13 | Placeholder note created | n/a (no git) |
 | 2026-11-16 | Eight report tabs, period, Excel and PDF export, tests | uncommitted |
+
+## 2026-12-21: where it opens from
+
+Reports has no side-menu entry for anyone who has Dashboard: it opens from the button at the top of Dashboard. A custom role without Dashboard still sees it in the menu.

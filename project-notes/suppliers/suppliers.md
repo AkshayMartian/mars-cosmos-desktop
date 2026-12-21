@@ -53,3 +53,7 @@ Opens the bill file. See [Stock in](../stock-in/stock-in.md).
 | a supplier shows only their own bills… | Own bills only, order, items, money hidden from store staff, cashier refused |
 | a bill file can be added to an old stock-in… | Add, show, replace with PDF, old file removed, cashier refused |
 | a saved supplier can be changed… | Edit saves and validates; unknown id and cashier refused |
+
+## 2026-12-21: where it opens from
+
+Suppliers has no side-menu entry for anyone who has Stock: it opens from the button on Stock. A custom role without Stock still sees it in the menu.

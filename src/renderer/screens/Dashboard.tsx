@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Icon } from '../components/Icon'
 import { useFeature } from '../features'
 import { formatRupees } from '@shared/money'
 import type { ReportDto, ReportPeriod } from '@shared/reports'
@@ -35,7 +36,7 @@ const shortRupees = (paise: number): string => {
 }
 const isToday = (iso: string): boolean => dayKey(new Date(iso)) === dayKey(new Date())
 
-export function Dashboard({ user, go }: { user: StaffPublic; go: (v: MenuId, intent?: string) => void }) {
+export function Dashboard({ user, go, onReports }: { user: StaffPublic; go: (v: MenuId, intent?: string) => void; onReports?: () => void }) {
   const [range, setRange] = useState<Range>('7')
   const [sales, setSales] = useState<ReportDto | null>(null)
   const [best, setBest] = useState<ReportDto | null>(null)
@@ -154,6 +155,7 @@ export function Dashboard({ user, go }: { user: StaffPublic; go: (v: MenuId, int
     <>
       <div className="greet">
         <div><h1>{greeting()}, {user.name.split(/\s+/)[0]}</h1><p>Stay on top of today's sales, stock and customers.</p></div>
+        {onReports && <button className="btn p" style={{ marginLeft: 'auto' }} onClick={onReports}><Icon name="chart" />Reports</button>}
       </div>
 
       <div className="kpis five">
