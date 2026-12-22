@@ -27,7 +27,7 @@ export function ImportModal({ onClose, onDone, onStickers }: { onClose: () => vo
         <p style={{ margin: 0 }}>{done.text}.</p>
         <div className="mfoot">
           <button className="btn" onClick={() => onDone(done.text)}>Close</button>
-          <button className="btn p" onClick={() => onStickers(done.ids)}>Print stickers</button>
+          <button className="btn p" onClick={() => onStickers(done.ids)}>Reprint stickers</button>
         </div>
       </Modal>
     )

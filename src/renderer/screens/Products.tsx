@@ -69,7 +69,7 @@ function ProductList({ search = '', canEdit, notice, onNew, onOpen, onStickers, 
               <button className="btn" onClick={() => setDlg('import')}>Import from Excel</button>
               <button className="btn p" onClick={onNew}><Icon name="plus" />Add product</button>
             </>}
-            {onPrintStickers && <button className="btn p" onClick={onPrintStickers}><Icon name="print" />Print stickers</button>}
+            {onPrintStickers && <button className="btn p" onClick={onPrintStickers}><Icon name="print" />Reprint stickers</button>}
           </div>
         )}
       </div>

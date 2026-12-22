@@ -569,7 +569,7 @@ export function EditProduct({ id, canEdit, onDone }: { id: string; canEdit: bool
         {canEdit ? (
           <PhotosPanel kind={cats.find((c) => c.id === head.categoryId)?.icon} rows={photoRows} editable onAdd={(c) => void addPhoto(c)} onRemove={(c) => void removePhoto(c)}>
             <button className="btn p" onClick={() => void saveChanges()}>Save changes</button>
-            <button className="btn" onClick={() => onDone(undefined, p.variants.map((v) => v.id))}>Print stickers</button>
+            <button className="btn" onClick={() => onDone(undefined, p.variants.map((v) => v.id))}>Reprint stickers</button>
             {p.active
               ? <button className="btn danger" onClick={() => setConfirmArchive(true)}>Archive</button>
               : <button className="btn p" onClick={() => void restore()}>Restore</button>}
