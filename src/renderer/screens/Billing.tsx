@@ -598,11 +598,55 @@ export function ApprovalModal({ reasons, error, approvers, onCancel, onApprove }
 
 const MODES: { k: PayMode; label: string; icon: IconName }[] = [{ k: 'cash', label: 'Cash', icon: 'cash' }, { k: 'upi', label: 'UPI', icon: 'swap' }, { k: 'card', label: 'Card', icon: 'card' }]
 
+/** Confirm payment: the amount, Cash / UPI / Card, the cash received and the change. Part payment, split and credit notes are one tap away. */
+function PayModal(p: Parameters<typeof PayDetailModal>[0]) {
+  const { grand, error, onBack, onSave } = p
+  const [more, setMore] = useState(false)
+  const [mode, setMode] = useState<PayMode>(p.first ?? 'cash')
+  const [recv, setRecv] = useState(String(grand / 100))
+  const [busy, setBusy] = useState(false)
+  if (more) return <PayDetailModal {...p} onBack={() => setMore(false)} />
+  const got = toPaise(recv)
+  const change = Math.max(0, got - grand)
+  const short = mode === 'cash' && got < grand
+  const confirm = async () => {
+    if (busy || short) return
+    setBusy(true)
+    await onSave([{ mode, amount: grand }], 0, 0)
+    setBusy(false)
+  }
+  return (
+    <Modal title="Confirm payment" onClose={onBack}>
+      <div className="cpay">
+        <div className="sub cpay-l">Payable amount</div>
+        <div className="cpay-amt num">{formatRupees(grand)}</div>
+        <div className="rseg cpay-seg" role="group" aria-label="Paid by">
+          {MODES.map((m) => <button type="button" key={m.k} className={mode === m.k ? 'on' : ''} aria-pressed={mode === m.k} onClick={() => setMode(m.k)}>{m.label}</button>)}
+        </div>
+        {mode === 'cash' && (
+          <div className="cpay-f">
+            <label htmlFor="cpay-r">Cash received ₹</label>
+            <input id="cpay-r" className="pin" type="text" inputMode="decimal" autoComplete="off" autoFocus value={recv} onFocus={(e) => e.target.select()}
+              onChange={(e) => setRecv(cleanAmountInput(e.target.value, 10000000))} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void confirm() } }} />
+            <div className="sub">{short ? `Short by ${formatRupees(grand - got)}` : `Change to return: ${formatRupees(change)}`}</div>
+          </div>
+        )}
+        <div className="err" role="alert">{error ?? ''}</div>
+        <div className="cpay-foot">
+          <button type="button" className="btn" onClick={onBack}>Cancel</button>
+          <button type="button" className="btn g lg" disabled={busy || short} onClick={() => void confirm()}>Confirm &amp; print bill</button>
+        </div>
+        <button type="button" className="cpay-more" onClick={() => setMore(true)}>Part payment, split or credit note…</button>
+      </div>
+    </Modal>
+  )
+}
+
 /**
  * How the bill is settled: paid in full, or (partly) due. One amount paid one way, or "Split" with an amount each
  * for cash, UPI and card; what is not paid now is due from the customer. A credit note the customer holds comes off first.
  */
-function PayModal({ first = 'cash', preview, grand, customer, creditBalance, error, onBack, onSave }: { first?: PayMode; preview: ReactNode; grand: number; customer: CustomerDto; creditBalance: number; error?: string; onBack: () => void; onSave: (p: { mode: PayMode; amount: number }[], credit: number, unpaid: number) => Promise<void> }) {
+function PayDetailModal({ first = 'cash', preview, grand, customer, creditBalance, error, onBack, onSave }: { first?: PayMode; preview: ReactNode; grand: number; customer: CustomerDto; creditBalance: number; error?: string; onBack: () => void; onSave: (p: { mode: PayMode; amount: number }[], credit: number, unpaid: number) => Promise<void> }) {
   const [mode, setMode] = useState<PayMode>(first)
   const [amt, setAmt] = useState(String(grand / 100))
   const [useCredit, setUseCredit] = useState(false)
