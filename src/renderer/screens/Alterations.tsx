@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { Pills, Thumb } from '../components/Parts'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { formatRupees, toPaise } from '@shared/money'
 import { ALT_BOARD,
-  ALT_NEXT, ALT_STATUS, altDue, /* WHATSAPP-FUTURE: readyMessage, */ type AltContext, type AltJobDto, type AltKpis, type GarmentChoice, type TailorDto
+  ALT_NEXT, altDue, /* WHATSAPP-FUTURE: readyMessage, */ type AltContext, type AltJobDto, type GarmentChoice, type TailorDto
 } from '@shared/alterations'
 import type { PayMode } from '@shared/billing'
 import type { StaffPublic } from '@shared/types'
@@ -13,8 +12,7 @@ import { AltFields, altFormCommon, altFormError, emptyAltForm, TagModal, type Al
 import { OpeningModal, ReceiptModal } from './Billing'
 import type { BillDto, BillingContext } from '@shared/billing'
 
-type Tab = 'open' | 'late' | 'delivered'
-const TABS = [['open', 'Open'], ['late', 'Late'], ['delivered', 'Delivered']] as const
+type Tab = (typeof ALT_BOARD)[number][0]
 
 type Dlg =
   | { t: 'new' }
@@ -30,26 +28,7 @@ const announce = () => window.dispatchEvent(new Event('mars:sale-saved'))
 export function Alterations(_props: { user: StaffPublic }) {
   const [ctx, setCtx] = useState<AltContext | null>(null)
   const [jobs, setJobs] = useState<AltJobDto[] | null>(null)
-  const [kpis, setKpis] = useState<AltKpis>({ open: 0, dueToday: 0, late: 0, waiting: 0 })
-  // garment photos: the item's product photo when the item name is a product of the shop
-  const [photos, setPhotos] = useState<Record<string, string | null>>({})
-  const garmentNames = [...new Set((jobs ?? []).map((j) => j.item.split(' · ')[0]!))].sort().join('|')
-  useEffect(() => {
-    if (!garmentNames) return
-    let stale = false
-    void window.api.catalogue.products().then(async (list) => {
-      const want = new Set(garmentNames.split('|'))
-      const out: Record<string, string | null> = {}
-      for (const pr of list.filter((x) => want.has(x.name))) {
-        const ph = await window.api.catalogue.photos(pr.id).catch(() => [])
-        for (const x of ph) out[`${pr.name} · ${x.colour}`] = x.dataUrl
-      }
-      if (!stale) setPhotos(out)
-    }, () => undefined)
-    return () => { stale = true }
-  }, [garmentNames])
-  const photoOf = (item: string): string | null => photos[item.split(' · ').slice(0, 2).join(' · ')] ?? null // "Name · Colour · Size": that colour's photo
-  const [tab, setTab] = useState<Tab>('open')
+  const [tab, setTab] = useState<Tab>('received')
   const [q, setQ] = useState('')
   const [dlg, setDlg] = useState<Dlg>(null)
   const { run, setMsg, node } = useMsg()
@@ -58,17 +37,14 @@ export function Alterations(_props: { user: StaffPublic }) {
   const load = useCallback(async () => {
     const mine = ++loadSeq.current // an older, slower search must not replace a newer one
     const r = await run(() => window.api.alterations.list(q))
-    if (r && mine === loadSeq.current) { setJobs(r.jobs); setKpis(r.kpis) }
+    if (r && mine === loadSeq.current) setJobs(r.jobs)
   }, [run, q])
   const loadCtx = useCallback(() => run(() => window.api.alterations.context()).then((c) => c && setCtx(c)), [run])
   useEffect(() => { void load() }, [load])
   useEffect(() => { void loadCtx() }, [loadCtx])
 
-  const shown = (jobs ?? []).filter((j) => {
-    if (tab === 'open') return !['delivered', 'cancelled'].includes(j.status)
-    if (tab === 'late') return j.late
-    return j.status === tab
-  })
+  const count = (s: Tab) => (jobs ?? []).filter((j) => j.status === s).length
+  const shown = (jobs ?? []).filter((j) => j.status === tab)
 
   async function next(j: AltJobDto) {
     if (j.status === 'ready' && j.charge > 0 && !j.paid) return setDlg({ t: 'pay', job: j })
@@ -82,81 +58,44 @@ export function Alterations(_props: { user: StaffPublic }) {
   }
 
   return (
-    <>
-      <div className="row abar">
-        <span className="muted grow">Track garments sent to the tailor. Each gets a tag number printed on a sticker.</span>
-        <label className="search" style={{ minWidth: 230 }}><Icon name="srch" /><input id="aq" autoComplete="off" aria-label="Job number, customer name or mobile" placeholder="ALT-0002, name or mobile" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-        <Pills label="Show" value={tab} options={TABS.map(([k, l]) => [k, k === 'late' && kpis.late ? `${l} (${kpis.late})` : l] as const)} onChange={setTab} />
+    <div className="rpage">
+      <div className="row rbar">
+        <div className="rseg" role="tablist" aria-label="Show">
+          {ALT_BOARD.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l} ({count(k)})</button>)}
+        </div>
+        <div className="pfield" style={{ width: 240 }}><Icon name="srch" /><input id="aq" autoComplete="off" aria-label="Job number, customer name or mobile" placeholder="ALT-0002, name or mobile" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <span className="grow" />
         {ctx?.canManage && <button className="btn" onClick={() => setDlg({ t: 'tailors' })}>Tailors</button>}
         <button className="btn p" onClick={() => setDlg({ t: 'new' })}><Icon name="plus" />New alteration</button>
       </div>
       {node}
-      <div className={tab === 'open' ? undefined : 'panel'}>
-        {tab === 'open' && jobs ? (
-          // the open jobs as a board: at the shop, with the tailor, ready for pickup
-          <div className="kan">
-            {ALT_BOARD.map(([st, title]) => {
-              const col = shown.filter((a) => a.status === st)
-              return (
-                <div className="kcol" key={st}>
-                  <h3>{title}<span className="kn">{col.length}</span></h3>
-                  {col.length ? col.map((a, i) => {
-                    const due = a.status === 'ready' && a.charge > 0 && !a.paid
-                    return (
-                      <div className="kc" key={a.id} style={{ '--i': i } as CSSProperties}>
-                        <div className="row" style={{ alignItems: 'center', flexWrap: 'nowrap', gap: 12 }}>
-                          <Thumb src={photoOf(a.item)} size={52} />
-                          <div className="grow"><b className="kt">{a.item}</b><div className="sub">{a.no} · {a.customerName}</div></div>
-                          {a.charge > 0 && <span className={`chip ${a.paid ? 'good' : 'acc'}`}>{formatRupees(a.charge)}{a.paid ? ' paid' : ''}</span>}
-                        </div>
-                        <div className="kw">{a.work.join(', ')}{a.notes ? <span className="sub"> · {a.notes}</span> : null}</div>
-                        <div className="sub">{a.tailorName} · due {altDue(a.dueAt)}{a.late && <> <span className="chip bad">Late</span></>}</div>
-                        <div className="row" style={{ marginTop: 12, alignItems: 'center' }}>
-                          <button className="btn sm" onClick={() => setDlg({ t: 'tag', jobs: [a] })}>Tag</button>
-                          {/* WHATSAPP-FUTURE: {a.status === 'ready' && <button className="btn sm" onClick={() => setDlg({ t: 'wa', job: a })}>WhatsApp</button>} */}
-                          <span className="grow" />
-                          {ALT_NEXT[a.status] && (
-                            <button className="btn p" disabled={due && !ctx?.canCollect} title={due && !ctx?.canCollect ? 'The cashier collects the charge' : undefined} onClick={() => void next(a)}>
-                              {due ? 'Collect and hand over' : ALT_NEXT[a.status]} {a.status === 'ready' ? '✓' : '→'}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    )
-                  }) : <div className="empty" style={{ padding: '18px 0' }}>Nothing here</div>}
-                </div>
-              )
-            })}
-          </div>
-        ) : shown.length ? (
-          <div className="tw"><table>
-            <thead><tr><th>Job</th><th>Customer</th><th>Item and work</th><th>Tailor</th><th>Ready by</th><th>Status</th><th /></tr></thead>
-            <tbody>{shown.map((a) => {
-              const st = ALT_STATUS[a.status]
+      <div className="card rtable">
+        <table>
+          <thead><tr><th>Tag</th><th>Customer</th><th>Garment</th><th>Work needed</th><th>Tailor</th><th>Due</th><th>Charge</th><th /></tr></thead>
+          <tbody>
+            {shown.length ? shown.map((a) => {
               const due = a.status === 'ready' && a.charge > 0 && !a.paid
               return (
-                <tr key={a.id}>
-                  <td><b className="mono">{a.no}</b><div className="sub mono">{a.billNo ?? 'No bill'}</div></td>
-                  <td>{a.customerName}<div className="sub mono">{a.customerMobile}</div></td>
-                  <td>{a.item}<div className="sub">{a.work.join(', ')}{a.notes ? ' · ' + a.notes : ''}</div>
-                    {a.charge > 0 && <div className="sub">{formatRupees(a.charge)} {a.paid ? 'paid' : 'to collect'}</div>}</td>
+                <tr key={a.id} className="hv">
+                  <td><b>{a.no}</b></td>
+                  <td>{a.customerName}</td>
+                  <td>{a.item}</td>
+                  <td>{a.work.join(', ')}{a.notes ? <span className="muted"> · {a.notes}</span> : null}</td>
                   <td>{a.tailorName}</td>
-                  <td>{altDue(a.dueAt)}{a.late && <div><span className="chip bad">Late</span></div>}</td>
-                  <td><span className={`chip ${st.tone}`}>{st.label}</span></td>
-                  <td><div className="row">
+                  <td>{altDue(a.dueAt)}{a.late && <> <span className="chip bad">Late</span></>}</td>
+                  <td>{a.charge > 0 ? formatRupees(a.charge) : '—'}</td>
+                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                     {ALT_NEXT[a.status] && (
-                      <button className="btn sm p" disabled={due && !ctx?.canCollect} title={due && !ctx?.canCollect ? 'The cashier collects the charge' : undefined} onClick={() => void next(a)}>
-                        {due ? 'Collect and hand over' : ALT_NEXT[a.status]}
+                      <button className={a.status === 'ready' ? 'btn sm g' : 'btn sm p'} disabled={due && !ctx?.canCollect} title={due && !ctx?.canCollect ? 'The cashier collects the charge' : undefined} onClick={() => void next(a)}>
+                        {due ? 'Collect and hand over' : a.status === 'ready' ? 'Handed over' : ALT_NEXT[a.status]}
                       </button>
                     )}
-                    <button className="btn sm" onClick={() => setDlg({ t: 'tag', jobs: [a] })}>Tag</button>
-                    {/* WHATSAPP-FUTURE: {a.status === 'ready' && <button className="btn sm" onClick={() => setDlg({ t: 'wa', job: a })}>WhatsApp</button>} */}
-                  </div></td>
+                  </td>
                 </tr>
               )
-            })}</tbody>
-          </table></div>
-        ) : <div className="empty">{jobs ? 'No jobs here.' : 'Loading…'}</div>}
+            }) : <tr><td colSpan={8} className="empty">{jobs ? 'Nothing here' : 'Loading…'}</td></tr>}
+          </tbody>
+        </table>
       </div>
 
       {dlg?.t === 'new' && ctx && <NewAlteration ctx={ctx} onClose={() => setDlg(null)} onSaved={(j) => { setDlg({ t: 'tag', jobs: [j] }); void load(); void loadCtx() }} />}
@@ -169,8 +108,7 @@ export function Alterations(_props: { user: StaffPublic }) {
       )}
       {dlg?.t === 'receipt' && <ReceiptModal bill={dlg.bill} ctx={dlg.ctx} onNew={() => setDlg(null)} />}
       {dlg?.t === 'tailors' && ctx && <TailorsModal ctx={ctx} onClose={() => setDlg(null)} onChanged={() => void loadCtx()} />}
-
-    </>
+    </div>
   )
 }
 
