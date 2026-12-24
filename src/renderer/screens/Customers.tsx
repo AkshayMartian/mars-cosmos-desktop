@@ -3,7 +3,7 @@ import { useFeature } from '../features'
 import { autoDate, parseBirthDate, showBirthDate, toBirthInput } from '@shared/birthdate'
 const FUTURE_MSG = 'A date in the future cannot be added.'
 import { formatRupees } from '@shared/money'
-import type { CelebrationDto, CustomerListRow, CustomerProfile, CustomerSaveInput, CustomerSizes } from '@shared/customers'
+import type { CustomerListRow, CustomerProfile, CustomerSaveInput, CustomerSizes } from '@shared/customers'
 import { NO_SIZES, sizesText } from '@shared/customers'
 import type { MenuId, StaffPublic } from '@shared/types'
 import { cleanMobile } from '@shared/mobile'
@@ -24,7 +24,6 @@ export function Customers({ user, go }: { user: StaffPublic; go?: (v: MenuId, in
   const [q, setQ] = useState('')
   const [selId, setSelId] = useState<string | null>(null)
   const [profile, setProfile] = useState<CustomerProfile | null>(null)
-  const [today, setToday] = useState<CelebrationDto[]>([])
   const [shop, setShop] = useState('')
   const [dlg, setDlg] = useState<Dlg>(null)
   const [tick, setTick] = useState(0)
@@ -32,7 +31,6 @@ export function Customers({ user, go }: { user: StaffPublic; go?: (v: MenuId, in
   const canDelete = user.role === 'owner' || user.role === 'manager'
 
   useEffect(() => { let stale = false; void run(() => window.api.customers.list(q)).then((r) => { if (r && !stale) setRows(r) }); return () => { stale = true } }, [q, tick, run])
-  useEffect(() => { void run(() => window.api.customers.today()).then((r) => r && setToday(r)) }, [tick, run])
   useEffect(() => { void window.api.app.info().then((i) => setShop(i.shopName), () => undefined) }, [])
   // coins for each row of the list (the list itself has no coins): read once per customer, in the background
   const [coins, setCoins] = useState<Record<string, number>>({})
@@ -70,21 +68,6 @@ export function Customers({ user, go }: { user: StaffPublic; go?: (v: MenuId, in
   return (
     <>
       {node}
-      {today.length > 0 && (
-        <div className="card cele">
-          <div className="hd"><h3>Today's birthdays and anniversaries ({today.length})</h3></div>
-          {today.map((c) => (
-            <div key={c.id + c.kind} className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-              <span><b>{c.name}</b> · {c.kind === 'birthday' ? 'Birthday' : 'Anniversary'} · {spaced(c.mobile)}</span>
-              {/* WHATSAPP-FUTURE: Send wish on WhatsApp (needs offersConsent)
-              {c.offersConsent
-                ? <a className="btn sm" href={wish(c)} target="_blank" rel="noopener noreferrer">Send wish on WhatsApp</a>
-                : <button className="btn sm" disabled title="This customer has not agreed to offers and wishes">No consent to send wishes</button>}
-              */}
-            </div>
-          ))}
-        </div>
-      )}
       <div className="cgrid">
         <div className="cside">
           <div className="row" style={{ alignItems: 'center', flexWrap: 'nowrap' }}>
@@ -232,19 +215,6 @@ function Detail({ p, canDelete, onBill, onOpenBill, onEdit, onDelete }: { p: Cus
           ))
           : <div className="hint">No purchases yet.</div>}
       </div>
-
-      {dates.length > 0 && (
-        <div>
-          <h3 className="csec">Upcoming</h3>
-          {dates.map((d) => (
-            <div key={d.kind} className="upc">
-              <span className="upc-i"><Icon name="gift" size={24} /></span>
-              <div className="grow"><b>{d.kind} {d.when}</b>{/* WHATSAPP-FUTURE: <small>Greeting + offer on WhatsApp{p.offersConsent ? '' : ' (off: customer has not agreed)'}</small> */}</div>
-              {/* WHATSAPP-FUTURE: <Toggle on={p.offersConsent} label={`Greeting and offers on WhatsApp for ${p.name}`} onChange={(on) => { if (!busy) void setOffers(on) }} /> */}
-            </div>
-          ))}
-        </div>
-      )}
 
       <div className="cfoot">
         <span className="sub grow">
