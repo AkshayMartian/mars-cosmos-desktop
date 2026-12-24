@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { ACCENT, APPEARANCE, accentVars, shade } from './appearance'
 
 describe('appearance', () => {
-  it('is fixed: Deep Blue Pro with the orange accent, no Liquid Glass', () => {
+  it('is fixed: Deep Blue Pro with the terracotta accent, no Liquid Glass', () => {
     expect(APPEARANCE).toEqual({ look: 'blue', glass: false })
-    expect(ACCENT).toBe('#EE5A2B')
+    expect(ACCENT).toBe('#B4441F')
   })
   it('shade lightens towards white and darkens towards black, like the design', () => {
     expect(shade('#000000', 0.5)).toBe('#808080')
     expect(shade('#ffffff', -0.5)).toBe('#808080')
     expect(shade('#EE5A2B', 0)).toBe('#ee5a2b')
-    expect(shade('#EE5A2B', 1)).toBe('#ffffff')
+    expect(shade('#B4441F', 1)).toBe('#ffffff')
   })
   it('makes the whole accent family from one colour', () => {
     const v = accentVars('#4968E6')

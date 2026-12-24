@@ -7,7 +7,7 @@ export type Look = 'pill' | 'blue'
 export interface Appearance { look: Look; glass: boolean }
 
 export const APPEARANCE: Appearance = { look: 'blue', glass: false }
-export const ACCENT = '#EE5A2B'
+export const ACCENT = '#B4441F'
 
 /** Lightens (p > 0, towards white) or darkens (p < 0, towards black) a #rrggbb colour by the fraction |p|. */
 export function shade(hex: string, p: number): string {

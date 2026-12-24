@@ -772,3 +772,50 @@ button.cname{border:0;background:none;padding:0;text-align:left;font-weight:800;
 .payx-foot{display:flex;gap:8px}
 .payx-foot .btn:last-child{flex:1;justify-content:center}
 @media (max-width:760px){.payx{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- Simple POS design: top bar + menu drawer, tiles and a bill on the right ---------- */
+body{font-family:var(--font);font-size:14px}
+.shell{display:flex;flex-direction:column;height:100vh}
+.mainp{flex:1;margin:0!important;min-height:0}
+.bar{height:60px;padding:0 18px;gap:14px;background:var(--card);border-bottom:1px solid var(--line)}
+.burger{width:40px;height:40px;border:0;background:none;border-radius:10px;display:grid;place-items:center;cursor:pointer;color:var(--text);flex:none}
+.burger:hover{background:var(--soft)}.burger svg{width:24px;height:24px}
+.brandtop{display:flex;align-items:center;gap:9px;font-weight:800;font-size:17px;letter-spacing:-.02em;color:var(--accent);flex:none}
+.brandtop i{width:32px;height:32px;border-radius:9px;overflow:hidden;display:block;flex:none}.brandtop i img{width:100%;height:100%;display:block}
+.brandtop small{display:block;font-size:10px;font-weight:600;color:var(--muted);letter-spacing:.02em;margin-top:-2px}
+.bar h2{font-size:18px;font-weight:700;letter-spacing:0;margin-left:2px;padding-left:16px;border-left:1px solid var(--line)}
+.view{padding:16px 18px}
+.side{position:fixed;left:0;top:0;bottom:0;width:var(--side-w);background:var(--card);z-index:41;transform:translateX(-100%);transition:transform .25s;padding:16px 14px;box-shadow:none}
+.side.on{transform:none;box-shadow:var(--pop-sh)}
+.ov{position:fixed;inset:0;background:rgba(20,28,50,.45);z-index:40;opacity:0;pointer-events:none;transition:opacity .2s}.ov.on{opacity:1;pointer-events:auto}
+.side .logo{padding:4px 8px 16px;font-size:17px;color:var(--accent)}
+.nav{padding:12px;border-radius:10px;font-weight:600;font-size:15px;gap:13px;color:var(--text)}
+.nav svg{width:20px;height:20px;color:#5B6479}
+.nav:hover{background:var(--soft);color:var(--text)}
+.nav[aria-current="page"]{background:var(--accent-soft);color:var(--accent);font-weight:800}.nav[aria-current="page"] svg{color:var(--accent)}
+.nind{display:none}
+.whocard{border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;background:none;padding:12px 8px 2px}
+.billing{grid-template-columns:170px minmax(0,1fr) 440px;height:calc(100vh - 100px)}
+.view:has([data-back]) .billing{height:calc(100vh - 140px)}
+.billing>.cats{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;gap:2px}
+.bmid{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.billing .cat,[data-theme=blue] .billing .cat{background:none;border:0;box-shadow:none;border-radius:8px;padding:11px 12px;font-weight:600;color:#3A4358;animation:none}
+.billing .cat:hover{background:var(--soft);transform:none}
+.billing .cat[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:800}
+.bgrid .pgrid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.billing .prod{display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;gap:0 10px;padding:10px 12px;min-height:68px;border-left:4px solid #D3D8E3;border-radius:10px;box-shadow:none}
+.billing .prod:hover{box-shadow:0 4px 14px rgba(180,68,31,.16);border-color:#E9C4B6;border-left-color:var(--accent)}
+.billing .prod .ph{width:38px;height:38px;aspect-ratio:auto;flex:none;background:none}
+.billing .prod .ph>svg{width:100%}
+.billing .prod .nm{margin:0;flex:1;min-width:0;font-size:13.5px;line-height:1.25}
+.billing .prod .pr{flex-basis:100%;padding:0 0 0 48px;margin-top:-18px;color:var(--muted);font-size:12.5px;font-weight:600}
+.billing .prod .badge{left:auto;right:8px;top:6px;background:#FCEFD3;color:var(--warn-ink)}
+.billing .prod .szs{position:static;transform:none;opacity:1;display:none;flex-basis:100%;justify-content:flex-start;margin-top:6px}
+.billing .prod:hover .szs,.billing .prod:focus-within .szs{display:flex}
+.cart{border-radius:14px;gap:8px}
+.cart .btn.lg.block{background:var(--good);border-color:var(--good);color:#fff;height:52px;font-weight:800;font-size:15px}
+.cart .btn.lg.block:disabled{opacity:.45}
+.btn.p{border-radius:10px}
+.cart .cacts .btn:first-child{background:#363636;border-color:#363636;color:#fff}
+.cart .cacts .btn:nth-child(2){background:var(--accent);border-color:var(--accent);color:#fff}
+.side .logo{white-space:nowrap}

@@ -104,7 +104,7 @@ export function Customers({ user, go }: { user: StaffPublic; go?: (v: MenuId, in
           ) : <div className="empty">{q ? 'No customers match.' : 'No customers yet. Click "Add", or add one while billing.'}</div>}
         </div>
         <div className="card cdet" key={profile?.id ?? 'none'}>
-          {profile ? <Detail p={profile} shop={shop} canDelete={canDelete} onBill={go ? () => go('billing', 'cust:' + profile.mobile) : undefined} onOpenBill={go ? (id) => go('bills', 'bill:' + id) : undefined}
+          {profile ? <Detail p={profile} shop={shop} canDelete={canDelete} onBill={go ? () => go('billing', 'cust:' + profile.mobile) : undefined}
             onEdit={() => setDlg({ t: 'form', editing: profile })} onDelete={() => setDlg({ t: 'delete' })} onSaved={() => setTick((t) => t + 1)} />
             : <div className="empty">Click a customer to see the profile.</div>}
         </div>

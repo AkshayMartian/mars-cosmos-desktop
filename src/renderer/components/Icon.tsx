@@ -2,6 +2,7 @@ import type { MenuId } from '@shared/types'
 
 /** Line icons of the MARS POS design (24×24, 2px stroke, round ends), plus a few in the same style for our extra screens. */
 const PATHS = {
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   home: <path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
   bill: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" /></>,
   box: <><path d="M3 7l9-4 9 4v10l-9 4-9-4z" /><path d="M3 7l9 4 9-4M12 11v10" /></>,
@@ -46,6 +47,5 @@ export function Icon({ name, size }: { name: IconName; size?: number }) {
 
 /** The icon of each menu item. */
 export const MENU_ICON: Record<MenuId, IconName> = {
-  dashboard: 'home', billing: 'bill', bills: 'list', returns: 'swap', alterations: 'cut', products: 'tag', stickers: 'print',
-  stockin: 'boxIn', stockout: 'boxOut', stock: 'box', suppliers: 'truck', customers: 'users', reports: 'chart', dayend: 'moon', settings: 'gear'
+  billing: 'bill', alterations: 'cut', products: 'tag', stickers: 'print', stockin: 'boxIn', customers: 'users', reports: 'chart', dayend: 'moon', settings: 'gear'
 }

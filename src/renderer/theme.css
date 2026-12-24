@@ -6,8 +6,8 @@
  * from one colour; the values below are the defaults before that runs. Only the status colours (good / bad / warn) are fixed.
  */
 :root{
-  --good:#2F9E5F; --good-soft:#E3F5EA; --good-ink:#1B7A45;
-  --bad:#E5484D;  --bad-soft:#FCE4E4;  --bad-ink:#C0343A;
+  --good:#069756; --good-soft:#E3F5EA; --good-ink:#1B7A45;
+  --bad:#D64545;  --bad-soft:#FCE4E4;  --bad-ink:#C0343A;
   --warn:#C27A00; --warn-soft:#FCEFD3; --warn-ink:#9A6200;
   --white:#fff; --on-accent:#fff; --tog-off:#D5D8DE; --online:#2FBF71; --print-ink:#111; --sticker-line:#bbb;
   --scrim:rgba(15,20,35,.42); --pop-sh:0 18px 50px rgba(0,0,0,.18); --modal-sh:0 30px 80px rgba(0,0,0,.3); --login-sh:0 30px 80px rgba(0,0,0,.14);
@@ -52,14 +52,14 @@ html[data-theme=blue]{
 
 /* ---------- Deep Blue Pro ---------- */
 [data-theme=blue]{
-  --font:"Plus Jakarta Sans",Inter,system-ui,sans-serif;
-  --bg:#E8EBF3; --card:#fff; --soft:#F4F6FA; --text:#1B2433; --muted:#6B7686; --line:#E5E9EE;
+  --font:Inter,"Segoe UI",system-ui,sans-serif;
+  --bg:#F5F6F9; --card:#fff; --soft:#F5F6F9; --text:#1A2233; --muted:#6B7488; --line:#E3E7EF;
   --pri:var(--accent); --on-pri:#fff;
-  --r:16px; --rs:10px; --field-r:10px; --tile-r:12px;
-  --bar1:var(--accent); --b2fill:var(--accent-tint); --shadow:0 4px 14px rgba(20,30,50,.06); --card-border:var(--line); --tile-bg:#EBEFF4;
+  --r:14px; --rs:10px; --field-r:10px; --tile-r:10px;
+  --bar1:var(--accent); --b2fill:var(--accent-tint); --shadow:none; --card-border:var(--line); --tile-bg:#F5F6F9;
   --nav-ink:#4A5468; --nav-bg:transparent; --ind-bg:var(--accent); --ind-sh:0 8px 18px var(--hero-sh-c);
   --tab-bg:#fff; --tab-ink:#3B3B40; --tab-ind:var(--accent);
-  --main-bg:#FAFBFD; --main-sh:0 4px 18px rgba(30,40,70,.07); --main-r:22px; --side-w:224px;
+  --main-bg:transparent; --main-sh:none; --main-r:0; --side-w:290px;
   --logo-bg:var(--accent); --av-bg:var(--hero);
   --donut-1:var(--accent); --donut-2:var(--accent-tint); --donut-3:#2F9E5F; --donut-4:#C27A00;
   --track:var(--soft);

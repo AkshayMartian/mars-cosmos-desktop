@@ -25,6 +25,14 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: () => voi
     setBox({ top: r.top - PAD, left: r.left - PAD, width: r.width + PAD * 2, height: r.height + PAD * 2 })
   }, [step.target])
 
+  // menu items live in the slide-in menu: open it for those steps, then measure once it has slid out
+  useEffect(() => {
+    const inMenu = !!step.target && step.target.startsWith('menu-')
+    window.dispatchEvent(new CustomEvent('mars:drawer', { detail: inMenu }))
+    const h = window.setTimeout(measure, 320)
+    return () => window.clearTimeout(h)
+  }, [step.target, measure])
+  useEffect(() => () => { window.dispatchEvent(new CustomEvent('mars:drawer', { detail: false })) }, [])
   useLayoutEffect(() => { measure() }, [measure])
   useEffect(() => {
     window.addEventListener('resize', measure)

@@ -7,24 +7,18 @@ import { Alterations } from './screens/Alterations'
 import { Activate, Expired } from './screens/Licence'
 import { Tour } from './Tour'
 import { tourSteps } from '@shared/tour'
-import { Bills } from './screens/Bills'
 import { Billing } from './screens/Billing'
 import { Customers } from './screens/Customers'
 import { DayEnd } from './screens/DayEnd'
 import { Login } from './screens/Login'
 import { Placeholder } from './screens/Placeholder'
 import { Reports } from './screens/Reports'
-import { Returns } from './screens/Returns'
 import { Setup } from './screens/Setup'
 import { Products } from './screens/Products'
 import { Settings } from './screens/Settings'
 import { Stickers } from './screens/Stickers'
-import { Stock } from './screens/Stock'
 import defaultLogo from './assets/logo.svg' // shown until the downloaded logo is in the database
 import { StockIn } from './screens/StockIn'
-import { Suppliers } from './screens/Suppliers'
-import { StockOut } from './screens/StockOut'
-import { Dashboard } from './screens/Dashboard'
 import { Shell, type Alert } from './shell/Shell'
 import { ToastHost, toast } from './components/Toast'
 import { setShades } from './colourDot'
@@ -40,27 +34,16 @@ interface ScreenProps {
   back?: { label: string; go: () => void }
 }
 
-const canOpen = (u: StaffPublic, id: MenuId) => menuFor(u.role, u.menus).some((m) => m.id === id)
-
 const SCREENS: Partial<Record<MenuId, (p: ScreenProps) => ReactElement>> = {
-  dashboard: (p) => <Dashboard user={p.user} go={p.go} onDayEnd={canOpen(p.user, 'dayend') ? () => p.go('dayend') : undefined} />,
   billing: (p) => <Billing user={p.user} intent={p.intent} />,
-  bills: (p) => <Bills user={p.user} intent={p.intent} onReturns={canOpen(p.user, 'returns') ? () => p.go('returns') : undefined} />,
   alterations: (p) => <PlanGate feature="alterations"><Alterations user={p.user} /></PlanGate>,
-  returns: (p) => <Returns onOpenBill={(id) => p.go('bills', 'bill:' + id)} />,
   products: (p) => <Products user={p.user} intent={p.intent} back={p.back} onStickers={(ids) => p.go('stickers', 'variants:' + ids.join(','))} onPrintStickers={menuFor(p.user.role, p.user.menus).some((m) => m.id === 'stickers') ? () => p.go('stickers') : undefined} />,
   reports: () => <Reports />,
   settings: () => <Settings />,
   stickers: (p) => <Stickers intent={p.intent} />,
   stockin: (p) => <StockIn canAddProduct={p.user.role === 'owner' || p.user.role === 'manager'} onNewProduct={() => p.go('products', 'new')} {...(p.back ? { back: p.back } : {})} onStickers={(id) => p.go('stickers', 'purchase:' + id)} />,
-  suppliers: (p) => <Suppliers onStockIn={() => p.go('stockin')} />,
   customers: (p) => <Customers user={p.user} go={p.go} />,
-  dayend: () => <DayEnd />,
-  stockout: (p) => <StockOut user={p.user} />,
-  stock: (p) => <Stock user={p.user}
-    onStockIn={canOpen(p.user, 'stockin') ? () => p.go('stockin') : undefined}
-    onStockOut={canOpen(p.user, 'stockout') ? () => p.go('stockout') : undefined}
-    onSuppliers={canOpen(p.user, 'suppliers') ? () => p.go('suppliers') : undefined} />
+  dayend: () => <DayEnd />
 }
 
 /** The screen when the plan includes the feature, else the "not in your plan" card. */
@@ -110,7 +93,7 @@ export function App() {
   const [today, setToday] = useState<{ sales: string; bills: number } | null>(null)
   const [todayTick, setTodayTick] = useState(0)
   useEffect(() => {
-    if (!user || (user.role !== 'owner' && user.role !== 'manager') || !menuFor(user.role, user.menus).some((m) => m.id === 'dashboard' || m.id === 'reports')) return setToday(null)
+    if (!user || (user.role !== 'owner' && user.role !== 'manager') || !menuFor(user.role, user.menus).some((m) => m.id === 'reports')) return setToday(null)
     void window.api.reports.get('sales', 'today').then((r) => {
       const v = (l: string) => { const x = r.kpis.find((k) => k.label === l)?.value; return typeof x === 'number' ? x : 0 }
       setToday({ sales: formatRupees(v('Net sales')), bills: v('Bills') })

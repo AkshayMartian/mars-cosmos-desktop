@@ -1,31 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { MenuId } from '@shared/types'
 import { menuParent } from '@shared/types'
 import { Icon, MENU_ICON } from '../components/Icon'
 import { initials } from '../components/Parts'
 import { Modal } from '../ui'
-import { useAppearance } from '../appearance'
 import { BAR_SLOT } from '../components/TopTabs'
 
 export interface NavItem { id: MenuId; label: string; key?: string; group: number }
 export interface Alert { tone: 'warn' | 'good' | 'bad' | 'acc'; label: string; text: string; action?: { label: string; go: () => void } }
-
-/** A sliding indicator under the active element of a container (measured again on every look, glass, resize and font load). */
-function useIndicator(container: RefObject<HTMLElement | null>, key: string, axis: 'y' | 'x') {
-  const [box, setBox] = useState<{ a: number; b: number } | null>(null)
-  const measure = useCallback(() => {
-    const el = container.current?.querySelector<HTMLElement>('[aria-current="page"]')
-    if (!el) return setBox(null)
-    setBox(axis === 'y' ? { a: el.offsetTop, b: el.offsetHeight } : { a: el.offsetLeft, b: el.offsetWidth })
-  }, [container, axis])
-  useLayoutEffect(() => { measure() }, [measure, key])
-  useEffect(() => {
-    window.addEventListener('resize', measure)
-    void document.fonts?.ready.then(measure)
-    return () => window.removeEventListener('resize', measure)
-  }, [measure])
-  return box
-}
 
 export function Shell(props: {
   items: NavItem[]
@@ -52,17 +34,27 @@ export function Shell(props: {
   // No side-menu entry: Billing (+ New bill button or F1), Stock in and Stock out (buttons on Stock), Print stickers (button on Products),
   // Return / exchange (Bills), Suppliers (Stock), Day end (Dashboard), Settings (user menu).
   const ids = props.items.map((m) => m.id)
-  const navItems = props.items.filter((m) => m.id !== 'billing' && m.id !== 'settings' && !menuParent(m.id, ids))
+  const navItems = props.items.filter((m) => !menuParent(m.id, ids))
   // the screen they were opened from stays highlighted
   const current = (props.active && menuParent(props.active, ids)) || props.active
-  const ap = useAppearance()
-  const navs = useRef<HTMLElement>(null)
-  const key = `${props.active}|${ap.look}|${ap.glass}`
-  const nind = useIndicator(navs, key, 'y')
+  const [drawer, setDrawer] = useState(false)
   const [menu, setMenu] = useState(false)
   const [askOff, setAskOff] = useState(false)
   const [q, setQ] = useState('')
   const prof = useRef<HTMLDivElement>(null)
+
+  // the menu drawer: Esc closes it; the guided tour opens it while it points at a menu item
+  useEffect(() => {
+    const f = (e: Event) => setDrawer((e as CustomEvent<boolean>).detail)
+    window.addEventListener('mars:drawer', f)
+    return () => window.removeEventListener('mars:drawer', f)
+  }, [])
+  useEffect(() => {
+    if (!drawer) return
+    const f = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawer(false) }
+    window.addEventListener('keydown', f)
+    return () => window.removeEventListener('keydown', f)
+  }, [drawer])
 
   useEffect(() => {
     if (!menu) return
@@ -73,14 +65,14 @@ export function Shell(props: {
 
   return (
     <div className="shell">
-      <aside className="side">
+      <div className={'ov' + (drawer ? ' on' : '')} onClick={() => setDrawer(false)} />
+      <aside className={'side' + (drawer ? ' on' : '')} aria-hidden={!drawer}>
         <div className="logo"><i><img src={props.logo} alt="" /></i><span>Mars Cosmos</span></div>
-        <nav className="navs" ref={navs} aria-label="Main menu">
-          <div className="nind" style={nind ? { top: nind.a, height: nind.b, opacity: 1 } : { opacity: 0 }} />
+        <nav className="navs" aria-label="Main menu">
           {navItems.map((m, i) => (
             <div key={m.id} style={{ display: 'contents' }}>
               {i > 0 && navItems[i - 1]!.group !== m.group && <div className="nav-sep" />}
-              <button className="nav" data-tour={'menu-' + m.id} title={m.key ? `${m.label} (${m.key})` : m.label} aria-current={current === m.id ? 'page' : undefined} onClick={() => props.onNav(m.id)}>
+              <button className="nav" data-tour={m.id === 'billing' ? undefined : 'menu-' + m.id} tabIndex={drawer ? 0 : -1} title={m.key ? `${m.label} (${m.key})` : m.label} aria-current={current === m.id ? 'page' : undefined} onClick={() => { setDrawer(false); props.onNav(m.id) }}>
                 <Icon name={MENU_ICON[m.id]} /><span>{m.label}</span>{m.key && <kbd>{m.key}</kbd>}
               </button>
             </div>
@@ -93,8 +85,11 @@ export function Shell(props: {
         </div>
       </aside>
 
+
       <section className="mainp">
         <header className="bar">
+          <button className="burger" aria-label="Open the menu" title="Menu" onClick={() => setDrawer(true)}><Icon name="menu" /></button>
+          <div className="brandtop"><i><img src={props.logo} alt="" /></i><div><b>Mars Cosmos</b><small>{props.shop}</small></div></div>
           <h2>{props.title}</h2>
           {/* the open screen's own options (period, filter, settings tab) show here in Minimal Pills */}
           <div id={BAR_SLOT} className="barsub" />
@@ -114,6 +109,7 @@ export function Shell(props: {
             </form>
           )}
           <div className="ibtns">
+            {ids.includes('dayend') && <button className="ib" title="Day end" aria-label="Day end" onClick={() => props.onNav('dayend')}><Icon name="moon" /></button>}
             <button className="ib" data-tour="calc" title="Calculator (F8)" aria-label="Calculator" onClick={props.onCalc}><Icon name="calc" /></button>
           </div>
           <div className="prof" ref={prof} data-tour="lock" role="button" tabIndex={0} aria-haspopup="menu" aria-expanded={menu}

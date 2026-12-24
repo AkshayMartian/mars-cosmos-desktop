@@ -23,16 +23,16 @@ beforeEach(() => { openDb(':memory:', { sampleTeam: true }); setCurrent(null); a
 const shop = { name: 'Raj Fashion', phone: '98250 00010', address: 'Shop 4, CG Road', gstin: '24AAAAA1111A1Z5', state: '24 Gujarat' }
 
 describe('Roles the owner makes', () => {
-  const make = () => saveRole({ name: 'Floor supervisor', menus: ['billing', 'bills', 'settings'] }).find((r) => !r.builtIn)!
+  const make = () => saveRole({ name: 'Floor supervisor', menus: ['billing', 'customers', 'settings'] }).find((r) => !r.builtIn)!
   const staff = { name: 'Neha', role: 'cashier' as const, maxDiscountPct: 5, commissionPct: 0, canCancel: false, canChangePrice: false, active: true, phone: '9876543210' }
 
   it('never includes Settings, and shows on the login screen and at login', () => {
     const r = make()
-    expect(r).toMatchObject({ base: 'cashier', menus: ['billing', 'bills'] }) // no Settings
+    expect(r).toMatchObject({ base: 'cashier', menus: ['billing', 'customers'] }) // no Settings
     const neha = saveStaff({ ...staff, role: 'manager', customRoleId: r.id, pin: '4321' }).find((s) => s.name === 'Neha')!
     expect(neha).toMatchObject({ role: 'cashier', roleName: 'Floor supervisor', customRoleId: r.id })
-    expect(listActiveStaff().find((s) => s.id === neha.id)).toMatchObject({ roleName: 'Floor supervisor', menus: ['billing', 'bills'] })
-    expect(login(neha.id, '4321').staff).toMatchObject({ role: 'cashier', menus: ['billing', 'bills'] })
+    expect(listActiveStaff().find((s) => s.id === neha.id)).toMatchObject({ roleName: 'Floor supervisor', menus: ['billing', 'customers'] })
+    expect(login(neha.id, '4321').staff).toMatchObject({ role: 'cashier', menus: ['billing', 'customers'] })
   })
 
   it('takes the least permission that covers the ticked screens', () => {
@@ -46,7 +46,7 @@ describe('Roles the owner makes', () => {
   it('moves its people when the permissions change and cannot be deleted while assigned', () => {
     const r = make()
     const id = saveStaff({ ...staff, customRoleId: r.id, pin: '4321' }).find((s) => s.name === 'Neha')!.id
-    saveRole({ id: r.id, name: 'Floor lead', menus: ['stock'] })
+    saveRole({ id: r.id, name: 'Floor lead', menus: ['stockin'] })
     expect(listStaffAdmin().find((s) => s.id === id)).toMatchObject({ role: 'store', roleName: 'Floor lead' })
     expect(() => deleteRole(r.id)).toThrow('1 person has')
     expect(saveStaff({ ...staff, id, customRoleId: null }).find((s) => s.id === id)).toMatchObject({ role: 'cashier', roleName: 'Cashier' })
