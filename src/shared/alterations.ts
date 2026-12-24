@@ -140,9 +140,9 @@ export function slipText(a: AltJobDto, shop: { name: string; phone: string }): s
 /** The tag that goes on the garment. */
 export function tagLines(a: AltJobDto, shop: { name: string }): string[] {
   return [
-    `${shop.name} · TAILOR TAG`, a.no, `${a.customerName} · ••${a.customerMobile.slice(-4)}`, a.item, `Work: ${a.work.join(', ')}`,
+    `${shop.name} · TAILOR TAG`, a.no, `${a.customerName} · ••${a.customerMobile.slice(-4)}`, a.item, a.work.length === 1 && a.work[0] === 'Other' ? "" : `Work: ${a.work.join(', ')}`,
     ...(a.notes ? [a.notes] : []), `Tailor: ${a.tailorName}`, `READY BY ${altDue(a.dueAt)}`
-  ]
+  ].filter(Boolean)
 }
 
 /** WhatsApp message when the garment is ready. The shop presses Send; nothing goes out by itself. */

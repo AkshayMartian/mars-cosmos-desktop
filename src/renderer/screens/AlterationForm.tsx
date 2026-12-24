@@ -36,7 +36,7 @@ export const emptyAltForm = (ctx: AltContext): AltForm => ({
  * "Length: 39 inch; Waist: 32 inch; keep original hem". The types follow the order of the tick boxes, not the order they were ticked.
  */
 export function altNotes(f: AltForm): string {
-  const parts = ALT_WORKS.filter((w) => f.work.includes(w)).map((w) => `${w}: ${(f.measures[w] ?? '').trim()}`)
+  const parts = ALT_WORKS.filter((w) => f.work.includes(w)).map((w) => (w === 'Other' ? (f.measures[w] ?? '').trim() : `${w}: ${(f.measures[w] ?? '').trim()}`))
   return [...parts, f.notes.trim()].filter(Boolean).join('; ')
 }
 
