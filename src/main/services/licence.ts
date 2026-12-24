@@ -102,12 +102,21 @@ const EMPTY = (machine: string): Omit<LicenceInfo, 'skip'> => ({
 
 export const licenceStatus = (now = Date.now()): LicenceInfo => ({ ...compute(now), skip: skipped() })
 
+/** The signature check is slow-ish and every screen action asks for the licence status: remember the last token that verified. */
+let verified: { token: string; p: LicencePayload } | null = null
+function verifiedPayload(token: string): LicencePayload {
+  if (verified?.token === token) return verified.p
+  const p = verifyToken(token)
+  verified = { token, p }
+  return p
+}
+
 function compute(now: number): Omit<LicenceInfo, 'skip'> {
   const machine = shortId(machineId())
   const s = saved()
   if (!s) return EMPTY(machine)
   let p: LicencePayload
-  try { p = verifyToken(s.token) } catch (e) {
+  try { p = verifiedPayload(s.token) } catch (e) {
     return { ...EMPTY(machine), state: 'invalid', problem: e instanceof Error ? e.message : 'The licence is not valid.' }
   }
   const base = { kind: p.kind, shopName: p.shop, plan: p.plan, mode: p.mode, counters: p.counters, expires: p.expires, machine, features: p.kind === 'trial' ? null : (p.features ?? null) }

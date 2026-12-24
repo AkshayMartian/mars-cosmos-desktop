@@ -23,6 +23,8 @@ export function openDb(file: string, opts: { sampleTeam?: boolean } = {}): Datab
   db = new Database(file)
   dbFile = file
   db.pragma('journal_mode = WAL')
+  // in WAL mode NORMAL is crash-safe for the database (only the last moments before a power cut can be lost) and avoids a disk sync on every save
+  db.pragma('synchronous = NORMAL')
   db.pragma('foreign_keys = ON')
   migrate(db)
   const fresh = (db.prepare('SELECT COUNT(*) AS n FROM staff').get() as { n: number }).n === 0
