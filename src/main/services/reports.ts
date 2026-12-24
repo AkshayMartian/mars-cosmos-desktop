@@ -1,3 +1,4 @@
+import { lowStockAt } from './settings'
 import { DUE } from './dues'
 import { getDb } from '../db'
 import { variantLabel } from '@shared/catalogue'
@@ -155,7 +156,7 @@ function dead(days: number): Part {
 }
 
 function stockValue(): Part {
-  const rows = all(`SELECT p.name AS name,v.colour AS colour,v.size AS size,COALESCE(s.qty,0) AS stock,v.cost AS cost,v.mrp AS mrp,v.min_stock AS min ${VAR_JOIN} LEFT JOIN v_stock s ON s.variant_id=v.id WHERE ${NON_SERVICE} AND v.active=1 ORDER BY p.name,v.rowid`)
+  const rows = all(`SELECT p.name AS name,v.colour AS colour,v.size AS size,COALESCE(s.qty,0) AS stock,v.cost AS cost,v.mrp AS mrp,${lowStockAt()} AS min ${VAR_JOIN} LEFT JOIN v_stock s ON s.variant_id=v.id WHERE ${NON_SERVICE} AND v.active=1 ORDER BY p.name,v.rowid`)
   const pos = (r: Row): number => Math.max(0, num(r.stock))
   const low = rows.filter((r) => num(r.stock) <= num(r.min))
   return {

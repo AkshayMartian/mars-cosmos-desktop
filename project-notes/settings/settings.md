@@ -36,6 +36,7 @@ Open → `window.api.settings.get()` → `settings:get` → `getAllSettings`. Ea
 - `settings:saveReceipt` · `saveReceipt({ footer, policy, review, returnDays, creditNoteDays, width })`. Errors: return window 0-365, credit note 1-730, paper width, review link must start with http.
 - `settings:savePrinters` · `savePrinters({ receipt, drawer })`.
 - `settings:saveCoins` · `saveCoins({ on, per, value, expiryMonths, maxPct })`. Errors per field (whole number, worth more than ₹0, 1-60 months, 0-100%).
+- `settings:saveLowStock` · `saveLowStock(n)`: owner only; the shop-wide "low stock at" number (whole number 1-20, setting `low_stock`, default 2). Every low / out-of-stock figure (Items, the alerts bell, Reports stock, Purchase) uses it instead of each size's own minimum. Returns the saved number; `getAll()` also returns it as `lowStock`. Error: "Low-stock alert must be a whole number from 1 to 20."
 - `settings:staff` · `staff()`: every staff row including inactive.
 - `settings:saveStaff` · `saveStaff({ id?, name, role, maxDiscountPct, commissionPct, canCancel, canChangePrice, active, pin? })`. Errors: "Name is required." · "PIN must be 4 digits." · "There is one owner…" · "You cannot make yourself inactive." The owner stays owner and active.
 - `settings:roles` · `roles()`: Manager, Cashier, Store staff and the roles the owner made, with `base`, `menus`, `builtIn` and how many `people` have each. Owner only.

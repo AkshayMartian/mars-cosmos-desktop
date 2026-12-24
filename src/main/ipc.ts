@@ -154,6 +154,7 @@ export function registerIpc(): void {
   h('settings:saveReceipt', admin.saveReceipt)
   h('settings:savePrinters', admin.savePrinters)
   h('settings:saveCoins', admin.saveCoins)
+  h('settings:saveLowStock', admin.saveLowStock)
   h('settings:staff', admin.listStaffAdmin)
   h('settings:saveStaff', admin.saveStaff)
   h('settings:setPin', admin.setStaffPin)

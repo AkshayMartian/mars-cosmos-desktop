@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { getDb, openDb } from '../db'
-import { backupNow, backupInfo, deleteBackup, deleteRole, listRoles, saveRole, getAllSettings, listStaffAdmin, saveBackupFolder, saveCoins, saveGst, savePrinters, saveReceipt, saveShop, saveStaff, setStaffPin } from './admin'
+import { backupNow, backupInfo, deleteBackup, deleteRole, listRoles, saveRole, getAllSettings, listStaffAdmin, saveBackupFolder, saveCoins, saveGst, saveLowStock, savePrinters, saveReceipt, saveShop, saveStaff, setStaffPin } from './admin'
 import { listActiveStaff, login } from './auth'
 import { setBackupDir } from './backup'
 import { appInfo } from './settings'
@@ -295,5 +295,17 @@ describe('Restore checks', () => {
 describe('Alteration job for printing', () => {
   it('finds a job by id and refuses an unknown one', () => {
     expect(() => getAltJob('nope')).toThrow('not found')
+  })
+})
+
+describe('Low-stock alert', () => {
+  it('is one shop-wide number that every low-stock figure follows', () => {
+    expect(getAllSettings().lowStock).toBe(2)
+    expect(saveLowStock(5)).toBe(5)
+    expect(getAllSettings().lowStock).toBe(5)
+    expect(() => saveLowStock(0)).toThrow('1 to 20')
+    expect(() => saveLowStock(2.5)).toThrow('1 to 20')
+    as('cashier')
+    expect(() => saveLowStock(3)).toThrow()
   })
 })

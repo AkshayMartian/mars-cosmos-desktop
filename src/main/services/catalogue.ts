@@ -1,3 +1,4 @@
+import { lowStockAt } from './settings'
 import { discountedPrice } from '@shared/money'
 import { garmentFor, garmentOf, isGarment } from '@shared/garments'
 import { likeAll } from './search'
@@ -52,7 +53,7 @@ export function listProducts(q = '', categoryId = '', archived = false): Product
   const rows = getDb()
     .prepare(
       `SELECT p.id,p.name,p.internal_name AS internalName,p.brand,p.category_id AS categoryId,c.name AS categoryName,c.icon AS categoryIcon,
-              v.id AS vid,v.size,v.colour,v.mrp,v.cost,v.min_stock AS minStock,COALESCE(s.qty,0) AS stock
+              v.id AS vid,v.size,v.colour,v.mrp,v.cost,${lowStockAt()} AS minStock,COALESCE(s.qty,0) AS stock
        FROM products p
        JOIN categories c ON c.id=p.category_id
        JOIN variants v ON v.product_id=p.id AND v.active=1
@@ -97,7 +98,7 @@ export function getProduct(id: string): ProductDetail {
   const variants = db
     .prepare(
       `SELECT v.id,v.product_id AS productId,v.size,v.colour,v.barcode,v.brand_barcode AS brandBarcode,
-              v.mrp,v.sale_price AS salePrice,v.cost,v.min_stock AS minStock,COALESCE(s.qty,0) AS stock
+              v.mrp,v.sale_price AS salePrice,v.cost,${lowStockAt()} AS minStock,COALESCE(s.qty,0) AS stock
        FROM variants v LEFT JOIN v_stock s ON s.variant_id=v.id WHERE v.product_id=? AND v.active=1 ORDER BY v.rowid`
     )
     .all(id) as VariantDto[]

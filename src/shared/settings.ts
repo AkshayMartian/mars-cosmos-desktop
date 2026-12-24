@@ -11,6 +11,8 @@ export interface AllSettings {
   receipt: ReceiptSettings
   printers: PrinterSettings
   coins: CoinSettings
+  /** an item size is "low" at or below this many pieces (Settings → Billing → Low-stock alert at) */
+  lowStock: number
 }
 
 export interface StaffAdminRow {

@@ -1,3 +1,4 @@
+import { lowStockAt } from './settings'
 import { likeAll } from './search'
 import { assertTemp, filePath, promoteAs, readDataUrl, removeFile, saveTemp } from '../photoStore'
 import { randomUUID } from 'node:crypto'
@@ -80,12 +81,12 @@ export function stockLevels(q = '', lowOnly = false): StockRow[] {
   const m = likeAll(q, ['p.name', 'p.internal_name', 'p.brand', 'c.name', 'v.colour', 'v.size', 'v.barcode'])
   const rows = getDb()
     .prepare(
-      `SELECT v.id AS variantId,p.name,v.colour,v.size,v.barcode,COALESCE(s.qty,0) AS qty,v.min_stock AS minStock,v.cost,p.track_serials AS tracked
+      `SELECT v.id AS variantId,p.name,v.colour,v.size,v.barcode,COALESCE(s.qty,0) AS qty,${lowStockAt()} AS minStock,v.cost,p.track_serials AS tracked
        FROM variants v JOIN products p ON p.id=v.product_id JOIN categories c ON c.id=p.category_id
        LEFT JOIN v_stock s ON s.variant_id=v.id
        WHERE p.active=1 AND v.active=1 AND c.is_service=0
          AND ${m.sql}
-         AND (?=0 OR COALESCE(s.qty,0)<=v.min_stock)
+         AND (?=0 OR COALESCE(s.qty,0)<=${lowStockAt()})
        ORDER BY p.name, v.rowid`
     )
     .all(...m.args, lowOnly ? 1 : 0) as { variantId: string; name: string; colour: string; size: string; barcode: string; qty: number; minStock: number; cost: number; tracked: number }[]

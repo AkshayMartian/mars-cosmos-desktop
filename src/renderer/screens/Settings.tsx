@@ -19,6 +19,7 @@ function Set({ title, hint, first, children }: { title: string; hint?: string; f
     </div>
   )
 }
+const LOW_STEPS = [1, 2, 3, 5]
 const Toggle = ({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) => <button type="button" role="switch" aria-checked={on} aria-label={label} className={on ? 'tog on' : 'tog'} onClick={onClick} />
 
 /** The page has the four cards of the prototype: Shop & GST, Billing, Staff, Devices & backup. */
@@ -97,6 +98,9 @@ function BillingCard({ all, setAll }: { all: AllSettings; setAll: (a: AllSetting
           )}
         </>
       ) : <Set first title="Loyalty coins" hint="Not in your plan" />}
+      <Set title="Low-stock alert at" hint="Sizes at or below this number show as low">
+        <div className="seg">{(LOW_STEPS.includes(all.lowStock) ? LOW_STEPS : [...LOW_STEPS, all.lowStock].sort((x, y) => x - y)).map((n) => <button key={n} type="button" className={all.lowStock === n ? 'on' : ''} onClick={() => void run(() => window.api.settings.saveLowStock(n)).then((v) => v !== undefined && setAll({ ...all, lowStock: v }))}>{n}</button>)}</div>
+      </Set>
     </section>
   )
 }

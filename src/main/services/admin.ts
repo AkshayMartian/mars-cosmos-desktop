@@ -16,7 +16,7 @@ import { cloudEnabled, lastCloudBackup } from './cloudBackup'
 import { markShopForSync, syncShopProfile } from './shopSync'
 import { hashPin } from './pin'
 import { requireRole } from './session'
-import { getSetting } from './settings'
+import { getSetting, lowStockAt } from './settings'
 
 /** The Settings screen: owner only, every change audited as `settings_change`. */
 
@@ -41,7 +41,8 @@ export function getAllSettings(): AllSettings {
     gst: getSetting<GstScheme>('gst_scheme', 'regular'),
     receipt: { footer: receipt.footer, policy: receipt.policy, review: receipt.review, returnDays: receipt.returnDays, creditNoteDays: receipt.creditNoteDays, width: receipt.width === '58 mm' ? '58 mm' : '80 mm' },
     printers,
-    coins: { ...COINS_DEFAULT, ...getSetting<Partial<CoinSettings>>('coins', {}) }
+    coins: { ...COINS_DEFAULT, ...getSetting<Partial<CoinSettings>>('coins', {}) },
+    lowStock: lowStockAt()
   }
 }
 
@@ -100,6 +101,14 @@ export function saveCoins(c: CoinSettings): CoinSettings {
   put('coins', { on: !!c.on, per: c.per, value: c.value, expiryMonths: c.expiryMonths, maxPct: c.maxPct })
   audit(a.id, 'settings_change', { key: 'coins', on: !!c.on })
   return getAllSettings().coins
+}
+
+export function saveLowStock(n: number): number {
+  const a = owner()
+  if (!Number.isInteger(n) || n < 1 || n > 20) throw new Error('Low-stock alert must be a whole number from 1 to 20.')
+  put('low_stock', n)
+  audit(a.id, 'settings_change', { key: 'low_stock', value: n })
+  return lowStockAt()
 }
 
 /* ---------- staff ---------- */

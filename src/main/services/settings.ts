@@ -41,3 +41,9 @@ export function markTourDone(): true {
   getDb().prepare("INSERT INTO settings (key,value) VALUES ('tour_done','true') ON CONFLICT(key) DO UPDATE SET value=excluded.value").run()
   return true
 }
+
+/** The shop-wide "low stock at" number (1 to 20, default 2). It is a whole number, so it is safe to put in SQL text. */
+export function lowStockAt(): number {
+  const n = Number(getSetting<number>('low_stock', 2))
+  return Number.isInteger(n) && n >= 0 && n <= 20 ? n : 2
+}

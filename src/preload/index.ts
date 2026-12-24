@@ -126,6 +126,7 @@ const api = {
     saveReceipt: (v: ReceiptSettings) => call<ReceiptSettings>('settings:saveReceipt', v),
     savePrinters: (v: PrinterSettings) => call<PrinterSettings>('settings:savePrinters', v),
     saveCoins: (v: CoinSettings) => call<CoinSettings>('settings:saveCoins', v),
+    saveLowStock: (n: number) => call<number>('settings:saveLowStock', n),
     staff: () => call<StaffAdminRow[]>('settings:staff'),
     saveStaff: (v: StaffSaveInput) => call<StaffAdminRow[]>('settings:saveStaff', v),
     setPin: (id: string, pin: string) => call<void>('settings:setPin', id, pin),

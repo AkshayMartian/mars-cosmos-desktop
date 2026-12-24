@@ -158,10 +158,10 @@ describe('Dead stock and stock value', () => {
     setup(); as('owner')
     const r = getReport('stock', '30')
     expect(r.kpis.map((k) => k.value)).toEqual([24, 20 * 78_000 + 4 * 50_000, 20 * 149_900 + 4 * 99_900, 0])
-    getDb().prepare("UPDATE variants SET min_stock=15 WHERE size='M'").run()
+    getDb().prepare("INSERT OR REPLACE INTO settings (key,value) VALUES ('low_stock','5')").run()
     const low = getReport('stock', '30')
     expect(low.kpis[3]!.value).toBe(1)
-    expect(low.tables[0]!.rows.map((x) => x.item)).toContain('Slim Shirt · Blue · M')
+    expect(low.tables[0]!.rows.map((x) => x.item)).toContain('Old Kurta · Red · L')
   })
   it('never counts the alteration service as stock', () => {
     const { s } = setup()
