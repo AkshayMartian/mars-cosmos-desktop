@@ -8,7 +8,7 @@ import type { PayMode } from '@shared/billing'
 import type { StaffPublic } from '@shared/types'
 import { cleanMobile } from '@shared/mobile'
 import { MobileHint, Modal, useMsg } from '../ui'
-import { AltFields, altFormCommon, altFormError, emptyAltForm, TagModal, type AltForm } from './AlterationForm'
+import { altFormCommon, altFormError, emptyAltForm, TagModal, type AltForm } from './AlterationForm'
 import { OpeningModal, ReceiptModal } from './Billing'
 import type { BillDto, BillingContext } from '@shared/billing'
 
@@ -29,16 +29,15 @@ export function Alterations(_props: { user: StaffPublic }) {
   const [ctx, setCtx] = useState<AltContext | null>(null)
   const [jobs, setJobs] = useState<AltJobDto[] | null>(null)
   const [tab, setTab] = useState<Tab>('received')
-  const [q, setQ] = useState('')
   const [dlg, setDlg] = useState<Dlg>(null)
   const { run, setMsg, node } = useMsg()
 
   const loadSeq = useRef(0)
   const load = useCallback(async () => {
     const mine = ++loadSeq.current // an older, slower search must not replace a newer one
-    const r = await run(() => window.api.alterations.list(q))
+    const r = await run(() => window.api.alterations.list(''))
     if (r && mine === loadSeq.current) setJobs(r.jobs)
-  }, [run, q])
+  }, [run])
   const loadCtx = useCallback(() => run(() => window.api.alterations.context()).then((c) => c && setCtx(c)), [run])
   useEffect(() => { void load() }, [load])
   useEffect(() => { void loadCtx() }, [loadCtx])
@@ -63,7 +62,6 @@ export function Alterations(_props: { user: StaffPublic }) {
         <div className="rseg" role="tablist" aria-label="Show">
           {ALT_BOARD.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l} ({count(k)})</button>)}
         </div>
-        <div className="pfield" style={{ width: 240 }}><Icon name="srch" /><input id="aq" autoComplete="off" aria-label="Job number, customer name or mobile" placeholder="ALT-0002, name or mobile" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <span className="grow" />
         {ctx?.canManage && <button className="btn" onClick={() => setDlg({ t: 'tailors' })}>Tailors</button>}
         <button className="btn p" onClick={() => setDlg({ t: 'new' })}><Icon name="plus" />New alteration</button>
@@ -166,7 +164,8 @@ function NewAlteration({ ctx, onClose, onSaved }: { ctx: AltContext; onClose: ()
   const [garments, setGarments] = useState<GarmentChoice[]>([])
   const [garment, setGarment] = useState('own')
   const [own, setOwn] = useState('')
-  const [form, setForm] = useState<AltForm>(() => emptyAltForm(ctx))
+  const [form, setForm] = useState<AltForm>(() => ({ ...emptyAltForm(ctx), work: ['Other'] }))
+  const [needed, setNeeded] = useState('')
   const { run, setMsg, node } = useMsg()
 
   useEffect(() => { void window.api.alterations.customerSearch('').then(setPeople, () => setPeople([])) }, [])
@@ -183,7 +182,8 @@ function NewAlteration({ ctx, onClose, onSaved }: { ctx: AltContext; onClose: ()
   async function save() {
     if (!cust) return setMsg({ ok: false, text: 'Choose the customer.' })
     if (garment === 'own' && !own.trim()) return setMsg({ ok: false, text: 'Type what the garment is.' })
-    const f = form
+    if (!needed.trim()) return setMsg({ ok: false, text: 'Type the work needed.' })
+    const f: AltForm = { ...form, work: ['Other'], measures: { Other: needed.trim() } }
     const err = altFormError(f)
     if (err) return setMsg({ ok: false, text: err })
     const g = garments.find((x) => x.key === garment)
@@ -194,7 +194,7 @@ function NewAlteration({ ctx, onClose, onSaved }: { ctx: AltContext; onClose: ()
   }
 
   return (
-    <Modal title="New alteration" wide onClose={onClose}>
+    <Modal title="New alteration" onClose={onClose}>
       {node}
       <div className="f"><label htmlFor="an-c">Customer</label>
         <select id="an-c" autoFocus value={pick} onChange={(e) => pickCustomer(e.target.value)}>
@@ -207,9 +207,16 @@ function NewAlteration({ ctx, onClose, onSaved }: { ctx: AltContext; onClose: ()
           <option value="own">Customer's own garment</option>
         </select></div>
       {garment === 'own' && cust && <div className="f"><label htmlFor="an-o">What is the garment?</label><input id="an-o" value={own} placeholder="e.g. Grey formal trouser" onChange={(e) => setOwn(e.target.value)} /></div>}
-      <AltFields ctx={ctx} value={form} onChange={setForm} />
-      <div className="hint">A job number (ALT-xxxx) is made and the tailor tag can be printed.</div>
-      <button className="btn p lg block" disabled={!cust} onClick={() => void save()}>Create & print tag</button>
+      <div className="f"><label htmlFor="an-w">Work needed</label><input id="an-w" value={needed} placeholder="e.g. Length shorten 1 inch" onChange={(e) => setNeeded(e.target.value)} /></div>
+      <div className="row an-row">
+        <div className="f"><label htmlFor="an-t">Tailor</label>
+          <select id="an-t" value={form.tailorId} onChange={(e) => setForm({ ...form, tailorId: e.target.value })}>
+            {!ctx.tailors.some((t) => t.active) && <option value="">No tailor yet</option>}
+            {ctx.tailors.filter((t) => t.active).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select></div>
+        <div className="f an-charge"><label htmlFor="an-c2">Charge ₹</label><input id="an-c2" type="number" min="0" value={form.charge} onChange={(e) => setForm({ ...form, charge: e.target.value })} /></div>
+      </div>
+      <div className="an-foot"><button className="btn p" disabled={!cust} onClick={() => void save()}>Save & print tag</button></div>
     </Modal>
   )
 }

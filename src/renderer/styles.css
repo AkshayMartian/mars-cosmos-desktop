@@ -1010,3 +1010,8 @@ body{font-family:var(--font);font-size:14px}
 .prow2>div:first-child>.pl{min-height:30px;margin:0}
 .qgrid>div{line-height:18px}
 .qgrid input{margin-top:0}
+
+/* New alteration dialog: as in the prototype */
+.an-row{display:grid!important;grid-template-columns:1fr 120px;gap:12px;align-items:end}
+.an-foot{display:flex;justify-content:flex-end;margin-top:14px}
+.an-row .f{min-width:0;margin:0}.an-row input,.an-row select{width:100%;box-sizing:border-box;min-width:0}
