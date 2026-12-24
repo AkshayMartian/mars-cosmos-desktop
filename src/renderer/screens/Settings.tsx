@@ -1,8 +1,9 @@
+import { menuFor } from '@shared/types'
 import { useCallback, useEffect, useState } from 'react'
 import type { AllSettings, BackupInfo, CustomRole, StaffAdminRow } from '@shared/settings'
 import { fmtDate, useMsg } from '../ui'
 
-import { StaffModal, blankStaff, type StaffForm } from './SettingsTabs'
+import { RoleModal, StaffModal, blankRole, blankStaff, type RoleForm, type StaffForm } from './SettingsTabs'
 import { useFeature } from '../features'
 import { AUTO_PRINT_KEY } from '../autoPrint'
 import { shopErrors } from '@shared/shopValidation'
@@ -110,6 +111,7 @@ function BillingCard({ all, setAll }: { all: AllSettings; setAll: (a: AllSetting
 function StaffCard() {
   const [rows, setRows] = useState<StaffAdminRow[]>([])
   const [roles, setRoles] = useState<CustomRole[]>([])
+  const [roleEdit, setRoleEdit] = useState<RoleForm | null>(null)
   const [edit, setEdit] = useState<StaffForm | null>(null)
   const { run, node } = useMsg()
   const load = useCallback(() => {
@@ -131,6 +133,16 @@ function StaffCard() {
         </div>
       ))}
       <div className="setsave"><button className="btn" onClick={() => open()}>+ Add staff</button></div>
+      <h4 className="setsub">Roles and access</h4>
+      {roles.map((r, i) => (
+        <div className={i === 0 ? 'set first' : 'set'} key={r.id}>
+          <div className="g"><b>{r.name}</b><small>{menuFor(r.base, r.menus).filter((m) => m.id !== 'stickers').map((m) => m.label).join(', ')} · {r.people} {r.people === 1 ? 'person' : 'people'}</small></div>
+          <button className="btn sm" onClick={() => setRoleEdit({ id: r.id, name: r.name, menus: r.menus })}>Edit</button>
+          {!r.builtIn && <button className="btn sm" onClick={() => void run(() => window.api.settings.deleteRole(r.id)).then((x) => x && setRoles(x))}>Delete</button>}
+        </div>
+      ))}
+      <div className="setsave"><button className="btn" onClick={() => setRoleEdit(blankRole())}>+ Create role</button></div>
+      {roleEdit && <RoleModal form={roleEdit} onClose={() => setRoleEdit(null)} onSaved={(x) => { setRoles(x); setRoleEdit(null); load() }} />}
       {edit && <StaffModal form={edit} roles={roles} onClose={() => setEdit(null)} onSaved={(r) => { setRows(r); setEdit(null); load() }} />}
     </section>
   )

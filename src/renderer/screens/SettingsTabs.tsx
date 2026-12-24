@@ -168,12 +168,12 @@ export function StaffTab() {
   )
 }
 
-interface RoleForm { id?: string; name: string; menus: MenuId[] }
+export interface RoleForm { id?: string; name: string; menus: MenuId[] }
 /** Settings is the owner's alone, so it is not offered. */
-const ROLE_SCREENS = menuFor('manager')
-const blankRole = (): RoleForm => ({ name: '', menus: [] })
+const ROLE_SCREENS = menuFor('manager').filter((m) => m.id !== 'stickers')
+export const blankRole = (): RoleForm => ({ name: '', menus: [] })
 
-function RoleModal({ form, onClose, onSaved }: { form: RoleForm; onClose: () => void; onSaved: (r: CustomRole[]) => void }) {
+export function RoleModal({ form, onClose, onSaved }: { form: RoleForm; onClose: () => void; onSaved: (r: CustomRole[]) => void }) {
   const [f, setF] = useState(form)
   const { run, node } = useMsg()
   const tick = (id: MenuId, on: boolean) => setF({ ...f, menus: on ? [...f.menus, id] : f.menus.filter((x) => x !== id) })
