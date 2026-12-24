@@ -12,37 +12,39 @@ import { NotInPlan, useFeature } from '../features'
 import { shopErrors } from '@shared/shopValidation'
 import { STATE_OPTIONS, stateForCode } from '@shared/states'
 
-const TABS = [['shop', 'Shop'], ['gst', 'GST'], ['receipt', 'Receipt'], ['printers', 'Printers'], ['coins', 'Coins'], ['staff', 'Staff'], ['alter', 'Alterations'], ['backup', 'Backup'], ['help', 'Help'], ['licence', 'Licence']] as const
-type Tab = (typeof TABS)[number][0]
-
 const changed = (): void => { window.dispatchEvent(new Event('mars:settings-saved')) }
 
 export function Settings() {
-  const [tab, setTab] = useState<Tab>('shop')
   const hasCoins = useFeature('coins'), hasAlterations = useFeature('alterations')
   const [all, setAll] = useState<AllSettings | null>(null)
   const { run, node } = useMsg()
   useEffect(() => { void run(() => window.api.settings.get()).then((a) => a && setAll(a)) }, [run])
+  const card = (title: string, ...parts: React.ReactNode[]) => (
+    <section className="panel setcard">
+      <h3>{title}</h3>
+      {parts.map((p, i) => <div className="setsec" key={i}>{p}</div>)}
+    </section>
+  )
   return (
     <>
       <div className="head"><h1>Settings</h1></div>
       {node}
-      <div className="set">
-      <div className="stabs" role="tablist" aria-orientation="vertical">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
-      <div className="panel" key={tab}>
-        {!all ? <div className="empty">Loading…</div>
-          : tab === 'shop' ? <ShopTab all={all} onSaved={(shop) => { setAll({ ...all, shop }); changed() }} />
-          : tab === 'gst' ? <GstTab value={all.gst} onSaved={(gst) => setAll({ ...all, gst })} />
-          : tab === 'receipt' ? <ReceiptTab all={all} onSaved={(receipt) => setAll({ ...all, receipt })} />
-          : tab === 'printers' ? <PrintersTab all={all} onSaved={(printers) => setAll({ ...all, printers })} />
-          : tab === 'coins' ? (hasCoins ? <CoinsTab all={all} onSaved={(coins) => setAll({ ...all, coins })} /> : <NotInPlan feature="coins" />)
-          : tab === 'staff' ? <StaffTab />
-          : tab === 'alter' ? (hasAlterations ? <AlterTab /> : <NotInPlan feature="alterations" />)
-          : tab === 'help' ? <HelpTab />
-          : tab === 'licence' ? <LicenceTab />
-          : <BackupTab />}
-      </div>
-      </div>
+      {!all ? <div className="empty">Loading…</div> : (
+        <div className="setpage">
+          {card('Shop & GST',
+            <ShopTab all={all} onSaved={(shop) => { setAll({ ...all, shop }); changed() }} />,
+            <GstTab value={all.gst} onSaved={(gst) => setAll({ ...all, gst })} />)}
+          {card('Billing',
+            <ReceiptTab all={all} onSaved={(receipt) => setAll({ ...all, receipt })} />,
+            hasCoins ? <CoinsTab all={all} onSaved={(coins) => setAll({ ...all, coins })} /> : <NotInPlan feature="coins" />,
+            hasAlterations ? <AlterTab /> : <NotInPlan feature="alterations" />)}
+          {card('Staff', <StaffTab />)}
+          {card('Devices & backup',
+            <PrintersTab all={all} onSaved={(printers) => setAll({ ...all, printers })} />,
+            <BackupTab />)}
+          {card('Licence & help', <LicenceTab />, <HelpTab />)}
+        </div>
+      )}
     </>
   )
 }

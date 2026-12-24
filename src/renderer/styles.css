@@ -890,3 +890,10 @@ body{font-family:var(--font);font-size:14px}
 .lnm .ldisc{margin-top:6px}
 .cmsg{padding:0 12px 8px}.cmsg>*{margin:0}
 .lnm .coffer{font-size:12px;font-weight:500;color:var(--muted)}.lnm .coffer b{font-size:12px;font-weight:700;color:var(--good)}
+
+/* Settings: one page of cards, like the prototype */
+.setpage{max-width:820px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.setcard{padding:18px 20px}
+.setcard>h3{font-size:16px;margin:0 0 8px}
+.setsec+.setsec{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
+.setsec .panel{border:0;padding:0;background:none}
