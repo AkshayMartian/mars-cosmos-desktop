@@ -1,27 +1,22 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useState } from 'react'
 import { formatRupees } from '@shared/money'
-import type { CategoryDto, ProductListRow } from '@shared/catalogue'
+import type { ProductListRow } from '@shared/catalogue'
 import type { StaffPublic } from '@shared/types'
 import { useChunk } from '../components/useChunk'
 import { Garment } from '../components/Garment'
 import { Icon } from '../components/Icon'
-import { Kpi } from '../components/Parts'
-import { TopTabs } from '../components/TopTabs'
 import { useMsg } from '../ui'
-import { colourOf } from '../colourDot'
-import { CategoriesModal } from './CategoriesModal'
-import { ImportModal } from './ImportModal'
 import { EditProduct, NewProduct } from './ProductForm'
 
 type Mode = { k: 'list' } | { k: 'new' } | { k: 'edit'; id: string }
 
-export function Products({ user, intent, back: returnTo, onStickers, onPrintStickers }: { onPrintStickers?: () => void; user: StaffPublic; intent?: string; back?: { label: string; go: () => void }; onStickers: (variantIds: string[]) => void }) {
+export function Products({ user, intent, back: returnTo, onStickers, onPurchase }: { onPurchase: () => void; user: StaffPublic; intent?: string; back?: { label: string; go: () => void }; onStickers: (variantIds: string[]) => void }) {
   const canEdit = user.role === 'owner' || user.role === 'manager'
   // intent 'new' = sent here by "+ New product" on Stock in: open the Add product form straight away
   const [mode, setMode] = useState<Mode>(intent === 'new' && canEdit ? { k: 'new' } : { k: 'list' })
   const [notice, setNotice] = useState<string | null>(null) // shown on the list after Save / Archive
   // the Add product form opened from another screen returns there (Back, or Save without stickers)
-  const [returning, setReturning] = useState(intent === 'new' && !!returnTo)
+  const [returning] = useState(intent === 'new' && !!returnTo)
   // intent 'q:<text>' = the top-bar search: the list opens already filtered by that text
   const searched = intent?.startsWith('q:') ? intent.slice(2) : ''
   // `stickers` = the items to print labels for: leave this screen for Print stickers with them in the list
@@ -32,114 +27,83 @@ export function Products({ user, intent, back: returnTo, onStickers, onPrintStic
   }
 
   // Add product is a popup over the list (or over the screen it was opened from: Back / the × return there)
-  if (mode.k === 'new') return <><ProductList key="behind" canEdit={canEdit} notice={notice} onNew={() => undefined} onOpen={() => undefined} onStickers={onStickers} onPrintStickers={onPrintStickers} /><NewProduct onDone={back} backLabel={returning && returnTo ? 'Back to ' + returnTo.label : undefined} /></>
+  if (mode.k === 'new') return <><ProductList key="behind" canEdit={canEdit} notice={notice} onOpen={() => undefined} onPurchase={() => undefined} onStickers={onStickers} /><NewProduct onDone={back} backLabel={returning && returnTo ? 'Back to ' + returnTo.label : undefined} /></>
   if (mode.k === 'edit') return <EditProduct id={mode.id} canEdit={canEdit} onDone={back} />
-  return <ProductList key="list" search={searched} canEdit={canEdit} notice={notice} onNew={() => { setReturning(false); setMode({ k: 'new' }) }} onOpen={(id) => setMode({ k: 'edit', id })} onStickers={onStickers} onPrintStickers={onPrintStickers} />
+  return <ProductList key="list" search={searched} canEdit={canEdit} notice={notice} onOpen={(id) => setMode({ k: 'edit', id })} onPurchase={onPurchase} onStickers={onStickers} />
 }
 
-type Show = 'active' | 'archived'
+type Show = 'all' | 'low' | 'out'
 
-function ProductList({ search = '', canEdit, notice, onNew, onOpen, onStickers, onPrintStickers }: { onPrintStickers?: () => void; search?: string; canEdit: boolean; notice: string | null; onNew: () => void; onOpen: (id: string) => void; onStickers: (variantIds: string[]) => void }) {
+/** The Items screen as in the prototype: four figures, search and All / Low stock / Out of stock, and a table with the stock of every size. */
+function ProductList({ search = '', canEdit, notice, onOpen, onStickers, onPurchase }: { search?: string; canEdit: boolean; notice: string | null; onOpen: (id: string) => void; onStickers: (variantIds: string[]) => void; onPurchase: () => void }) {
   const [rows, setRows] = useState<ProductListRow[]>([])
-  const [cats, setCats] = useState<CategoryDto[]>([])
   const [q, setQ] = useState(search)
-  const [cat, setCat] = useState('')
-  const [show, setShow] = useState<Show>('active')
-  const [dlg, setDlg] = useState<'cats' | 'import' | null>(null)
-  const [tick, setTick] = useState(0) // bump to reload after a dialog changed data
-  const { run, setMsg, node } = useMsg()
-  const archived = show === 'archived'
+  const [show, setShow] = useState<Show>('all')
+  const { run, node } = useMsg()
 
-  useEffect(() => { void run(() => window.api.catalogue.categories()).then((c) => c && setCats(c)) }, [run, tick])
-  useEffect(() => { let stale = false; void run(() => window.api.catalogue.products(q, cat, archived)).then((r) => { if (r && !stale) setRows(r) }); return () => { stale = true } }, [q, cat, archived, run, tick])
+  useEffect(() => { let stale = false; void run(() => window.api.catalogue.products(q, '', false)).then((r) => { if (r && !stale) setRows(r) }); return () => { stale = true } }, [q, run])
 
-  const { shown, more } = useChunk(rows, `${q}|${cat}|${show}`)
+  const isLow = (v: ProductListRow['variants'][number]) => v.stock > 0 && v.stock <= v.minStock
+  const shownRows = rows.filter((p) => show === 'low' ? p.variants.some(isLow) : show === 'out' ? p.variants.some((v) => v.stock <= 0) : true)
+  const { shown, more } = useChunk(shownRows, `${q}|${show}`)
   const all = rows.flatMap((p) => p.variants)
-  const low = all.filter((v) => v.stock > 0 && v.stock <= v.minStock).length
-  const out = all.filter((v) => v.stock <= 0).length
+  const pieces = rows.reduce((a, p) => a + Math.max(0, p.stock), 0)
+  const costs = all.every((v) => v.cost !== null)
+  const value = all.reduce((a, v) => a + Math.max(0, v.stock) * (v.cost ?? 0), 0)
+  const lowOrOut = all.filter((v) => v.stock <= v.minStock).length
 
   return (
-    <>
-      <div className="head">
-        <h1>Products</h1>
-        {(canEdit || onPrintStickers) && (
-          <div className="row">
-            {canEdit && <>
-              <button className="btn" onClick={() => setDlg('cats')}>Categories</button>
-              <button className="btn" onClick={() => setDlg('import')}>Import from Excel</button>
-              <button className="btn p" onClick={onNew}><Icon name="plus" />Add product</button>
-            </>}
-            {onPrintStickers && <button className="btn p" onClick={onPrintStickers}><Icon name="print" />Reprint stickers</button>}
-          </div>
-        )}
-      </div>
+    <div className="rpage">
       {notice && <div className="banner good" role="status">{notice}</div>}
       {node}
-      {dlg === 'cats' && <CategoriesModal onClose={() => { setDlg(null); setTick((t) => t + 1) }} />}
-      {dlg === 'import' && <ImportModal onClose={() => setDlg(null)} onStickers={onStickers} onDone={(text) => { setDlg(null); setTick((t) => t + 1); setMsg({ ok: true, text }) }} />}
-      <div className="kpis">
-        <Kpi label={archived ? 'Archived products' : 'Products'} value={rows.length} format={String} note={`${all.length} sizes and colours`} />
-        <Kpi label="Pieces in stock" value={rows.reduce((a, p) => a + Math.max(0, p.stock), 0)} format={(n) => n.toLocaleString('en-IN')} note={`${new Set(rows.map((p) => p.categoryId)).size} categories`} />
-        <Kpi label="Low-stock variants" value={low} format={String} note="Reorder soon" tone="bad" />
-        <Kpi label="Out of stock" value={out} format={String} note="Variants at zero" tone="bad" />
+      <div className="rstats">
+        <div className="card rstat"><small>Items</small><b>{rows.length}</b></div>
+        <div className="card rstat"><small>Pieces in stock</small><b>{pieces.toLocaleString('en-IN')}</b></div>
+        <div className="card rstat"><small>Stock value (at purchase price)</small><b>{costs ? formatRupees(value) : '—'}</b></div>
+        <div className="card rstat"><small>Low or out of stock</small><b style={{ color: 'var(--bad)' }}>{lowOrOut}</b></div>
       </div>
-      <div className="row stbar">
-        <label className="search" style={{ minWidth: 260 }}><Icon name="srch" /><input id="pq" aria-label="Search" placeholder="Search name, category, colour…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-        <select id="pc" aria-label="Category" className="catsel" value={cat} onChange={(e) => setCat(e.target.value)}>
-          <option value="">All categories</option>
-          {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-        {canEdit && <TopTabs label="Show" value={show} options={[['active', 'Active'], ['archived', 'Archived']] as const} onChange={setShow} />}
-      </div>
-      {archived && <div className="banner">Showing archived products only. They are hidden from billing and stock. Open one to restore it.</div>}
-      {rows.length ? (
-        <div className="sgrid">
-          {shown.map((p, k) => <ProductCard key={p.id} p={p} i={Math.min(k % 40, 10)} canEdit={canEdit} onOpen={onOpen} />)}
-          {more}
+      <div className="row rbar">
+        <div className="pfield"><Icon name="srch" /><input id="pq" aria-label="Search" placeholder="Search item or code…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div className="rseg" role="tablist" aria-label="Show">
+          {([['all', 'All'], ['low', 'Low stock'], ['out', 'Out of stock']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={show === k} className={show === k ? 'on' : ''} onClick={() => setShow(k)}>{l}</button>)}
         </div>
-      ) : (
-        <div className="empty">{archived ? 'No archived products.' : q || cat ? 'No products match.' : canEdit ? 'No products yet. Click "Add product" to start.' : 'No products yet. Ask the owner or manager to add them.'}</div>
-      )}
-    </>
+        <span className="grow" />
+        {canEdit && <button className="btn p" onClick={onPurchase}><Icon name="plus" />Add Purchase Bill</button>}
+      </div>
+      <div className="card rtable">
+        <table>
+          <thead><tr><th>Item</th><th>Category</th>{canEdit && <th>Purchase Price</th>}<th>Sales Price</th>{canEdit && <th>Margin</th>}<th>Stock by size</th><th>Total</th><th>Colours</th><th /></tr></thead>
+          <tbody>
+            {shown.length ? shown.map((p) => <ProductRow key={p.id} p={p} canEdit={canEdit} onOpen={onOpen} onStickers={onStickers} onPurchase={onPurchase} />)
+              : <tr><td colSpan={canEdit ? 9 : 7} className="empty">{q || show !== 'all' ? 'No items match.' : canEdit ? 'No items yet. Add a purchase bill to start.' : 'No items yet. Ask the owner or manager to add them.'}</td></tr>}
+          </tbody>
+        </table>
+        {more}
+      </div>
+    </div>
   )
 }
 
-/** One product: photo, price, a dot per colour, and the pieces in stock for each size (of the chosen colour, or all colours). */
-function ProductCard({ p, i, canEdit, onOpen }: { p: ProductListRow; i: number; canEdit: boolean; onOpen: (id: string) => void }) {
-  const [colour, setColour] = useState('') // '' = all colours together
-  const [photos, setPhotos] = useState<Record<string, string>>({})
-  useEffect(() => {
-    let stale = false
-    void window.api.catalogue.photos(p.id).then((ph) => { if (!stale) setPhotos(Object.fromEntries(ph.filter((x) => x.dataUrl).map((x) => [x.colour, x.dataUrl!]))) }, () => undefined)
-    return () => { stale = true }
-  }, [p.id])
-
-  // a chosen colour shows only its own photo; "all colours" shows the first photo there is
-  const photo = (colour ? photos[colour] : photos[p.colours.find((c) => photos[c]) ?? '']) ?? null
+function ProductRow({ p, canEdit, onOpen, onStickers, onPurchase }: { p: ProductListRow; canEdit: boolean; onOpen: (id: string) => void; onStickers: (variantIds: string[]) => void; onPurchase: () => void }) {
   const sizes = p.sizes.map((size) => {
-    const vs = p.variants.filter((v) => v.size === size && (!colour || v.colour === colour))
-    return { size, stock: vs.reduce((a, v) => a + Math.max(0, v.stock), 0), low: vs.some((v) => v.stock <= v.minStock) }
+    const vs = p.variants.filter((v) => v.size === size)
+    return { size, stock: vs.reduce((a, v) => a + Math.max(0, v.stock), 0), low: vs.some((v) => v.stock > 0 && v.stock <= v.minStock) }
   })
   const named = p.colours.filter(Boolean)
-  const open = canEdit ? () => onOpen(p.id) : undefined
+  const margin = p.cost !== null && p.cost > 0 && p.mrp > 0 ? Math.round(((p.mrp - p.cost) / p.mrp) * 100) : null
   return (
-    <div className={`card sc lift${canEdit ? ' click' : ''}`} style={{ '--i': i } as CSSProperties} role={canEdit ? 'button' : undefined} tabIndex={canEdit ? 0 : undefined}
-      onClick={open} onKeyDown={open ? (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open() } } : undefined}>
-      <div className="ph">{photo ? <img src={photo} alt="" /> : <Garment kind={p.categoryIcon} colour={colour || p.colours[0]} size={96} />}</div>
-      <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
-        <div className="grow"><b className="scn">{p.name}</b>{p.internalName && <div className="sub" title="Internal name">{p.internalName}</div>}<div className="muted" style={{ fontSize: 12 }}>{[p.brand, p.categoryName].filter(Boolean).join(' · ')} · {p.stock} pcs</div></div>
-        <b className="num">{formatRupees(p.mrp)}</b>
-      </div>
-      {named.length > 0 && (
-        <div className="sws" onClick={(e) => e.stopPropagation()}>
-          {named.map((c) => <button key={c} type="button" title={c} aria-label={c} aria-pressed={c === colour} style={{ background: colourOf(c) }} onClick={() => setColour(c === colour ? '' : c)} />)}
-          <span className="cc">{colour || (named.length === 1 ? '1 colour' : `${named.length} colours`)}</span>
-        </div>
-      )}
-      <div className="mx" style={{ gridTemplateColumns: `repeat(${Math.min(Math.max(sizes.length, 1), 4)},1fr)` }}>
-        {sizes.map((z) => <div key={z.size} className={z.low ? 'lo' : undefined}><small>{z.size}</small>{z.stock}</div>)}
-      </div>
-      {canEdit && p.cost !== null && <div className="sub">Cost {p.cost === p.costMax ? formatRupees(p.cost) : `${formatRupees(p.cost)} – ${formatRupees(p.costMax!)}`}</div>}
-    </div>
+    <tr className={canEdit ? 'hv click' : 'hv'} onClick={canEdit ? () => onOpen(p.id) : undefined}>
+      <td><span className="th"><Garment kind={p.categoryIcon} colour={p.colours[0]} size={30} /></span><b>{p.name}</b>{(p.internalName || p.brand) && <div className="muted" style={{ fontSize: 12, marginLeft: 48 }}>{p.internalName || p.brand}</div>}</td>
+      <td>{p.categoryName}</td>
+      {canEdit && <td>{p.cost !== null ? (p.cost === p.costMax ? formatRupees(p.cost) : `${formatRupees(p.cost)} – ${formatRupees(p.costMax!)}`) : '—'}</td>}
+      <td><b>{formatRupees(p.mrp)}</b></td>
+      {canEdit && <td>{margin !== null ? <span className={`chip ${margin > 0 ? 'good' : 'bad'}`}>{margin}%</span> : '—'}</td>}
+      <td>{sizes.map((z) => <span key={z.size} className={`sz${z.stock === 0 ? ' o' : z.low ? ' lo' : ''}`}>{z.size} · {z.stock}</span>)}</td>
+      <td><b>{Math.max(0, p.stock)}</b></td>
+      <td>{named.length || <span className="muted">None yet</span>}</td>
+      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
+        <button className="btn sm" onClick={() => onStickers(p.variants.filter((v) => v.stock > 0).map((v) => v.id))} disabled={!p.variants.some((v) => v.stock > 0)}>Barcode</button>{canEdit && <>{' '}<button className="btn sm" onClick={onPurchase}>Purchase</button></>}
+      </td>
+    </tr>
   )
 }

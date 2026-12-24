@@ -52,7 +52,7 @@ export function listProducts(q = '', categoryId = '', archived = false): Product
   const rows = getDb()
     .prepare(
       `SELECT p.id,p.name,p.internal_name AS internalName,p.brand,p.category_id AS categoryId,c.name AS categoryName,c.icon AS categoryIcon,
-              v.size,v.colour,v.mrp,v.cost,v.min_stock AS minStock,COALESCE(s.qty,0) AS stock
+              v.id AS vid,v.size,v.colour,v.mrp,v.cost,v.min_stock AS minStock,COALESCE(s.qty,0) AS stock
        FROM products p
        JOIN categories c ON c.id=p.category_id
        JOIN variants v ON v.product_id=p.id AND v.active=1
@@ -65,7 +65,7 @@ export function listProducts(q = '', categoryId = '', archived = false): Product
     )
     .all(archived ? 0 : 1, categoryId, categoryId, ...m.args, exact, exact) as {
     id: string; name: string; internalName: string; brand: string; categoryId: string; categoryName: string; categoryIcon: string
-    size: string; colour: string; mrp: number; cost: number; minStock: number; stock: number
+    vid: string; size: string; colour: string; mrp: number; cost: number; minStock: number; stock: number
   }[]
   const role = (() => { try { return current().role } catch { return null } })()
   const seeCost = role === 'owner' || role === 'manager' // what the shop paid is not for the counter
@@ -79,7 +79,7 @@ export function listProducts(q = '', categoryId = '', archived = false): Product
     }
     if (!p.sizes.includes(r.size)) p.sizes.push(r.size)
     if (!p.colours.includes(r.colour)) p.colours.push(r.colour)
-    p.variants.push({ size: r.size, colour: r.colour, stock: r.stock, minStock: r.minStock })
+    p.variants.push({ id: r.vid, size: r.size, colour: r.colour, stock: r.stock, minStock: r.minStock, cost: seeCost ? r.cost : null })
     p.stock += r.stock
     if (seeCost) { p.cost = Math.min(p.cost!, r.cost); p.costMax = Math.max(p.costMax!, r.cost) }
   }

@@ -12,7 +12,7 @@ const today = (): string => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-export function StockIn({ onNewProduct, canAddProduct, onStickers, back }: { onNewProduct: () => void; canAddProduct: boolean; onStickers: (purchaseId: string) => void; back?: { label: string; go: () => void } }) {
+export function StockIn({ intent, onNewProduct, canAddProduct, onStickers, back }: { intent?: string; onNewProduct: () => void; canAddProduct: boolean; onStickers: (purchaseId: string) => void; back?: { label: string; go: () => void } }) {
   const [suppliers, setSuppliers] = useState<SupplierDto[]>([])
   const [supplierId, setSupplierId] = useState('')
   const [billNo, setBillNo] = useState('')
@@ -23,7 +23,7 @@ export function StockIn({ onNewProduct, canAddProduct, onStickers, back }: { onN
   const [lines, setLines] = useState<Line[]>([])
   const [recent, setRecent] = useState<PurchaseRow[]>([])
   // the list of purchase bills first (as in the prototype); "Add Purchase Bill" opens the form. Coming from another screen to add stock opens the form.
-  const [form, setForm] = useState(!!back)
+  const [form, setForm] = useState(!!back || intent === 'form')
   const [search, setSearch] = useState('')
   const [dlg, setDlg] = useState(false)
   const [busy, setBusy] = useState(false)

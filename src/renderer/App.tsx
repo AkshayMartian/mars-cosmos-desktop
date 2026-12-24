@@ -37,11 +37,11 @@ interface ScreenProps {
 const SCREENS: Partial<Record<MenuId, (p: ScreenProps) => ReactElement>> = {
   billing: (p) => <Billing user={p.user} intent={p.intent} />,
   alterations: (p) => <PlanGate feature="alterations"><Alterations user={p.user} /></PlanGate>,
-  products: (p) => <Products user={p.user} intent={p.intent} back={p.back} onStickers={(ids) => p.go('stickers', 'variants:' + ids.join(','))} onPrintStickers={menuFor(p.user.role, p.user.menus).some((m) => m.id === 'stickers') ? () => p.go('stickers') : undefined} />,
+  products: (p) => <Products user={p.user} intent={p.intent} back={p.back} onStickers={(ids) => p.go('stickers', 'variants:' + ids.join(','))} onPurchase={() => p.go('stockin', 'form')} />,
   reports: () => <Reports />,
   settings: () => <Settings />,
   stickers: (p) => <Stickers intent={p.intent} />,
-  stockin: (p) => <StockIn canAddProduct={p.user.role === 'owner' || p.user.role === 'manager'} onNewProduct={() => p.go('products', 'new')} {...(p.back ? { back: p.back } : {})} onStickers={(id) => p.go('stickers', 'purchase:' + id)} />,
+  stockin: (p) => <StockIn intent={p.intent} canAddProduct={p.user.role === 'owner' || p.user.role === 'manager'} onNewProduct={() => p.go('products', 'new')} {...(p.back ? { back: p.back } : {})} onStickers={(id) => p.go('stickers', 'purchase:' + id)} />,
   customers: (p) => <Customers user={p.user} go={p.go} />,
   dayend: () => <DayEnd />
 }

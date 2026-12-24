@@ -28,7 +28,7 @@ export interface ProductListRow {
   cost: Paise | null
   costMax: Paise | null
   /** One entry per size and colour, for the stock matrix on the product card. */
-  variants: { size: string; colour: string; stock: number; minStock: number }[]
+  variants: { id: string; size: string; colour: string; stock: number; minStock: number; cost: Paise | null }[]
 }
 
 export interface VariantDto {
