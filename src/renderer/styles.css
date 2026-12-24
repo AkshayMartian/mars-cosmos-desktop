@@ -819,3 +819,10 @@ body{font-family:var(--font);font-size:14px}
 .cart .cacts .btn:first-child{background:#363636;border-color:#363636;color:#fff}
 .cart .cacts .btn:nth-child(2){background:var(--accent);border-color:var(--accent);color:#fff}
 .side .logo{white-space:nowrap}
+/* stat cards: plain white like the prototype (no orange hero card, no lift) */
+.kpi:first-child,.kpi.hi{background:var(--card);color:var(--text);box-shadow:none;border-color:var(--line)}
+.kpi:first-child span,.kpi:first-child small,.kpi.hi span,.kpi.hi small{color:var(--muted);opacity:1}
+.kpi:first-child .d,.kpi.hi .d{color:var(--good);opacity:1}
+.kpi:hover{transform:none;box-shadow:none}
+.kpi b,.kpi .v{font-size:24px;letter-spacing:-.02em}
+.card,.panel{box-shadow:none}
