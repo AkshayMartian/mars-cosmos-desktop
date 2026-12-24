@@ -1,13 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { isReviewLink, REVIEW_HELP, reviewLinkProblem } from '@shared/review'
-import { formatRupees, toPaise } from '@shared/money'
-import type { AltContext, TailorDto } from '@shared/alterations'
 import { GST_SCHEMES, ROLE_NAMES, baseForMenus, type AllSettings, type BackupInfo, type CustomRole, type StaffAdminRow } from '@shared/settings'
 import { LABEL_SIZES } from '@shared/stickers'
 import { menuFor, type GstScheme, type MenuId, type Role } from '@shared/types'
 import { cleanMobile } from '@shared/mobile'
 import { MobileHint, Modal, PinInput, fmtDate, num, useMsg } from '../ui'
-import { LicenceTab } from './Licence'
 import { NotInPlan, useFeature } from '../features'
 import { shopErrors } from '@shared/shopValidation'
 import { STATE_OPTIONS, stateForCode } from '@shared/states'
@@ -15,7 +12,7 @@ import { STATE_OPTIONS, stateForCode } from '@shared/states'
 const changed = (): void => { window.dispatchEvent(new Event('mars:settings-saved')) }
 
 export function Settings() {
-  const hasCoins = useFeature('coins'), hasAlterations = useFeature('alterations')
+  const hasCoins = useFeature('coins')
   const [all, setAll] = useState<AllSettings | null>(null)
   const { run, node } = useMsg()
   useEffect(() => { void run(() => window.api.settings.get()).then((a) => a && setAll(a)) }, [run])
@@ -36,13 +33,11 @@ export function Settings() {
             <GstTab value={all.gst} onSaved={(gst) => setAll({ ...all, gst })} />)}
           {card('Billing',
             <ReceiptTab all={all} onSaved={(receipt) => setAll({ ...all, receipt })} />,
-            hasCoins ? <CoinsTab all={all} onSaved={(coins) => setAll({ ...all, coins })} /> : <NotInPlan feature="coins" />,
-            hasAlterations ? <AlterTab /> : <NotInPlan feature="alterations" />)}
+            hasCoins ? <CoinsTab all={all} onSaved={(coins) => setAll({ ...all, coins })} /> : <NotInPlan feature="coins" />)}
           {card('Staff', <StaffTab />)}
           {card('Devices & backup',
             <PrintersTab all={all} onSaved={(printers) => setAll({ ...all, printers })} />,
             <BackupTab />)}
-          {card('Licence & help', <LicenceTab />, <HelpTab />)}
         </div>
       )}
     </>
@@ -348,132 +343,6 @@ function StaffModal({ form, roles, onClose, onSaved }: { form: StaffForm; roles:
         <button className="btn" onClick={onClose}>Cancel</button><button className="btn p" onClick={() => void save()}>Save</button>
       </div>
     </Modal>
-  )
-}
-
-/* ---------- alterations ---------- */
-
-function AlterTab() {
-  const [ctx, setCtx] = useState<AltContext | null>(null)
-  const [tailors, setTailors] = useState<TailorDto[]>([])
-  const [f, setF] = useState({ name: '', mobile: '', kind: 'In-house' as 'In-house' | 'Outside', rate: '60' })
-  const [cfg, setCfg] = useState({ dueDays: '1', rate: '18', tagPrinter: 'sticker' as 'sticker' | 'receipt' })
-  const [editT, setEditT] = useState<TailorDto | null>(null)
-  const { run, node } = useMsg()
-  const load = useCallback(async () => {
-    const c = await run(() => window.api.alterations.context())
-    if (!c) return
-    setCtx(c); setTailors(c.tailors)
-    setCfg({ dueDays: String(c.cfg.dueDays), rate: String(c.cfg.rate), tagPrinter: c.cfg.tagPrinter })
-  }, [run])
-  useEffect(() => { void load() }, [load])
-  async function add() {
-    const t = await run(() => window.api.alterations.saveTailor({ name: f.name, mobile: f.mobile, kind: f.kind, ratePerJob: toPaise(f.rate), active: true }), 'Tailor added.')
-    if (t) { setTailors(t); setF({ ...f, name: '', mobile: '' }) }
-  }
-  if (!ctx) return <>{node}<div className="empty">Loading…</div></>
-  return (
-    <>
-      {node}
-      <h2>Tailors</h2>
-      <div className="tw"><table>
-        <thead><tr><th>Name</th><th>Mobile</th><th>Type</th><th className="r">Rate per job</th><th className="r">Open jobs</th></tr></thead>
-        <tbody>{tailors.map((t) => (
-          <tr key={t.id} className="click" style={{ cursor: 'pointer' }} title="Click to edit" onClick={() => setEditT(t)}><td>{t.name}{!t.active && <> <span className="chip muted">Inactive</span></>}</td><td className="mono">{t.mobile}</td><td>{t.kind}</td>
-            <td className="r num">{formatRupees(t.ratePerJob)}</td><td className="r num">{t.openJobs}</td>
-</tr>
-        ))}</tbody>
-      </table></div>
-      <div className="row">
-        <div className="f"><label htmlFor="tl-n">New tailor name</label><input id="tl-n" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
-        <div className="f"><label htmlFor="tl-m">Mobile</label><input id="tl-m" inputMode="numeric" maxLength={10} value={f.mobile} onChange={(e) => setF({ ...f, mobile: cleanMobile(e.target.value) })} /><MobileHint value={f.mobile} /></div>
-        <div className="f"><label htmlFor="tl-k">Type</label><select id="tl-k" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as 'In-house' | 'Outside' })}><option>In-house</option><option>Outside</option></select></div>
-        <div className="f"><label htmlFor="tl-c">Rate per job ₹</label><input id="tl-c" type="number" min="0" value={f.rate} onChange={(e) => setF({ ...f, rate: e.target.value })} /></div>
-        <button className="btn" onClick={() => void add()}>Add tailor</button>
-      </div>
-      <div className="hint">Click a tailor to change the details or make the tailor inactive.</div>
-      {editT && <TailorModal t={editT} onClose={() => setEditT(null)} onSaved={(l) => { setTailors(l); setEditT(null) }} />}
-      <h2>Rules</h2>
-      <div className="row">
-        <div className="f"><label htmlFor="al-d">Default ready in (days, 1 = 24 hours)</label><input id="al-d" type="number" min="0" value={cfg.dueDays} onChange={(e) => setCfg({ ...cfg, dueDays: e.target.value })} /></div>
-        <div className="f"><label htmlFor="al-r">GST on alteration charge %</label><input id="al-r" type="number" min="0" value={cfg.rate} onChange={(e) => setCfg({ ...cfg, rate: e.target.value })} /></div>
-        <div className="f"><label htmlFor="al-p">Print tailor tag on</label>
-          <select id="al-p" value={cfg.tagPrinter} onChange={(e) => setCfg({ ...cfg, tagPrinter: e.target.value as 'sticker' | 'receipt' })}>
-            <option value="sticker">Sticker printer (50 × 50 mm label)</option><option value="receipt">Receipt printer (slip to pin on)</option></select></div>
-      </div>
-      <div className="hint">Confirm the GST rate and SAC code for alteration service with the CA. Each job keeps the rate it was made with.</div>
-      <div><button className="btn p" onClick={() => void run(() => window.api.alterations.saveConfig({ dueDays: num(cfg.dueDays), rate: num(cfg.rate), tagPrinter: cfg.tagPrinter }), 'Alteration rules saved.')}>Save</button></div>
-    </>
-  )
-}
-
-function TailorModal({ t, onClose, onSaved }: { t: TailorDto; onClose: () => void; onSaved: (l: TailorDto[]) => void }) {
-  const [f, setF] = useState({ name: t.name, mobile: t.mobile, kind: t.kind, rate: String(t.ratePerJob / 100), active: t.active })
-  const { run, node } = useMsg()
-  return (
-    <Modal title="Edit tailor" onClose={onClose}>
-      {node}
-      <div className="row">
-        <div className="f"><label htmlFor="te-n">Name</label><input id="te-n" autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
-        <div className="f"><label htmlFor="te-m">Mobile</label><input id="te-m" inputMode="numeric" maxLength={10} value={f.mobile} onChange={(e) => setF({ ...f, mobile: cleanMobile(e.target.value) })} /><MobileHint value={f.mobile} /></div>
-      </div>
-      <div className="row">
-        <div className="f"><label htmlFor="te-k">Type</label><select id="te-k" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as 'In-house' | 'Outside' })}><option>In-house</option><option>Outside</option></select></div>
-        <div className="f"><label htmlFor="te-r">Rate per job ₹</label><input id="te-r" type="number" min="0" value={f.rate} onChange={(e) => setF({ ...f, rate: e.target.value })} /></div>
-      </div>
-      <label className="check"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Active (shown when choosing a tailor)</label>
-      <div className="mfoot">
-        <button className="btn" onClick={onClose}>Cancel</button>
-        <button className="btn p" onClick={() => void run(() => window.api.alterations.saveTailor({ id: t.id, name: f.name, mobile: f.mobile, kind: f.kind, ratePerJob: toPaise(f.rate), active: f.active })).then((l) => l && onSaved(l))}>Save</button>
-      </div>
-    </Modal>
-  )
-}
-
-/* ---------- help: the error log ---------- */
-
-function HelpTab() {
-  const [s, setS] = useState<{ count: number; last: string | null } | null>(null)
-  const { run, setMsg, node } = useMsg()
-  const [open, setOpen] = useState<{ path: string; pw: string; text: string | null; err: string } | null>(null) // a saved report being opened
-  const unlock = async () => {
-    if (!open) return
-    try { setOpen({ ...open, text: await window.api.log.readReport(open.path, open.pw), err: '' }) } catch (e) { setOpen({ ...open, err: e instanceof Error ? e.message : String(e) }) }
-  }
-  useEffect(() => {
-    void run(() => window.api.log.summary()).then((x) => x && setS(x))
-  }, [run])
-  return (
-    <>
-      {node}
-      <h2 style={{ marginTop: 0 }}>Problems and error reports</h2>
-      <div className="hint" style={{ marginTop: 0 }}>
-        When something goes wrong, the app writes a short note about it on this PC. It holds no customer names, mobile numbers or bill details.
-        {' '}New notes are sent to MARS support automatically whenever the internet is connected, so the problem can be fixed before you call. They hold no customer names, mobile numbers or bill details. You can also save a report and send it yourself.
-      </div>
-      <div className="tot"><span>Notes kept (last 14 days)</span><b>{s ? s.count : '…'}</b><span>Latest</span><span>{s?.last ? fmtDate(s.last) : 'None'}</span></div>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button className="btn p" onClick={() => void run(() => window.api.log.save()).then((p) => { if (p) setMsg({ ok: true, text: 'Report saved. Send it to MARS support.' }) })}>Save error report</button>
-        <button className="btn" onClick={() => void run(() => window.api.log.openFolder())}>Open the notes folder</button>
-        <button className="btn" onClick={() => void run(() => window.api.log.pickReport()).then((p) => { if (p) setOpen({ path: p, pw: '', text: null, err: '' }) })}>Open a saved report</button>
-      </div>
-      {open && (
-        <Modal title={open.text === null ? 'Report password' : 'Error report'} wide={open.text !== null} onClose={() => setOpen(null)}>
-          {open.text === null ? (
-            <>
-              <div className="f"><label htmlFor="rpw">Password</label><input id="rpw" type="password" autoFocus autoComplete="off" value={open.pw} onChange={(e) => setOpen({ ...open, pw: e.target.value, err: '' })} onKeyDown={(e) => { if (e.key === 'Enter') void unlock() }} /></div>
-              <div className="err" role="alert">{open.err}</div>
-              <div className="mfoot"><button className="btn" onClick={() => setOpen(null)}>Cancel</button><button className="btn p" disabled={!open.pw} onClick={() => void unlock()}>Open</button></div>
-            </>
-          ) : (
-            <>
-              <pre className="receipt" style={{ maxHeight: '60vh', overflow: 'auto', whiteSpace: 'pre-wrap' }}>{open.text}</pre>
-              <div className="mfoot"><button className="btn p" onClick={() => setOpen(null)}>Close</button></div>
-            </>
-          )}
-        </Modal>
-      )}
-    </>
   )
 }
 
