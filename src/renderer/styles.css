@@ -844,3 +844,47 @@ body{font-family:var(--font);font-size:14px}
 .szcol{display:flex;align-items:center;gap:8px;margin-top:10px}
 .szcol button{width:20px;height:20px;border-radius:50%;padding:0;border:2px solid var(--card);box-shadow:0 0 0 1px var(--tog-off);cursor:pointer}
 .szcol button[aria-pressed="true"]{box-shadow:0 0 0 2px var(--accent)}
+/* billing: the bill panel of the Simple POS design */
+.cart{padding:0;gap:0;overflow:hidden}
+.crow2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) 42px 42px;gap:8px;padding:12px}
+.cin{height:42px;width:100%;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);color:var(--text);outline:0}
+.cin:focus{border-color:var(--accent);box-shadow:none}
+.cnw{position:relative;min-width:0}
+.cdd{position:absolute;left:0;top:46px;min-width:260px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:var(--pop-sh);z-index:6;max-height:240px;overflow:auto}
+.cdd button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;font-weight:600;cursor:pointer;color:var(--text)}
+.cdd button:hover{background:var(--accent-soft)}
+.cdd small{color:var(--muted);font-weight:500;margin-left:6px}
+.sqb{width:42px;height:42px;border:1px solid var(--line);background:var(--card);border-radius:10px;display:grid;place-items:center;color:var(--accent);cursor:pointer;padding:0}
+.sqb:hover{background:var(--accent-soft)}.sqb svg{width:19px;height:19px}
+.cinfo2{display:flex;flex-wrap:wrap;gap:4px 12px;padding:0 14px 8px;font-size:12px;color:var(--muted);font-weight:600}
+.cart .bsold{padding:0 14px 8px}
+.chead{display:grid;grid-template-columns:minmax(0,1fr) 110px 90px 28px;gap:8px;padding:9px 14px;background:var(--soft);font-weight:700;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.chead span:nth-child(3){text-align:right}
+.cart .lines{flex:1;min-height:60px;overflow:auto;margin:0;padding:0}
+.ln{display:grid;grid-template-columns:minmax(0,1fr) 110px 90px 28px;gap:8px;align-items:center;padding:11px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+.ln:hover{background:var(--soft)}
+.lnm b{display:block;font-size:14px}
+.lnm small{display:block;color:var(--muted);font-weight:500;font-size:12px;overflow-wrap:anywhere}
+.lnm .ldisc{width:74px;height:26px;margin-top:4px;padding:0 8px;font-size:12px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.ln .cqty{justify-self:start}
+.ln .qty{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+.ln .qty button{width:30px;height:30px;border:0;background:var(--soft);font-weight:800;font-size:16px;cursor:pointer;color:var(--text)}
+.ln .qty span{min-width:32px;text-align:center;font-weight:800}
+.lamt{text-align:right}
+.ltr{border:0;background:none;color:#9AA2B4;font-size:16px;cursor:pointer;padding:0}.ltr:hover{color:var(--bad)}
+.cart .empty{padding:60px 20px}
+.sumrow{display:flex;align-items:center;gap:16px;padding:12px 14px;font-weight:600;border-top:1px solid var(--line);flex-wrap:wrap}
+.sumrow .check{display:flex;align-items:center;gap:7px;margin:0}
+.rows2{padding:0 14px 6px;font-size:13px;color:var(--muted)}.rows2 div{display:flex;justify-content:space-between;padding:2px 0}
+.payrow{display:flex;justify-content:space-between;align-items:center;margin:0 14px;padding:8px 0 14px;border-top:1px dashed var(--line);font-weight:600}
+.payrow b{font-size:26px;color:var(--text)}
+.acts3{display:grid;grid-template-columns:1fr 1.2fr 1.5fr;margin-top:auto}
+.acts3 button{border:0;height:54px;color:#fff;font-weight:800;font-size:15px;cursor:pointer}
+.acts3 .h{background:#363636}.acts3 .d{background:var(--accent)}.acts3 .c{background:var(--good)}
+.acts3 button:disabled{opacity:.45;cursor:not-allowed}
+.bsearch .btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.bsearch{flex-wrap:nowrap}
+.bsearch .search{min-width:120px;flex:1 1 120px}
+.bsearch .btn{padding:10px 12px;white-space:nowrap;font-size:12.5px;flex:none}
+.bsearch .btn{padding:10px 10px}
+.lnm .ldisc{margin-top:6px}

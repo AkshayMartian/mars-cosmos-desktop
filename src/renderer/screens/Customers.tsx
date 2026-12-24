@@ -293,7 +293,7 @@ export function CustomerForm({ editing, mobile, onClose, onSaved }: { editing: C
   }
 
   return (
-    <Modal title={editing ? 'Edit customer' : 'Add customer'} onClose={onClose}>
+    <Modal title={editing ? 'Edit customer' : 'New customer'} onClose={onClose}>
       <div className="f"><label htmlFor="cu-n">Name</label><input id="cu-n" autoFocus={!editing && !!mobile} value={f.name} onChange={text('name')} /></div>
       <div className="f"><label htmlFor="cu-m">Mobile</label><input id="cu-m" inputMode="numeric" maxLength={10} autoFocus={!editing && !mobile} placeholder="10-digit mobile" value={f.mobile} onChange={(e) => setF({ ...f, mobile: cleanMobile(e.target.value) })} /><MobileHint value={f.mobile} /></div>
       <div className="f"><label htmlFor="cu-b">Birthday / anniversary</label>
