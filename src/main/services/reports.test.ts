@@ -92,6 +92,12 @@ describe('Best sellers and sizes', () => {
     expect(r.tables[0]!.rows.map((x) => [x.name, x.pieces])).toEqual([['Slim Shirt', 4], ['Old Kurta', 1]])
     expect(r.tables[1]!.rows.map((x) => [x.size, x.pieces])).toEqual([['S', 3], ['M', 1], ['L', 1]])
   })
+  it('estimates the profit: price less cost on the pieces sold (no GST in this shop)', () => {
+    const { s, sell } = setup()
+    sell(s.id, 2)
+    as('owner')
+    expect(getReport('best', '30').kpis[0]).toMatchObject({ label: 'Profit (est.)', value: 2 * (149_900 - 78_000) })
+  })
 })
 
 describe('returns come off best sellers and categories', () => {

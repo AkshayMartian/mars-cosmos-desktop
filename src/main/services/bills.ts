@@ -36,7 +36,8 @@ export function listBills(period: BillPeriod, q: string, status: BillStatusFilte
   const rows = getDb()
     .prepare(
       `SELECT b.id,b.no,b.type,b.status,b.at,c.name AS customerName,b.grand,${DUE} AS due,
-              (SELECT group_concat(DISTINCT mode) FROM payments WHERE bill_id=b.id) AS modes
+              (SELECT group_concat(DISTINCT mode) FROM payments WHERE bill_id=b.id) AS modes,
+              (SELECT COALESCE(SUM(qty),0) FROM bill_lines WHERE bill_id=b.id) AS items
        FROM bills b LEFT JOIN customers c ON c.id=b.customer_id
        ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY b.at DESC, b.rowid DESC LIMIT 80`
     )

@@ -97,8 +97,11 @@ function best(from: string): Part {
   const sizes = all(`SELECT l.size AS size,${pieces} AS pieces ${src} AND ${NON_SERVICE} GROUP BY l.size HAVING ${pieces}>0 ORDER BY pieces DESC`, from)
   // money by category, alteration charges included, so it adds up to Net sales
   const cats = all(`SELECT c.name AS name,SUM(l.total) AS sales ${src} GROUP BY c.name HAVING SUM(l.total)<>0 ORDER BY sales DESC`, from)
+  // profit estimate: what was charged before GST less the pieces at today's cost price (returns come off)
+  const cost = num(all(`SELECT COALESCE(SUM(l.taxable - (CASE WHEN b.type='return' THEN -l.qty ELSE l.qty END)*v.cost),0) AS n ${src}`, from)[0]?.n)
   return {
     even: true,
+    kpis: [{ label: 'Profit (est.)', value: cost, kind: 'money' }],
     tables: [
       { id: 'products', columns: [{ key: 'name', label: 'Product', kind: 'text' }, { key: 'pieces', label: 'Pieces', kind: 'int', right: true }, { key: 'sales', label: 'Sales', kind: 'money', right: true }], rows: products.map((r) => ({ name: str(r.name), pieces: num(r.pieces), sales: num(r.sales) })), empty: 'No sales in this period' },
       { id: 'sizes', columns: [{ key: 'size', label: 'Size', kind: 'text' }, { key: 'pieces', label: 'Pieces sold', kind: 'int', right: true }], rows: sizes.map((r) => ({ size: str(r.size), pieces: num(r.pieces) })), empty: 'No sales in this period' },

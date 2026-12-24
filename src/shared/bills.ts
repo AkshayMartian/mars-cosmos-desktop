@@ -20,6 +20,8 @@ export interface BillListRow {
   due: Paise
   /** payment modes used, e.g. ['cash','upi'] */
   modes: string[]
+  /** pieces on the bill */
+  items: number
 }
 
 export interface BillDetail {
