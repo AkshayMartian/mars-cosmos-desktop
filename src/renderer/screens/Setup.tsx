@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { AllSettings } from '@shared/settings'
 import { PinInput, useMsg } from '../ui'
 import { CategoriesPanel } from './CategoriesModal'
-import { GstTab, PrintersTab, ShopTab, StaffTab } from './Settings'
+import { GstTab, PrintersTab, ShopTab, StaffTab } from './SettingsTabs'
 
 const STEPS = ['Shop details', 'GST type', 'Categories', 'Printers', 'Your PIN', 'Staff'] as const
 
