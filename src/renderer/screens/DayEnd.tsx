@@ -34,8 +34,15 @@ export function DayEnd({ go }: { go?: (view: 'billing') => void }) {
     const how = r.diff === 0 ? 'The cash matches.' : r.diff < 0 ? `Cash is short by ${formatRupees(-r.diff)}.` : `Cash is over by ${formatRupees(r.diff)}.`
     window.dispatchEvent(new Event('mars:settings-saved')) // closing made a backup: the "no backup" warning goes
     await load() // first: reloading clears the message, so the result is shown after it
+    // an online plan also keeps a copy in the MARS cloud; closing the day never fails because of it
+    let cloudNote = ''
+    const bi = await window.api.settings.backups().catch(() => null)
+    if (bi?.cloudEnabled) {
+      setMsg({ ok: true, text: 'Day closed. Saving the cloud backup…' })
+      cloudNote = await window.api.settings.backupCloud().then(() => ' Cloud backup saved.', (e: unknown) => ` The cloud backup could not be made: ${e instanceof Error ? e.message : 'try Settings → Backup later.'}`)
+    }
     setMsg(r.backup.ok
-      ? { ok: true, text: `Day closed. Expected ${formatRupees(r.expected)}, counted ${formatRupees(r.counted)}. ${how} Backup saved to ${r.backup.file}` }
+      ? { ok: true, text: `Day closed. Expected ${formatRupees(r.expected)}, counted ${formatRupees(r.counted)}. ${how} Backup saved to ${r.backup.file}.${cloudNote}` }
       : { ok: false, text: `Day closed. Expected ${formatRupees(r.expected)}, counted ${formatRupees(r.counted)}. ${how} The backup could NOT be made: ${r.backup.error}` })
   }
 

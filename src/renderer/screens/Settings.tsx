@@ -1,7 +1,7 @@
 import { menuFor } from '@shared/types'
 import { useCallback, useEffect, useState } from 'react'
 import type { AllSettings, BackupInfo, CustomRole, StaffAdminRow } from '@shared/settings'
-import { fmtDate, useMsg } from '../ui'
+import { fmtDate, Modal, useMsg } from '../ui'
 
 import { RoleModal, StaffModal, blankRole, blankStaff, type RoleForm, type StaffForm } from './SettingsTabs'
 import { useFeature } from '../features'
@@ -160,7 +160,7 @@ function DevicesCard({ all, setAll }: { all: AllSettings; setAll: (a: AllSetting
   const [names, setNames] = useState<string[]>([])
   const [info, setInfo] = useState<BackupInfo | null>(null)
   const [busy, setBusy] = useState(false)
-  const { run, node } = useMsg()
+  const { run, setMsg, node } = useMsg()
   useEffect(() => {
     void window.api.stickers.printers().then(setNames, () => undefined)
     void window.api.stickers.context().then((c) => { setSticker(c.printer); setSize(c.sizeId) }, () => undefined)
@@ -172,6 +172,18 @@ function DevicesCard({ all, setAll }: { all: AllSettings; setAll: (a: AllSetting
   const saveSticker = (v: string) => { setSticker(v); void run(() => window.api.stickers.savePrefs({ size, printer: v }), 'Sticker printer saved.') }
   const backup = () => { setBusy(true); void run(() => window.api.settings.backupNow(), 'Backup saved on this PC.').then((i) => { setBusy(false); if (i) setInfo(i) }) }
   const last = info?.list[0]
+  const [cloudBusy, setCloudBusy] = useState(false)
+  const [cloudAsk, setCloudAsk] = useState<{ at: string; records: number } | null>(null)
+  const cloud = () => {
+    setCloudBusy(true)
+    void run(() => window.api.settings.backupCloud()).then(async (c) => {
+      setCloudBusy(false)
+      if (!c) return
+      const i = await window.api.settings.backups().catch(() => null)
+      if (i) setInfo(i)
+    })
+  }
+  const askRestore = () => void run(() => window.api.settings.cloudLatest()).then((c) => { if (c) setCloudAsk(c); else if (c === null) setMsg({ ok: false, text: 'There is no cloud backup of this shop yet.' }) })
   return (
     <section className="panel setcard">
       <h3>Devices & backup</h3>
@@ -189,10 +201,27 @@ function DevicesCard({ all, setAll }: { all: AllSettings; setAll: (a: AllSetting
           <option value="">Ask me every time</option>{withCurrent(sticker).map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
       </Set>
-      <Set title="Backup" hint={last ? `Last backup ${fmtDate(last.at)}${info ? ` to ${info.folder}` : ''}` : 'No backup yet'}>
+      <Set title="Backup on this PC" hint={last ? `Last backup ${fmtDate(last.at)}${info ? ` to ${info.folder}` : ''}` : 'No backup yet'}>
         <button className="btn sm" disabled={busy} onClick={backup}>{busy ? 'Backing up…' : 'Run now'}</button>
       </Set>
-      <Set title="Works offline" hint="All data stays on this PC"><span className="chip g">Offline OK</span></Set>
+      {info?.cloudEnabled && (
+        <Set title="Cloud backup" hint={info.cloud ? `Last cloud backup ${fmtDate(info.cloud.at)} · ${info.cloud.records} records` : 'No cloud backup yet'}>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="btn sm" disabled={cloudBusy} onClick={cloud}>{cloudBusy ? 'Uploading…' : 'Back up now'}</button>
+            <button className="btn sm" disabled={cloudBusy} onClick={askRestore}>Restore</button>
+          </div>
+        </Set>
+      )}
+      {cloudAsk && (
+        <Modal title="Restore from the MARS cloud?" onClose={() => setCloudAsk(null)}>
+          <p style={{ margin: 0 }}>The app will be replaced with the cloud backup from <b>{fmtDate(cloudAsk.at)}</b>. Everything entered after that backup will be gone, except PINs and this PC's activation. A safety copy of the current data is saved on this PC first. Then the app reloads and you log in again.</p>
+          <div className="mfoot">
+            <button className="btn" onClick={() => setCloudAsk(null)}>Keep current data</button>
+            <button className="btn danger" onClick={() => { setCloudAsk(null); setCloudBusy(true); void run(() => window.api.settings.restoreCloud(), 'Restored from the MARS cloud. Reloading the app: log in again…').then(() => setCloudBusy(false)) }}>Restore</button>
+          </div>
+        </Modal>
+      )}
+      <Set title={info?.cloudEnabled ? 'Online plan' : 'Works offline'} hint={info?.cloudEnabled ? 'Backed up to this PC and to the MARS cloud' : 'All data stays on this PC'}><span className="chip g">{info?.cloudEnabled ? 'Cloud + local' : 'Offline OK'}</span></Set>
     </section>
   )
 }
