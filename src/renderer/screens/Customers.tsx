@@ -10,6 +10,7 @@ import { cleanMobile } from '@shared/mobile'
 import { MobileHint, Modal, useMsg } from '../ui'
 import type { CSSProperties } from 'react'
 import { Icon } from '../components/Icon'
+import { useChunk } from '../components/useChunk'
 import { Avatar, Thumb /* WHATSAPP-FUTURE: , Toggle */ } from '../components/Parts'
 import type { BillDto } from '@shared/billing'
 
@@ -34,9 +35,11 @@ export function Customers({ user, go }: { user: StaffPublic; go?: (v: MenuId, in
   useEffect(() => { void window.api.app.info().then((i) => setShop(i.shopName), () => undefined) }, [])
   // coins for each row of the list (the list itself has no coins): read once per customer, in the background
   const [coins, setCoins] = useState<Record<string, number>>({})
+  // a long list is drawn in pieces while scrolling, and coins are read only for the rows drawn
+  const { shown: shownRows, more: moreRows } = useChunk(rows, q)
   useEffect(() => {
     let stale = false
-    const todo = rows.filter((r) => !(r.id in coins)).slice(0, 300)
+    const todo = shownRows.filter((r) => !(r.id in coins))
     void (async () => {
       for (let i = 0; i < todo.length && !stale; i += 6) {
         const part = await Promise.all(todo.slice(i, i + 6).map((r) => window.api.customers.get(r.id).then((c) => [r.id, c.coins] as const, () => [r.id, 0] as const)))
@@ -44,7 +47,7 @@ export function Customers({ user, go }: { user: StaffPublic; go?: (v: MenuId, in
       }
     })()
     return () => { stale = true }
-  }, [rows]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rows, shownRows.length]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (profile) setCoins((m) => ({ ...m, [profile.id]: profile.coins })) }, [profile])
   // the first customer opens by itself, as in the design
   useEffect(() => { if (!selId && rows[0]) setSelId(rows[0].id) }, [rows, selId])
@@ -76,13 +79,14 @@ export function Customers({ user, go }: { user: StaffPublic; go?: (v: MenuId, in
           </div>
           {rows.length ? (
             <div className="clist">
-              {rows.map((c, i) => (
+              {shownRows.map((c, i) => (
                 <button key={c.id} type="button" className="crow" aria-current={selId === c.id} style={{ '--i': Math.min(i, 12) } as CSSProperties} onClick={() => setSelId(c.id)}>
                   <Avatar name={c.name} size={40} />
                   <div className="grow"><b>{c.name}</b><div className="muted num" style={{ fontSize: 12 }}>{spaced(c.mobile)}</div></div>
                   <span className="chip acc">{c.id in coins ? `${coins[c.id]} coins` : `${c.visits} visit${c.visits === 1 ? '' : 's'}`}</span>
                 </button>
               ))}
+              {moreRows}
             </div>
           ) : <div className="empty">{q ? 'No customers match.' : 'No customers yet. Click "Add", or add one while billing.'}</div>}
         </div>
