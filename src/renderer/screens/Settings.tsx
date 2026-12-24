@@ -12,7 +12,7 @@ import { shopErrors } from '@shared/shopValidation'
 const changed = (): void => { window.dispatchEvent(new Event('mars:settings-saved')) }
 
 /** one row of a settings card: a title with a small line under it, and the control on the right */
-function Set({ title, hint, first, children }: { title: string; hint?: string; first?: boolean; children?: React.ReactNode }) {
+function Set({ title, hint, first, children }: { title: string; hint?: React.ReactNode; first?: boolean; children?: React.ReactNode }) {
   return (
     <div className={first ? 'set first' : 'set'}>
       <div className="g"><b>{title}</b>{hint && <small>{hint}</small>}</div>
@@ -153,6 +153,45 @@ function StaffCard() {
 /** Windows "printers" that only save a file or open a program: a receipt sent there never comes out of a roll printer. */
 const NOT_REAL = /onenote|pdf|xps|fax|virtual|anydesk|teamviewer/i
 
+const mb = (n: number): string => (n >= 1_048_576 ? `${(n / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
+
+/** The backups kept on this PC: where they are, restore one (or a file you choose), change the folder. */
+function LocalBackups({ info, onInfo, onClose }: { info: BackupInfo; onInfo: (i: BackupInfo) => void; onClose: () => void }) {
+  const [folder, setFolder] = useState(info.folder)
+  const [ask, setAsk] = useState<{ file?: string; label: string } | null>(null)
+  const { run, setMsg, node } = useMsg()
+  return (
+    <Modal title="Backups on this PC" wide onClose={onClose}>
+      {node}
+      <div className="f"><label htmlFor="bk-f">Backup folder (a USB drive or second disk is safest)</label>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <input id="bk-f" style={{ flex: 1 }} value={folder} onChange={(e) => setFolder(e.target.value)} />
+          <button className="btn" disabled={folder === info.folder} onClick={() => void run(() => window.api.settings.saveBackupFolder(folder), 'Backup folder saved.').then((i) => i && onInfo(i))}>Save folder</button>
+        </div></div>
+      {info.list.length ? (
+        <div className="tw"><table>
+          <thead><tr><th>Backup file</th><th>When</th><th className="r">Size</th><th /></tr></thead>
+          <tbody>{info.list.map((b) => (
+            <tr key={b.file}><td className="mono" title={b.file}>{b.file.split(/[\\/]/).pop()}</td><td>{fmtDate(b.at)}</td><td className="r num">{mb(b.sizeBytes)}</td>
+              <td><button className="btn sm" onClick={() => setAsk({ file: b.file, label: fmtDate(b.at) })}>Restore</button></td></tr>
+          ))}</tbody>
+        </table></div>
+      ) : <div className="empty">No backup in this folder yet. Press Run now first.</div>}
+      <div className="hint">Restoring replaces everything in the app with the backup, so use it only when needed.</div>
+      <div className="mfoot"><button className="btn" onClick={() => setAsk({ label: 'a backup file you choose' })}>Restore from a file…</button><button className="btn p" onClick={onClose}>Close</button></div>
+      {ask && (
+        <Modal title="Restore this backup?" onClose={() => setAsk(null)}>
+          <p style={{ margin: 0 }}>The app will be replaced with <b>{ask.label}</b>. Everything entered after that backup will be gone, except PINs and this PC's activation. A safety copy of the current data is taken first. Then the app reloads and you log in again.</p>
+          <div className="mfoot">
+            <button className="btn" onClick={() => setAsk(null)}>Keep current data</button>
+            <button className="btn danger" onClick={() => { const a = ask; setAsk(null); void run(() => (a.file ? window.api.settings.restore(a.file) : window.api.settings.restoreFromFile())).then((x) => { if (x) setMsg({ ok: true, text: 'Restored. Reloading the app: log in again…' }) }) }}>Restore</button>
+          </div>
+        </Modal>
+      )}
+    </Modal>
+  )
+}
+
 function DevicesCard({ all, setAll }: { all: AllSettings; setAll: (a: AllSettings) => void }) {
   const [receipt, setReceipt] = useState(all.printers.receipt)
   const [sticker, setSticker] = useState('')
@@ -173,6 +212,7 @@ function DevicesCard({ all, setAll }: { all: AllSettings; setAll: (a: AllSetting
   const backup = () => { setBusy(true); void run(() => window.api.settings.backupNow(), 'Backup saved on this PC.').then((i) => { setBusy(false); if (i) setInfo(i) }) }
   const last = info?.list[0]
   const [cloudBusy, setCloudBusy] = useState(false)
+  const [localOpen, setLocalOpen] = useState(false)
   const [cloudAsk, setCloudAsk] = useState<{ at: string; records: number } | null>(null)
   const cloud = () => {
     setCloudBusy(true)
@@ -201,9 +241,13 @@ function DevicesCard({ all, setAll }: { all: AllSettings; setAll: (a: AllSetting
           <option value="">Ask me every time</option>{withCurrent(sticker).map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
       </Set>
-      <Set title="Backup on this PC" hint={last ? `Last backup ${fmtDate(last.at)}${info ? ` to ${info.folder}` : ''}` : 'No backup yet'}>
-        <button className="btn sm" disabled={busy} onClick={backup}>{busy ? 'Backing up…' : 'Run now'}</button>
+      <Set title="Backup on this PC" hint={<>{last ? `Last backup ${fmtDate(last.at)}` : 'No backup yet'}{info && <><br />Saved in <span className="mono">{info.folder}</span></>}</>}>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button className="btn sm" disabled={busy} onClick={backup}>{busy ? 'Backing up…' : 'Run now'}</button>
+          <button className="btn sm" disabled={!info} onClick={() => setLocalOpen(true)}>Restore</button>
+        </div>
       </Set>
+      {localOpen && info && <LocalBackups info={info} onInfo={setInfo} onClose={() => setLocalOpen(false)} />}
       {info?.cloudEnabled && (
         <Set title="Cloud backup" hint={info.cloud ? `Last cloud backup ${fmtDate(info.cloud.at)} · ${info.cloud.records} records` : 'No cloud backup yet'}>
           <div style={{ display: 'flex', gap: 8 }}>
