@@ -72,7 +72,7 @@ export function Customers({ user, go }: { user: StaffPublic; go?: (v: MenuId, in
         <div className="cside">
           <div className="row" style={{ alignItems: 'center', flexWrap: 'nowrap' }}>
             <label className="search grow"><Icon name="srch" /><input id="cq2" aria-label="Search name or phone" placeholder="Name or phone…" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-            <button className="btn p" onClick={() => setDlg({ t: 'form', editing: null })}><Icon name="plus" />Add</button>
+            <button className="btn p cadd" aria-label="Add customer" title="Add customer" onClick={() => setDlg({ t: 'form', editing: null })}><Icon name="plus" /></button>
           </div>
           {rows.length ? (
             <div className="clist">
@@ -149,7 +149,7 @@ function usePictures(names: string[]): Record<string, { src: string | null; kind
 }
 
 // WHATSAPP-FUTURE: `shop` and `onSaved` are used again by the WhatsApp offer and the offers switch
-function Detail({ p, canDelete, onBill, onOpenBill, onEdit, onDelete }: { p: CustomerProfile; shop?: string; canDelete: boolean; onBill?: () => void; onOpenBill?: (billId: string) => void; onEdit: () => void; onDelete: () => void; onSaved?: () => void }) {
+function Detail({ p, canDelete, onBill, onEdit, onDelete }: { p: CustomerProfile; shop?: string; canDelete: boolean; onBill?: () => void; onEdit: () => void; onDelete: () => void; onSaved?: () => void }) {
   const hasCoins = useFeature('coins')
   const sizes = sizesText(p.sizes)
   const bought = useBought(p.mobile)
@@ -197,20 +197,18 @@ function Detail({ p, canDelete, onBill, onOpenBill, onEdit, onDelete }: { p: Cus
       <div className="stat3">
         <div><span className="muted">Total spent</span><b className="num">{formatRupees(p.spent)}</b></div>
         <div><span className="muted">Visits</span><b className="num">{p.visits}</b></div>
-        {hasCoins && <div><span className="muted">Coins balance</span><b className="num">{p.coins}</b></div>}
+        {hasCoins && <div><span className="muted">Loyalty coins</span><b className="num">{p.coins}</b></div>}
       </div>
 
       <div>
         <h3 className="csec">Recent purchases</h3>
         {bought === null ? <div className="hint">Loading…</div> : bought.length
           ? bought.map((x) => (
-            <div key={x.key} className="li cli">
-              <Thumb src={pictures[x.name]?.src} kind={pictures[x.name]?.kind} colour={x.detail?.split(' · ')[0]} size={52} />
-              <div className="t"><b>{x.name}</b><small>{formatRupees(x.price)} · {x.qty} pc{x.qty === 1 ? '' : 's'}{x.detail ? ` · ${x.detail}` : ''}</small></div>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
-                <span className="chip">{monthYear(x.at)}</span>
-                {onOpenBill ? <button type="button" className="btn sm" title="Open this bill" onClick={() => onOpenBill(x.billId)}>{x.billNo}</button> : <small className="muted">{x.billNo}</small>}
-              </div>
+            <div key={x.key} className="li cli cbuy" title={`${x.billNo}${x.detail ? ' · ' + x.detail : ''}`}>
+              <Thumb src={pictures[x.name]?.src} kind={pictures[x.name]?.kind} colour={x.detail?.split(' · ')[0]} size={40} />
+              <b className="cbuy-n">{x.name}</b>
+              <span className="num cbuy-p">{formatRupees(x.price * x.qty)}</span>
+              <span className="muted cbuy-d">{monthYear(x.at)}</span>
             </div>
           ))
           : <div className="hint">No purchases yet.</div>}
@@ -266,15 +264,15 @@ export function CustomerForm({ editing, mobile, onClose, onSaved }: { editing: C
     <Modal title={editing ? 'Edit customer' : 'New customer'} onClose={onClose}>
       <div className="f"><label htmlFor="cu-n">Name</label><input id="cu-n" autoFocus={!editing && !!mobile} value={f.name} onChange={text('name')} /></div>
       <div className="f"><label htmlFor="cu-m">Mobile</label><input id="cu-m" inputMode="numeric" maxLength={10} autoFocus={!editing && !mobile} placeholder="10-digit mobile" value={f.mobile} onChange={(e) => setF({ ...f, mobile: cleanMobile(e.target.value) })} /><MobileHint value={f.mobile} /></div>
-      <div className="f"><label htmlFor="cu-b">Birthday / anniversary</label>
+      <div className="f"><label htmlFor="cu-b">Birthday / anniversary <span className="opt">(optional)</span></label>
         <div className="row" style={{ flexWrap: 'nowrap' }}>
-          <input id="cu-b" inputMode="numeric" maxLength={10} aria-label="Birthday (DD-MM, year optional)" placeholder="Birthday, e.g. 12-06 or 12-06-1990" value={f.birthday} onChange={date('birthday')} />
-          <input id="cu-a" inputMode="numeric" maxLength={10} aria-label="Anniversary (DD-MM, year optional)" placeholder="Anniversary, e.g. 04-12 or 04-12-2015" value={f.anniversary} onChange={date('anniversary')} />
+          <input id="cu-b" inputMode="numeric" maxLength={10} aria-label="Birthday (DD-MM, year optional)" placeholder="Birthday, e.g. 12-06" value={f.birthday} onChange={date('birthday')} />
+          <input id="cu-a" inputMode="numeric" maxLength={10} aria-label="Anniversary (DD-MM, year optional)" placeholder="Anniversary, e.g. 04-12" value={f.anniversary} onChange={date('anniversary')} />
         </div>
         {f.birthday.length >= 5 && problem('birthday') && <div className="sub" role="alert" style={{ color: 'var(--bad)', fontWeight: 600 }}>{problem('birthday')}</div>}
         {f.anniversary.length >= 5 && problem('anniversary') && <div className="sub" role="alert" style={{ color: 'var(--bad)', fontWeight: 600 }}>{problem('anniversary')}</div>}
       </div>
-      <details className="cmore" open={!!editing}>
+      {editing && <details className="cmore" open>
         <summary>More details · notes, GSTIN</summary>
         {/* WHATSAPP-FUTURE: consent to WhatsApp bills, offers and wishes
         <label className="check"><input type="checkbox" checked={f.waConsent} onChange={(e) => setF({ ...f, waConsent: e.target.checked })} /> Send my bill on WhatsApp</label>
@@ -285,9 +283,9 @@ export function CustomerForm({ editing, mobile, onClose, onSaved }: { editing: C
           <div className="f"><label htmlFor="cu-no">Notes</label><input id="cu-no" value={f.notes} onChange={text('notes')} /></div>
           <div className="f"><label htmlFor="cu-g">GSTIN (business bills only)</label><input id="cu-g" maxLength={15} value={f.gstin} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} /></div>
         </div>
-      </details>
+      </details>}
       <div className="err" role="alert">{msg && !msg.ok ? msg.text : ''}</div>
-      <button className="btn p lg block" disabled={busy} onClick={() => void save()}>Save customer</button>
+      <div className="cfoot-form"><button className="btn p" disabled={busy} onClick={() => void save()}>Save customer</button></div>
     </Modal>
   )
 }

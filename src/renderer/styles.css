@@ -1049,3 +1049,17 @@ body{font-family:var(--font);font-size:14px}
 .eod-foot{display:flex;align-items:center;gap:10px;margin:18px 0 8px}
 .eod-sub{text-align:center;margin-bottom:12px}
 .setsub{margin:18px 0 4px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+
+/* Customers: as in the prototype */
+.cadd{width:42px;min-width:42px;padding:0;justify-content:center}
+.cbuy{display:grid!important;grid-template-columns:40px 1fr 140px 140px;gap:14px;align-items:center;padding:12px 4px}
+.cbuy-p{text-align:left}.cbuy-d{text-align:left}
+.cbuy-n{font-weight:700}
+.cgrid .crow{border:0;border-radius:0;border-bottom:1px solid var(--line);background:transparent}
+.cgrid .crow:hover{transform:none;background:var(--bg)}
+.cgrid .crow[aria-current="true"]{background:var(--accent-soft);color:inherit}
+.cgrid .crow[aria-current="true"] .muted{color:var(--muted);opacity:1}
+.cgrid .crow[aria-current="true"] .av{background:var(--accent-soft);color:var(--accent)}
+.cgrid .clist{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;gap:0}
+.cadd{height:42px!important;width:42px;min-width:42px}
+.cfoot-form{display:flex;justify-content:flex-end;margin-top:14px}
