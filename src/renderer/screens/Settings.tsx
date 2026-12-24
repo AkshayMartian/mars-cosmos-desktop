@@ -127,7 +127,6 @@ function StaffCard() {
         <div className={i === 0 ? 'set first' : 'set'} key={s.id}>
           <span className="av">{s.name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()}</span>
           <div className="g"><b>{s.name}</b><small>{s.roleName}{s.active ? '' : ' · Inactive'}</small></div>
-          <span className="chip">PIN ••••</span>
           <button className="btn sm" onClick={() => open(s)}>Edit</button>
         </div>
       ))}
