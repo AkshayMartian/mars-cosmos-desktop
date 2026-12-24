@@ -23,12 +23,15 @@ import { Shell, type Alert } from './shell/Shell'
 import { ToastHost, toast } from './components/Toast'
 import { setShades } from './colourDot'
 import { Calculator } from './components/Calculator'
+import { LabelsModal, type LabelSource } from './components/LabelsModal'
 
 /** Screens are registered here as they are built. Anything missing falls back to Placeholder. */
 interface ScreenProps {
   user: StaffPublic
   /** jump to another screen; `intent` tells it what to open, e.g. go('products', 'new') */
   go: (view: MenuId, intent?: string) => void
+  /** open the Print Barcode Labels popup */
+  labels: (source: LabelSource) => void
   intent?: string
   /** set when this screen was opened from another screen (not from the menu): returns there */
   back?: { label: string; go: () => void }
@@ -37,11 +40,11 @@ interface ScreenProps {
 const SCREENS: Partial<Record<MenuId, (p: ScreenProps) => ReactElement>> = {
   billing: (p) => <Billing user={p.user} intent={p.intent} />,
   alterations: (p) => <PlanGate feature="alterations"><Alterations user={p.user} /></PlanGate>,
-  products: (p) => <Products user={p.user} intent={p.intent} back={p.back} onStickers={(ids) => p.go('stickers', 'variants:' + ids.join(','))} onPurchase={() => p.go('stockin', 'form')} />,
+  products: (p) => <Products user={p.user} intent={p.intent} back={p.back} onStickers={(ids) => p.labels({ variants: ids })} onPurchase={() => p.go('stockin', 'form')} />,
   reports: () => <Reports />,
   settings: () => <Settings />,
   stickers: (p) => <Stickers intent={p.intent} />,
-  stockin: (p) => <StockIn intent={p.intent} {...(p.back ? { back: p.back } : {})} onStickers={(id) => p.go('stickers', 'purchase:' + id)} />,
+  stockin: (p) => <StockIn intent={p.intent} {...(p.back ? { back: p.back } : {})} onStickers={(id) => p.labels({ purchase: id })} />,
   customers: (p) => <Customers user={p.user} go={p.go} />,
   dayend: () => <DayEnd />
 }
@@ -133,6 +136,7 @@ export function App() {
 
   // F1 jumps to Billing from anywhere; F8 opens and closes the calculator
   const [calc, setCalc] = useState(false)
+  const [labels, setLabels] = useState<LabelSource | null>(null)
   useEffect(() => { if (!user) setCalc(false) }, [user])
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
@@ -216,12 +220,13 @@ export function App() {
               ? <Setup onDone={() => { setWizard(false); setOnboarding(false); void window.api.app.info().then((i) => { setInfo(i); if (onboarding || !i.tourDone) setTour(true) }); go(homeFor(user.role, user.menus)) }} />
               : Screen ? <>
                   {back && !screenOwnsBack && <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn sm" data-back onClick={back.go}>&larr; Back to {back.label}</button></div>}
-                  <Screen key={view} user={user} go={jump} intent={intent} back={back} />
+                  <Screen key={view} user={user} go={jump} labels={setLabels} intent={intent} back={back} />
                 </> : <Placeholder title={items.find((m) => m.id === view)?.label ?? ''} />}
           </div>
         </Shell>
       )}
       {calc && user && <Calculator onClose={() => setCalc(false)} />}
+      {labels && user && <LabelsModal source={labels} onClose={() => setLabels(null)} />}
       {tour && user && !wizard && <Tour steps={tourSteps(user.role, items.map((m) => m.id))} onClose={closeTour} />}
       <ToastHost />
     </div>
