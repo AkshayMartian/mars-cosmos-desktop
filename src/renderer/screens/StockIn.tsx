@@ -4,6 +4,7 @@ import { DUPLICATE_PURCHASE, type PurchaseRow, type SupplierDto, type VariantSea
 import { BillFileField, fmtDay, num, useMsg, useScanFocus, type BillFile } from '../ui'
 import { SupplierModal } from './SupplierModal'
 import { SupplierDetails } from '../components/SupplierDetails'
+import { Icon } from '../components/Icon'
 
 interface Line { v: VariantSearchRow; qty: string; cost: string; bunch?: string }
 const today = (): string => {
@@ -21,6 +22,9 @@ export function StockIn({ onNewProduct, canAddProduct, onStickers, back }: { onN
   const [results, setResults] = useState<VariantSearchRow[]>([])
   const [lines, setLines] = useState<Line[]>([])
   const [recent, setRecent] = useState<PurchaseRow[]>([])
+  // the list of purchase bills first (as in the prototype); "Add Purchase Bill" opens the form. Coming from another screen to add stock opens the form.
+  const [form, setForm] = useState(!!back)
+  const [search, setSearch] = useState('')
   const [dlg, setDlg] = useState(false)
   const [busy, setBusy] = useState(false)
   const scan = useRef<HTMLInputElement>(null)
@@ -28,7 +32,7 @@ export function StockIn({ onNewProduct, canAddProduct, onStickers, back }: { onN
   const { run, setMsg, node } = useMsg()
 
   const loadSuppliers = () => run(() => window.api.stock.suppliers()).then((s) => { if (s) { setSuppliers(s); setSupplierId((cur) => cur || s[0]?.id || '') } })
-  const loadRecent = () => run(() => window.api.stock.recent()).then((r) => r && setRecent(r))
+  const loadRecent = () => run(() => window.api.stock.recent(200)).then((r) => r && setRecent(r))
   useEffect(() => { void loadSuppliers(); void loadRecent() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -76,14 +80,50 @@ export function StockIn({ onNewProduct, canAddProduct, onStickers, back }: { onN
     setLines([]); setBillNo(''); setBillFile(null)
     await loadRecent()
     setMsg({ ok: true, text: `Saved: ${r.qty} pieces added to stock.` })
+    if (!back) setForm(false)
   }
 
   const supplier = suppliers.find((s) => s.id === supplierId)
+
+  if (!form) {
+    const needle = search.trim().toLowerCase()
+    const rows = recent.filter((p) => !needle || `${p.supplier ?? ''} ${p.billNo ?? ''}`.toLowerCase().includes(needle))
+    return (
+      <div className="rpage">
+        {node}
+        <div className="row rbar">
+          <div className="pfield"><Icon name="srch" /><input aria-label="Search bill or party" placeholder="Search bill or party…" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+          <span className="grow" />
+          <button className="btn p" onClick={() => setForm(true)}>+ Add Purchase Bill</button>
+        </div>
+        <div className="card rtable">
+          <table>
+            <thead><tr><th>Date</th><th>Bill No.</th><th>Party Name</th><th className="r">Total</th><th /></tr></thead>
+            <tbody>
+              {rows.length ? rows.map((p) => (
+                <tr key={p.id}>
+                  <td>{fmtDay(p.at)}</td>
+                  <td><b>{p.billNo ?? '—'}</b><div className="muted" style={{ fontSize: 12 }}>{p.qty} pcs</div></td>
+                  <td>{p.supplier ?? 'No supplier'}</td>
+                  <td className="r"><b>{formatRupees(p.total)}</b></td>
+                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    {p.hasBill && <button className="btn sm" onClick={() => void run(() => window.api.stock.openBill(p.id))}>View bill</button>}{' '}
+                    <button className="btn sm" onClick={() => onStickers(p.id)}>Stickers</button>
+                  </td>
+                </tr>
+              )) : <tr><td colSpan={5} className="empty">No purchase bills found</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <>
       <div className="head">
         <h1>Purchase</h1>
+        {!back && <button className="btn sm" onClick={() => setForm(false)}>&larr; Back to purchase bills</button>}
         {canAddProduct ? <button className="btn" onClick={onNewProduct}>+ New product</button> : <span />}
         {back && <button className="btn sm" data-back onClick={back.go}>&larr; Back to {back.label}</button>}
       </div>

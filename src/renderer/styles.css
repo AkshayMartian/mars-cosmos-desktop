@@ -936,3 +936,10 @@ body{font-family:var(--font);font-size:14px}
 .rtable td{padding:12px 14px;border-top:1px solid var(--line)}
 
 .rpage{max-width:1250px;width:100%;margin:0 auto}
+
+.pfield{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:0 12px;height:42px;width:300px;color:var(--muted)}
+.pfield:focus-within{border-color:var(--accent)}
+.pfield input{border:0;outline:0;background:none;flex:1;min-width:0;color:var(--text);height:100%}
+.rtable th.r,.rtable td.r{text-align:right}
+.pfield svg{width:17px;height:17px;flex:none}
+.pfield input{border:0!important;box-shadow:none!important;background:none!important;padding:0!important;height:100%}
