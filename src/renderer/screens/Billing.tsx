@@ -394,7 +394,6 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
               </span>
             </div>
           )}
-          {node}
           {ctx && !ctx.session && skipOpen && <div className="banner bad" role="alert">The day has not been started, so bills cannot be saved. <button className="btn sm" onClick={() => setSkipOpen(false)}>Start the day</button></div>}
           {/* a typed search shows the same product tiles as browsing; item-level matches no tile covers (a serial) stay as a list */}
           {results.length > 0 && !exactBarcode && <div className="bgrid"><BrowseItems cat="" query={q.trim()} onPick={(v) => void add(v, true)} fallback={RESULT_LIST} /></div>}
@@ -429,6 +428,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
               </>}
             </div>
           )}
+          {node && <div className="cmsg">{node}</div>}
           {ctx && ctx.salespeople.length > 1 && (
             <div className="row bsold" style={{ alignItems: 'center' }}>
               <label htmlFor="salesBy" className="sub">Sold by</label>
