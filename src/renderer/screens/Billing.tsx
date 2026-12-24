@@ -8,7 +8,7 @@ import { receiptText /* WHATSAPP-FUTURE: , whatsappText */ } from '@shared/recei
 import type { BillDto, BillingContext, BillLineInput, CustomerDto, HeldBillDto, PayMode, SellableVariant } from '@shared/billing'
 import type { CreditNoteDto } from '@shared/returns'
 import type { AltContext, AltJobDto } from '@shared/alterations'
-import { AltFields, altFormError, billAlteration, emptyAltForm, TagModal, type AltForm } from './AlterationForm'
+import { AltBasics, altFormError, billAlteration, emptyAltForm, TagModal, type AltForm } from './AlterationForm'
 import type { StaffPublic } from '@shared/types'
 import { CustomerForm } from './Customers'
 import { CustomerBox } from '../CustomerBox'
@@ -920,14 +920,14 @@ export function ReceiptModal({ bill, ctx, onNew }: { bill: BillDto; ctx: Billing
 function AltCartModal({ ctx, label, customerName, draft, onClose, onSave, onRemove }: {
   ctx: AltContext; label: string; customerName: string; draft?: AltDraft; onClose: () => void; onSave: (d: AltDraft) => void; onRemove: () => void
 }) {
-  const [form, setForm] = useState<AltForm>(draft?.form ?? emptyAltForm(ctx))
+  const [form, setForm] = useState<AltForm>(draft?.form ?? { ...emptyAltForm(ctx), work: ['Other'] })
   const [mode, setMode] = useState<'bill' | 'pickup'>(draft?.mode ?? 'bill')
   const [err, setErr] = useState('')
   const save = () => { const e = altFormError(form); if (e) return setErr(e); onSave({ form, mode }) }
   return (
-    <Modal title="Alteration" wide onClose={onClose}>
+    <Modal title="New alteration" onClose={onClose}>
       <div className="sub">{label} · {customerName}</div>
-      <AltFields ctx={ctx} value={form} onChange={setForm} />
+      <AltBasics ctx={ctx} value={form} onChange={setForm} idp="ac" />
       {(
         <div className="f"><label>Charge</label>
           <label className="radio-card"><input type="radio" name="alm" checked={mode === 'bill'} onChange={() => setMode('bill')} /><span><b>Add to this bill</b><br /><span className="sub">Customer pays now with the clothes ({ctx.cfg.rate}% GST included)</span></span></label>

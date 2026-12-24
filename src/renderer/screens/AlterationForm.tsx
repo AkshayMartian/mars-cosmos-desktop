@@ -64,6 +64,25 @@ const HINTS: Record<string, string> = {
   Hem: 'e.g. keep original hem', Buttons: 'e.g. replace 3', Other: 'what to do'
 }
 
+/** The simple fields used everywhere: what work is needed, the tailor and the charge (same as the Alterations screen). */
+export function AltBasics({ ctx, value, onChange, idp = 'ab' }: { ctx: AltContext; value: AltForm; onChange: (f: AltForm) => void; idp?: string }) {
+  const needed = value.measures.Other ?? ''
+  return (
+    <>
+      <div className="f"><label htmlFor={idp + '-w'}>Work needed</label>
+        <input id={idp + '-w'} value={needed} placeholder="e.g. Length shorten 1 inch" onChange={(e) => onChange({ ...value, work: ['Other'], measures: { Other: e.target.value } })} /></div>
+      <div className="row an-row">
+        <div className="f"><label htmlFor={idp + '-t'}>Tailor</label>
+          <select id={idp + '-t'} value={value.tailorId} onChange={(e) => onChange({ ...value, tailorId: e.target.value })}>
+            {!ctx.tailors.some((t) => t.active) && <option value="">No tailor yet</option>}
+            {ctx.tailors.filter((t) => t.active).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select></div>
+        <div className="f an-charge"><label htmlFor={idp + '-c'}>Charge ₹</label><input id={idp + '-c'} type="number" min="0" value={value.charge} onChange={(e) => onChange({ ...value, charge: e.target.value })} /></div>
+      </div>
+    </>
+  )
+}
+
 export function AltFields({ ctx, value, onChange }: { ctx: AltContext; value: AltForm; onChange: (f: AltForm) => void }) {
   const set = (p: Partial<AltForm>) => onChange({ ...value, ...p })
   return (

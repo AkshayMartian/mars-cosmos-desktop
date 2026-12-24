@@ -8,7 +8,7 @@ import type { PayMode } from '@shared/billing'
 import type { StaffPublic } from '@shared/types'
 import { cleanMobile } from '@shared/mobile'
 import { MobileHint, Modal, useMsg } from '../ui'
-import { altFormCommon, altFormError, emptyAltForm, TagModal, type AltForm } from './AlterationForm'
+import { AltBasics, altFormCommon, altFormError, emptyAltForm, TagModal, type AltForm } from './AlterationForm'
 import { OpeningModal, ReceiptModal } from './Billing'
 import type { BillDto, BillingContext } from '@shared/billing'
 
@@ -165,8 +165,7 @@ function NewAlteration({ ctx, onClose, onSaved }: { ctx: AltContext; onClose: ()
   const [garment, setGarment] = useState('own')
   const [own, setOwn] = useState('')
   const [form, setForm] = useState<AltForm>(() => ({ ...emptyAltForm(ctx), work: ['Other'] }))
-  const [needed, setNeeded] = useState('')
-  const { run, setMsg, node } = useMsg()
+    const { run, setMsg, node } = useMsg()
 
   useEffect(() => { void window.api.alterations.customerSearch('').then(setPeople, () => setPeople([])) }, [])
 
@@ -182,8 +181,8 @@ function NewAlteration({ ctx, onClose, onSaved }: { ctx: AltContext; onClose: ()
   async function save() {
     if (!cust) return setMsg({ ok: false, text: 'Choose the customer.' })
     if (garment === 'own' && !own.trim()) return setMsg({ ok: false, text: 'Type what the garment is.' })
-    if (!needed.trim()) return setMsg({ ok: false, text: 'Type the work needed.' })
-    const f: AltForm = { ...form, work: ['Other'], measures: { Other: needed.trim() } }
+    if (!(form.measures.Other ?? '').trim()) return setMsg({ ok: false, text: 'Type the work needed.' })
+    const f: AltForm = { ...form, work: ['Other'], measures: { Other: (form.measures.Other ?? '').trim() } }
     const err = altFormError(f)
     if (err) return setMsg({ ok: false, text: err })
     const g = garments.find((x) => x.key === garment)
@@ -207,15 +206,7 @@ function NewAlteration({ ctx, onClose, onSaved }: { ctx: AltContext; onClose: ()
           <option value="own">Customer's own garment</option>
         </select></div>
       {garment === 'own' && cust && <div className="f"><label htmlFor="an-o">What is the garment?</label><input id="an-o" value={own} placeholder="e.g. Grey formal trouser" onChange={(e) => setOwn(e.target.value)} /></div>}
-      <div className="f"><label htmlFor="an-w">Work needed</label><input id="an-w" value={needed} placeholder="e.g. Length shorten 1 inch" onChange={(e) => setNeeded(e.target.value)} /></div>
-      <div className="row an-row">
-        <div className="f"><label htmlFor="an-t">Tailor</label>
-          <select id="an-t" value={form.tailorId} onChange={(e) => setForm({ ...form, tailorId: e.target.value })}>
-            {!ctx.tailors.some((t) => t.active) && <option value="">No tailor yet</option>}
-            {ctx.tailors.filter((t) => t.active).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select></div>
-        <div className="f an-charge"><label htmlFor="an-c2">Charge ₹</label><input id="an-c2" type="number" min="0" value={form.charge} onChange={(e) => setForm({ ...form, charge: e.target.value })} /></div>
-      </div>
+      <AltBasics ctx={ctx} value={form} onChange={setForm} idp="an" />
       <div className="an-foot"><button className="btn p" disabled={!cust} onClick={() => void save()}>Save & print tag</button></div>
     </Modal>
   )
