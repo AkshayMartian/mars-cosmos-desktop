@@ -66,7 +66,7 @@ export function Customers({ user, go }: { user: StaffPublic; go?: (v: MenuId, in
   }
 
   return (
-    <>
+    <div className="rpage">
       {node}
       <div className="cgrid">
         <div className="cside">
@@ -103,7 +103,7 @@ export function Customers({ user, go }: { user: StaffPublic; go?: (v: MenuId, in
           <div className="mfoot"><button className="btn" onClick={() => setDlg(null)}>Keep</button><button className="btn danger" onClick={() => void remove()}>Delete</button></div>
         </Modal>
       )}
-    </>
+    </div>
   )
 }
 

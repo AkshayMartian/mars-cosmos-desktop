@@ -93,7 +93,7 @@ function ProductRow({ p, canEdit, onOpen, onStickers, onPurchase }: { p: Product
   const margin = p.cost !== null && p.cost > 0 && p.mrp > 0 ? Math.round(((p.mrp - p.cost) / p.mrp) * 100) : null
   return (
     <tr className={canEdit ? 'hv click' : 'hv'} onClick={canEdit ? () => onOpen(p.id) : undefined}>
-      <td><span className="th"><Garment kind={p.categoryIcon} colour={p.colours[0]} size={30} /></span><b>{p.name}</b>{(p.internalName || p.brand) && <div className="muted" style={{ fontSize: 12, marginLeft: 48 }}>{p.internalName || p.brand}</div>}</td>
+      <td><div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><span className="th"><Garment kind={p.categoryIcon} colour={p.colours[0]} size={30} /></span><div><b>{p.name}</b>{(p.internalName || p.brand) && <div className="muted" style={{ fontSize: 12 }}>{p.internalName || p.brand}</div>}</div></div></td>
       <td>{p.categoryName}</td>
       {canEdit && <td>{p.cost !== null ? (p.cost === p.costMax ? formatRupees(p.cost) : `${formatRupees(p.cost)} – ${formatRupees(p.costMax!)}`) : '—'}</td>}
       <td><b>{formatRupees(p.mrp)}</b></td>
