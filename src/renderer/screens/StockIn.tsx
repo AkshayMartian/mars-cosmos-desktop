@@ -241,7 +241,7 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
                   {items.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                   <option value="new">+ New item…</option>
                 </select></div>
-              {lines.length > 1 ? <button className="btn sm" style={{ height: 42 }} onClick={() => setLines(lines.filter((_, j) => j !== i))}>Remove</button> : <span />}
+              {lines.length > 1 ? <button className="btn sm" style={{ height: 42 }} onClick={() => setLines(lines.filter((_, j) => j !== i))}>Remove</button> : null}
             </div>
             {l.pid === 'new' && (
               <div className="pgrid3">
@@ -257,7 +257,7 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
             {l.pid && (
               <div className="prow2">
                 <div><label className="pl first">Pieces received per size</label>
-                  <div className="qgrid" style={{ gridTemplateColumns: `repeat(${Math.max(sz.length, 1)},1fr)` }}>
+                  <div className="qgrid" style={{ gridTemplateColumns: `repeat(${Math.max(sz.length, 1)},minmax(0,110px))` }}>
                     {sz.map((s) => <div key={s}>{s}<input className="pin" type="number" min="0" aria-label={`Pieces of size ${s}`} placeholder="0" value={l.qty[s] ?? ''} onChange={(e) => setLine(i, { qty: { ...l.qty, [s]: e.target.value } })} /></div>)}
                   </div></div>
                 <div><label className="pl first">Purchase price ₹ <span className="opt">(optional)</span></label>
