@@ -204,7 +204,6 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
     setCart((c) => c.map((x, j) => (j === i ? { ...x, qty: next, disc: cleanAmountInput(x.disc, (x.v.price * next) / 100) } : x)))
   }
   // a discount is typed without a leading 0 and cannot be more than the line (or the bill) is worth
-  const setLineDisc = (i: number, v: string) => setCart((c) => c.map((l, j) => (j === i ? { ...l, disc: cleanAmountInput(v, (l.v.price * l.qty) / 100) } : l)))
   const remove = (i: number) => {
     const id = cart[i]?.v.id
     if (id && !cart.some((l, j) => j !== i && l.v.id === id)) setAlts((a) => { const { [id]: _gone, ...rest } = a; return rest })
@@ -451,7 +450,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
                   <div className="lnm">
                     <b>{line.v.name}</b>
                     <small title={`${line.v.colour} · ${line.v.size} · ${line.bunch ?? line.v.barcode} · ${line.v.stock} in stock · GST ${l.rate}%`}>
-                      Size {line.v.size} · {formatRupees(line.v.price)} each{line.v.colour ? ` · ${line.v.colour}` : ''}{line.bunch ? ` · bunch of ${line.qty}` : ''}{line.serials ? <> · Serial {line.serials.join(', ')}</> : null}
+                      Size {line.v.size} · {formatRupees(line.v.price)} each{line.bunch ? ` · bunch of ${line.qty}` : ''}{line.serials ? <> · Serial {line.serials.join(', ')}</> : null}
                       {alt && <span className="ctag good"> · ✂ Alteration</span>}
                     </small>
                     {line.v.offer && (
@@ -459,9 +458,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
                         MRP <s>{formatRupees(line.v.mrp)}</s> · Product discount <b>{offerText(line.v.offer)}</b>
                       </small>
                     )}
-                    {disc > 0 && <small className="coffer" aria-label="Item discount">Item discount −{formatRupees(disc)}</small>}
-                    <input className="ldisc" type="text" inputMode="decimal" autoComplete="off" placeholder="Disc ₹" aria-label="Line discount" title="Discount on this item, in ₹" value={line.disc} onChange={(e) => setLineDisc(i, e.target.value)} />
-                  </div>
+                    {disc > 0 && <small className="coffer" aria-label="Item discount">Item discount −{formatRupees(disc)}</small>}                  </div>
                   {line.serials
                     ? <span className="num cqty"><b>× {line.qty}</b></span>
                     : <span className="qty cqty"><button aria-label="Less" onClick={() => setQty(i, -1)}>−</button><span className="num">{line.qty}</span><button aria-label="More" onClick={() => setQty(i, 1)}>+</button></span>}
@@ -522,7 +519,6 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
       {dlg?.t === 'disc' && (
         <Modal title="Discount & coins" onClose={() => setDlg(null)}>
           <div className="f"><label htmlFor="billDisc">Bill discount ₹</label><input id="billDisc" type="text" inputMode="decimal" autoComplete="off" autoFocus placeholder="0" value={billDisc} onChange={(e) => setBillDisc(cleanAmountInput(e.target.value, (base.subtotal - base.lineDisc) / 100))} /></div>
-          <div className="hint">A discount on one item: type it in that item's "Disc ₹" box on the bill.</div>
           {ctx?.coins.on && customer && customer.coins > 0 ? (
             <div className="f"><label htmlFor="coinsUse">Use coins (balance {customer.coins}, this bill up to {maxCoins})</label>
               <div className="row" style={{ alignItems: 'center' }}>
