@@ -16,7 +16,7 @@ const daysAgo = (n: number): Date => { const d = new Date(); d.setHours(0, 0, 0,
 const sameDay = (a: Date, b: Date): boolean => a.toDateString() === b.toDateString()
 
 export function Reports() {
-  const [period, setPeriod] = useState<ReportPeriod>('7')
+  const [period, setPeriod] = useState<ReportPeriod>('today')
   const [sales, setSales] = useState<ReportDto | null>(null)
   const [best, setBest] = useState<ReportDto | null>(null)
   const [staff, setStaff] = useState<ReportDto | null>(null)

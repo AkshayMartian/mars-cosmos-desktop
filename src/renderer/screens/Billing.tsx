@@ -1,3 +1,4 @@
+import { autoPrintOn } from '../autoPrint'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { type CalcLine, calc } from '@shared/calc'
 import { coinPaise, maxCoinsFor } from '@shared/coins'
@@ -884,6 +885,8 @@ function PaidHeader({ bill }: { bill: BillDto }) {
 export function ReceiptModal({ bill, ctx, onNew }: { bill: BillDto; ctx: BillingContext; onNew: () => void }) {
   const [tags, setTags] = useState<{ jobs: AltJobDto[]; actx: AltContext } | null>(null)
   const { run: runP, node: printMsg } = useMsg()
+  // "Print receipt after payment" (Settings): once, as the receipt opens
+  useEffect(() => { if (autoPrintOn()) void runP(() => window.api.print.receipt(bill.id), 'Sent to the receipt printer.') }, []) // eslint-disable-line react-hooks/exhaustive-deps
   async function showTags() {
     try {
       const [jobs, actx] = await Promise.all([window.api.alterations.byBill(bill.id), window.api.alterations.context()])

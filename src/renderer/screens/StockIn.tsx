@@ -138,6 +138,8 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
   async function save(kind: 'save' | 'draft' | 'print') {
     const used = lines.filter((l) => lineQty(l) > 0)
     if (!totals.pcs) return setMsg({ ok: false, text: 'Enter pieces for at least one item.' })
+    const big = used.find((l) => lineQty(l) > 500)
+    if (big && !window.confirm(`${lineQty(big)} pieces on one row. Is that right?`)) return
     for (const l of used) {
       if (!l.pid) return setMsg({ ok: false, text: 'Choose the item for every row.' })
       if (l.pid === 'new' && !l.name.trim()) return setMsg({ ok: false, text: 'Enter the name of the new item.' })

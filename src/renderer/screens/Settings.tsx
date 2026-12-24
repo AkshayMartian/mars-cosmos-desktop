@@ -4,6 +4,7 @@ import { fmtDate, useMsg } from '../ui'
 
 import { StaffModal, blankStaff, type StaffForm } from './SettingsTabs'
 import { useFeature } from '../features'
+import { AUTO_PRINT_KEY } from '../autoPrint'
 import { shopErrors } from '@shared/shopValidation'
 
 
@@ -151,6 +152,7 @@ function DevicesCard({ all, setAll }: { all: AllSettings; setAll: (a: AllSetting
     void window.api.settings.backups().then(setInfo, () => undefined)
   }, [])
   const withCurrent = (cur: string) => (cur && !names.includes(cur) ? [cur, ...names] : names)
+  const [autoPrint, setAutoPrint] = useState(() => localStorage.getItem(AUTO_PRINT_KEY) === '1')
   const saveReceipt = (v: string) => { setReceipt(v); void run(() => window.api.settings.savePrinters({ receipt: v, drawer: all.printers.drawer }), 'Receipt printer saved.').then((p) => p && setAll({ ...all, printers: p })) }
   const saveSticker = (v: string) => { setSticker(v); void run(() => window.api.stickers.savePrefs({ size, printer: v }), 'Sticker printer saved.') }
   const backup = () => { setBusy(true); void run(() => window.api.settings.backupNow(), 'Backup saved on this PC.').then((i) => { setBusy(false); if (i) setInfo(i) }) }
@@ -163,6 +165,9 @@ function DevicesCard({ all, setAll }: { all: AllSettings; setAll: (a: AllSetting
         <select className="fi sel" aria-label="Receipt printer" value={receipt} onChange={(e) => saveReceipt(e.target.value)}>
           <option value="">Not chosen</option>{withCurrent(receipt).map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
+      </Set>
+      <Set title="Print receipt after payment" hint="The bill goes to the receipt printer as soon as it is saved">
+        <Toggle on={autoPrint} label="Print receipt after payment" onClick={() => { const v = !autoPrint; setAutoPrint(v); localStorage.setItem(AUTO_PRINT_KEY, v ? '1' : '0') }} />
       </Set>
       <Set title="Sticker printer" hint="Used for barcode labels">
         <select className="fi sel" aria-label="Sticker printer" value={sticker} onChange={(e) => saveSticker(e.target.value)}>
