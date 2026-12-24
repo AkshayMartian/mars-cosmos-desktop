@@ -33,6 +33,8 @@ function createWindow(): void {
     }
   })
   win.once('ready-to-show', () => win.show())
+  // the design (the prototype) is drawn for a slightly smaller screen scale: text and controls match it at 90%
+  win.webContents.on('did-finish-load', () => win.webContents.setZoomFactor(0.9))
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (externalLinkAllowed(url)) void shell.openExternal(url) // the Google help pages and the shop's Google review link (Settings → Receipt)
     // WHATSAPP-FUTURE: if (url.startsWith('https://wa.me/')) void shell.openExternal(url) // WhatsApp click-to-chat only
