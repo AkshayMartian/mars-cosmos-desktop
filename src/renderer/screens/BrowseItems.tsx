@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useChunk } from '../components/useChunk'
 import { formatRupees } from '@shared/money'
 import type { CategoryDto, ProductDetail, ProductListRow } from '@shared/catalogue'
@@ -6,6 +6,7 @@ import type { SellableVariant } from '@shared/billing'
 import { Garment } from '../components/Garment'
 import { motionOff } from '../appearance'
 import { colourOf } from '../colourDot'
+import { Modal } from '../ui'
 
 /** Billing's left column: All items, then every category. */
 export function Categories({ value, onChange }: { value: string; onChange: (id: string) => void }) {
@@ -70,33 +71,56 @@ function ProductTile({ p, i, onPick }: { p: ProductListRow; i: number; onPick: (
     if (detail && !has(colour)) setColour(p.colours.find((c) => has(c)) ?? colour)
   }, [detail]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function pick(size: string, e: React.MouseEvent<HTMLElement>) {
+  const [open, setOpen] = useState(false)
+  const tileRef = useRef<HTMLDivElement>(null)
+  /** a click on the tile reads the stock and opens the size popup */
+  const openSizes = () => { load(); setOpen(true) }
+
+  async function pick(size: string) {
     const v = variantFor(size)
     if (!v) return
-    const tile = e.currentTarget.closest('.prod')?.querySelector<HTMLElement>('.ph') ?? null // read before the await: the event is gone after it
+    const from = tileRef.current?.querySelector<HTMLElement>('.ph') ?? null
     const [sv] = await window.api.billing.variants([v.id]).catch(() => [])
     if (!sv) return
-    fly(tile)
+    setOpen(false)
+    fly(from)
     onPick(sv)
   }
+  const stockOf = (size: string) => variantFor(size)?.stock ?? 0
 
   return (
-    <div className="card prod lift" style={{ '--i': i } as CSSProperties} onMouseEnter={load} onFocus={load}>
+    <div ref={tileRef} className="card prod lift" role="button" tabIndex={0} style={{ '--i': i } as CSSProperties} onMouseEnter={load} onFocus={load}
+      onClick={openSizes} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSizes() } }}>
       <div className="ph">
         {p.stock <= 3 && <span className="badge">Low</span>}
         {photo ? <img src={photo} alt="" /> : <Garment kind={p.categoryIcon} colour={colour} size={96} />}
-        <div className="szs">
-          {p.sizes.filter((s) => has(colour, s)).map((s) => <button key={s} type="button" disabled={!detail} onClick={(e) => void pick(s, e)}>{s}</button>)}
-        </div>
       </div>
       <div className="nm">{p.name}</div>
       <div className="pr" title={`${p.stock} in stock`}>
         <span className="num">{formatRupees(p.mrp)}</span>
         {/* one dot per colour: a click shows that colour's photo and sizes */}
         <span className="sw" role="group" aria-label="Colour">
-          {p.colours.filter((c) => has(c)).map((c) => <button key={c} type="button" title={c} aria-label={c} aria-pressed={c === colour} style={{ background: colourOf(c) }} onClick={() => setColour(c)} />)}
+          {p.colours.filter((c) => has(c)).map((c) => <button key={c} type="button" title={c} aria-label={c} aria-pressed={c === colour} style={{ background: colourOf(c) }} onClick={(e) => { e.stopPropagation(); setColour(c) }} />)}
         </span>
       </div>
+      {open && (
+        <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><Modal title={p.name} onClose={() => setOpen(false)}>
+          <div className="muted">{formatRupees(p.mrp)} · choose size</div>
+          {p.colours.length > 1 && (
+            <div className="sw szcol" role="group" aria-label="Colour">
+              {p.colours.filter((c) => has(c)).map((c) => <button key={c} type="button" title={c} aria-label={c} aria-pressed={c === colour} style={{ background: colourOf(c) }} onClick={() => setColour(c)} />)}
+              <span className="muted">{colour}</span>
+            </div>
+          )}
+          <div className="szb">
+            {p.sizes.map((z) => (
+              <button key={z} type="button" disabled={!detail || stockOf(z) <= 0} onClick={() => void pick(z)}>
+                {z}<small>{!detail ? '…' : stockOf(z) > 0 ? `${stockOf(z)} in stock` : 'Out'}</small>
+              </button>
+            ))}
+          </div>
+        </Modal></div>
+      )}
     </div>
   )
 }

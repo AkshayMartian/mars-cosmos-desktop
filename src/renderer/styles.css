@@ -833,3 +833,14 @@ body{font-family:var(--font);font-size:14px}
 .billing .prod .pr{grid-column:2;grid-row:2;align-self:start;margin:0;padding:0}
 .billing .prod .szs{grid-column:1/3}
 .billing .prod .badge{top:6px;right:8px;left:auto}
+
+/* billing: size popup */
+.billing .prod{cursor:pointer}
+.szb{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+.szb button{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:14px 4px;font-weight:800;font-size:17px;cursor:pointer;color:var(--text)}
+.szb button small{display:block;font-size:11.5px;color:var(--muted);font-weight:600;margin-top:2px}
+.szb button:hover:not(:disabled){border-color:var(--accent);background:var(--accent-soft)}
+.szb button:disabled{opacity:.4;cursor:not-allowed}
+.szcol{display:flex;align-items:center;gap:8px;margin-top:10px}
+.szcol button{width:20px;height:20px;border-radius:50%;padding:0;border:2px solid var(--card);box-shadow:0 0 0 1px var(--tog-off);cursor:pointer}
+.szcol button[aria-pressed="true"]{box-shadow:0 0 0 2px var(--accent)}
