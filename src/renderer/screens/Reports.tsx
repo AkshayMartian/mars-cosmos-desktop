@@ -55,8 +55,8 @@ export function Reports() {
       <button className="btn" onClick={() => void save('PDF')}><Icon name="print" />Print</button>
     </div>
   )
-  if (failed) return <>{bar}<div className="banner bad">{failed}</div></>
-  if (!sales || !best || !staff || !gst) return <>{bar}{node}<div className="empty">Loading…</div></>
+  if (failed) return <div className="rpage">{bar}<div className="banner bad">{failed}</div></div>
+  if (!sales || !best || !staff || !gst) return <div className="rpage">{bar}{node}<div className="empty">Loading…</div></div>
 
   const net = kpi(sales, 'Net sales')
   const profit = kpi(best, 'Profit (est.)')
@@ -79,7 +79,7 @@ export function Reports() {
   const when = (at: string): string => { const d = new Date(at); return sameDay(d, new Date()) ? d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) }
 
   return (
-    <>
+    <div className="rpage">
       {bar}
       {node}
       <div className="rstats">
@@ -113,6 +113,6 @@ export function Reports() {
           </tbody>
         </table>
       </div>
-    </>
+    </div>
   )
 }
