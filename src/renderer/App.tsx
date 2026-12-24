@@ -41,7 +41,7 @@ const SCREENS: Partial<Record<MenuId, (p: ScreenProps) => ReactElement>> = {
   reports: () => <Reports />,
   settings: () => <Settings />,
   stickers: (p) => <Stickers intent={p.intent} />,
-  stockin: (p) => <StockIn intent={p.intent} canAddProduct={p.user.role === 'owner' || p.user.role === 'manager'} onNewProduct={() => p.go('products', 'new')} {...(p.back ? { back: p.back } : {})} onStickers={(id) => p.go('stickers', 'purchase:' + id)} />,
+  stockin: (p) => <StockIn intent={p.intent} {...(p.back ? { back: p.back } : {})} onStickers={(id) => p.go('stickers', 'purchase:' + id)} />,
   customers: (p) => <Customers user={p.user} go={p.go} />,
   dayend: () => <DayEnd />
 }
@@ -87,7 +87,6 @@ export function App() {
     if (user && !menuFor(user.role, user.menus).some((m) => m.id === v)) return toast('Your role cannot open that screen.')
     setFrom(v === view ? null : view); setIntent(i); setView(v)
   }, [view, user])
-  const [searchNo, setSearchNo] = useState(0) // each top-bar search reloads the screen, even for the same words
   const [clock, setClock] = useState(clockText())
   // "Today" in the top bar (owner and manager): today's net sales and bills, read again on every screen change and after a sale
   const [today, setToday] = useState<{ sales: string; bills: number } | null>(null)
@@ -194,9 +193,7 @@ export function App() {
           active={wizard ? 'settings' : view}
           title={wizard ? 'Set up your shop' : items.find((m) => m.id === view)?.label ?? ''}
           onNav={(id) => { if (wizard) leaveWizard(); go(id) }}
-          onCalc={() => setCalc((v) => !v)}
-          canSearch={items.some((m) => m.id === 'products')}
-          onSearch={(text) => { if (wizard) leaveWizard(); setSearchNo((n) => n + 1); go('products', 'q:' + text) }}
+          onItems={items.some((m) => m.id === 'products') ? () => go('products') : undefined}
           user={{ name: user.name, roleName: user.roleName ?? roleName[user.role] }}
           shop={info?.shopName ?? ''}
           clock={clock}
@@ -206,7 +203,7 @@ export function App() {
           onLock={lock}
           {...(user.role === 'owner' ? { onDeactivate: deactivate } : {})}
         >
-          <div className="work" key={wizard ? 'wizard' : view + (intent ?? '') + searchNo}>
+          <div className="work" key={wizard ? 'wizard' : view + (intent ?? "")}>
             {alerts.filter((a) => !dismissed.includes(a.text)).map((a, i) => (
               <div className="notice" role="status" key={i}>
                 <span>{a.text}</span>

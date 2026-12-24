@@ -9,7 +9,7 @@ import { login } from './auth'
 import { archiveProduct, colourShades, saveColourShade, createCategory, createProduct, deleteCategory, deleteProduct, getProduct, listCategories, listProducts, restoreProduct, setBrandBarcode, setCategoryIcon, updatePrices, updateProduct } from './catalogue'
 import { setCurrent } from './session'
 import { sellableByIds } from './billing'
-import { addBillFile, billFilePath, billImage, createSupplier, listSuppliers, supplierBills, updateSupplier, saveBillBytes, productPurchases, recentPurchases, searchVariants, stockHistory, stockIn, stockLevels } from './stock'
+import { addBillFile, billFilePath, billImage, createSupplier, listSuppliers, supplierBills, updateSupplier, saveBillBytes, productPurchases, recentPurchases, savePurchaseDraft, searchVariants, stockHistory, stockIn, stockLevels } from './stock'
 
 const staffId = (role: string) => (getDb().prepare('SELECT id FROM staff WHERE role=?').get(role) as { id: string }).id
 const as = (role: string) => setCurrent(staffId(role))
@@ -120,6 +120,21 @@ describe('stock in', () => {
     expect(r).toHaveLength(2)
     expect(r[0]).toMatchObject({ supplier: null, billNo: null, qty: 2, total: 120_000 })
     expect(r[1]).toMatchObject({ supplier: 'Om Accessories', billNo: 'OM/1', qty: 4, total: 200_000 })
+  })
+  it('a purchase bill keeps the expense charge, what was paid and what is still due; a draft adds no stock', () => {
+    as('owner')
+    const v = getProduct(createProduct(shirt()).id).variants[0]!
+    as('store')
+    const before = stockLevels('Slim')[0]!.qty
+    stockIn({ supplierId: null, billNo: 'A/1', billDate: '', lines: [{ variantId: v.id, qty: 2, cost: 50_000 }], expense: 5_000, paid: 40_000, notes: 'freight' })
+    stockIn({ supplierId: null, billNo: 'A/2', billDate: '', lines: [{ variantId: v.id, qty: 1, cost: 10_000 }], paid: 999_999 }) // paid more than the total: capped
+    savePurchaseDraft({ supplierId: null, billNo: 'D/1', pcs: 12, items: 2, subtotal: 300_000, expense: 0 })
+    const r = recentPurchases()
+    expect(r.map((x) => x.billNo)).toEqual(['D/1', 'A/2', 'A/1'])
+    expect(r[0]).toMatchObject({ status: 'draft', qty: 12, total: 300_000, due: 300_000 })
+    expect(r[1]).toMatchObject({ status: 'paid', total: 10_000, due: 0 })
+    expect(r[2]).toMatchObject({ status: 'open', total: 105_000, due: 65_000 }) // 2 × 500 + 50 expense, 400 paid
+    expect(stockLevels('Slim')[0]!.qty).toBe(before + 3) // the draft added nothing
   })
   it('a product shows where it was bought: supplier, bill, pieces, newest first; cost only for the owner and manager', () => {
     as('owner')

@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { getDb } from '../db'
 import {
   DUPLICATE_PURCHASE, variantLabel,
-  type MoveRow, type PieceScan, type ProductPurchaseRow, type PurchaseRow, type StockInInput, type StockRow, type SupplierBill, type SupplierDto, type SupplierInput, type VariantSearchRow
+  type MoveRow, type PieceScan, type ProductPurchaseRow, type PurchaseDraftInput, type PurchaseRow, type StockInInput, type StockRow, type SupplierBill, type SupplierDto, type SupplierInput, type VariantSearchRow
 } from '@shared/catalogue'
 import type {
   AdjustInput, AdjustReason, ApprovalInput, CountDto, CountLineDto, MoveFullRow, OutType, StockOutInput
@@ -147,7 +147,7 @@ export function supplierBills(supplierId: string): SupplierBill[] {
   const bills = db
     .prepare(
       `SELECT id AS purchaseId,bill_no AS billNo,bill_date AS billDate,at,total,bill_file AS billFile FROM purchases
-       WHERE supplier_id=? ORDER BY COALESCE(NULLIF(bill_date,''),substr(at,1,10)) DESC, rowid DESC`
+       WHERE supplier_id=? AND status='saved' ORDER BY COALESCE(NULLIF(bill_date,''),substr(at,1,10)) DESC, rowid DESC`
     )
     .all(supplierId) as { purchaseId: string; billNo: string | null; billDate: string | null; at: string; total: number; billFile: string | null }[]
   const lines = db.prepare(
@@ -231,12 +231,14 @@ export function stockIn(input: StockInInput): { purchaseId: string; qty: number 
   const id = randomUUID()
   const at = new Date().toISOString()
   const qty = input.lines.reduce((a, l) => a + l.qty, 0)
-  const total = input.lines.reduce((a, l) => a + l.qty * l.cost, 0)
+  const expense = Math.max(0, Math.round(input.expense ?? 0))
+  const total = input.lines.reduce((a, l) => a + l.qty * l.cost, 0) + expense // the expense charge (freight etc.) is part of the bill
+  const paid = Math.min(total, Math.max(0, Math.round(input.paid ?? 0)))
   const ref = input.billNo.trim() || 'purchase'
 
   db.transaction(() => {
-    db.prepare('INSERT INTO purchases (id,supplier_id,bill_no,bill_date,total,staff_id,at) VALUES (?,?,?,?,?,?,?)').run(
-      id, input.supplierId, input.billNo.trim() || null, input.billDate || null, total, actor.id, at
+    db.prepare('INSERT INTO purchases (id,supplier_id,bill_no,bill_date,total,staff_id,at,due_date,paid,expense,notes) VALUES (?,?,?,?,?,?,?,?,?,?,?)').run(
+      id, input.supplierId, input.billNo.trim() || null, input.billDate || null, total, actor.id, at, input.dueDate || null, paid, expense, input.notes?.trim() || null
     )
     const line = db.prepare('INSERT INTO purchase_lines (purchase_id,variant_id,qty,cost) VALUES (?,?,?,?)')
     const cost = db.prepare('UPDATE variants SET cost=? WHERE id=?')
@@ -267,15 +269,32 @@ export function productPurchases(productId: string, limit = 50): ProductPurchase
   return rows.map((r) => ({ ...r, cost: seeCost ? r.cost : null, hasBill: !!r.hasBill }))
 }
 
+/** Draft: the purchase bill is listed but no stock is added (nothing was received yet, or it is not final). */
+export function savePurchaseDraft(input: PurchaseDraftInput): { purchaseId: string } {
+  const actor = requireRole('owner', 'manager', 'store')
+  const db = getDb()
+  if (!(input.pcs > 0)) throw new Error('Enter pieces for at least one item.')
+  if (input.supplierId && !db.prepare('SELECT 1 FROM suppliers WHERE id=?').get(input.supplierId)) throw new Error('Supplier not found.')
+  const expense = Math.max(0, Math.round(input.expense ?? 0))
+  const total = Math.max(0, Math.round(input.subtotal)) + expense
+  const id = randomUUID()
+  db.prepare("INSERT INTO purchases (id,supplier_id,bill_no,total,staff_id,at,due_date,paid,expense,notes,status,pcs) VALUES (?,?,?,?,?,?,?,?,?,?,'draft',?)").run(
+    id, input.supplierId, input.billNo.trim() || null, total, actor.id, new Date().toISOString(), input.dueDate || null,
+    Math.min(total, Math.max(0, Math.round(input.paid ?? 0))), expense, input.notes?.trim() || null, Math.round(input.pcs)
+  )
+  audit(actor.id, 'purchase_draft', { id, total })
+  return { purchaseId: id }
+}
+
 export function recentPurchases(limit = 5): PurchaseRow[] {
   const rows = getDb()
     .prepare(
-      `SELECT p.id,s.name AS supplier,p.bill_no AS billNo,p.at,p.total,p.bill_file IS NOT NULL AS hasBill,
-              (SELECT COALESCE(SUM(qty),0) FROM purchase_lines WHERE purchase_id=p.id) AS qty
+      `SELECT p.id,s.name AS supplier,p.bill_no AS billNo,p.at,p.total,p.bill_file IS NOT NULL AS hasBill,p.status AS st,p.total-p.paid AS due,
+              CASE WHEN p.status='draft' THEN COALESCE(p.pcs,0) ELSE (SELECT COALESCE(SUM(qty),0) FROM purchase_lines WHERE purchase_id=p.id) END AS qty
        FROM purchases p LEFT JOIN suppliers s ON s.id=p.supplier_id ORDER BY p.at DESC, p.rowid DESC LIMIT ?`
     )
-    .all(limit) as PurchaseRow[]
-  return rows.map((r) => ({ ...r, hasBill: !!r.hasBill }))
+    .all(limit) as (Omit<PurchaseRow, 'status'> & { st: string })[]
+  return rows.map(({ st, ...r }) => ({ ...r, hasBill: !!r.hasBill, status: st === 'draft' ? 'draft' : r.due > 0 ? 'open' : 'paid' }))
 }
 
 /* ---------- stock out ---------- */

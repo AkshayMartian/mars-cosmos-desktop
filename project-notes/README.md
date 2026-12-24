@@ -65,6 +65,7 @@ SQLite, money in integer paise, timestamps ISO-8601 text. Migrations are in `src
 | 17 | `error_log`: the error log (Settings → Help). **No longer used**: the log is kept in locked files in the logs folder; the table is emptied at start |
 | 18 | `variants.active`: 0 = a colour or size removed from a product that already has bills or stock records (hidden from billing, stock and the product, kept for history) |
 | 19 | `staff.phone`: the staff member's own mobile number, printed on the receipt next to "By <name>" so it is never confused with the customer's; '' if not set |
+| 20 | `purchases.due_date`, `paid`, `expense`, `notes`, `status` ('saved' or 'draft'), `pcs`: a purchase bill also records what was paid, an expense charge added to its total, and can be saved as a draft (no stock moved); bills entered before this count as paid |
 
 ## 8. Roles and permissions
 

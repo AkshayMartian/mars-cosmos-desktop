@@ -950,3 +950,33 @@ body{font-family:var(--font);font-size:14px}
 .rtable .btn.g{background:var(--good);color:#fff;border-color:var(--good)}
 .rpage .cgrid{grid-template-columns:340px 1fr}
 .rtable .th{margin-right:0}
+
+/* Purchase Bill form: as in the prototype */
+.pbox{padding:16px 18px;margin-bottom:14px}
+.pl{display:block;font-weight:700;font-size:12.5px;color:var(--muted);margin:12px 0 5px}.pl.first{margin-top:0}.pl .opt{font-weight:500}
+.pin{width:100%;height:42px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:#fff;outline:0}
+.pin:focus{border-color:var(--accent)}.pin:disabled{background:var(--bg);color:var(--muted)}
+.pgrid4{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:14px}
+.pgrid3{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:14px;margin-bottom:14px}
+.pgrid2{display:grid;grid-template-columns:1fr 340px;gap:16px;align-items:start}
+.prow1{display:grid;grid-template-columns:200px 1fr auto;gap:12px;align-items:end;margin-bottom:14px}
+.prow2{display:grid;grid-template-columns:1fr 120px 120px 120px 110px;gap:14px;align-items:start}
+.qgrid{display:grid;gap:8px}.qgrid>div{text-align:center;font-weight:700;color:var(--muted);font-size:12.5px}.qgrid input{margin-top:4px;text-align:center;padding:0}
+.pnote{font-size:12px;margin-top:4px;min-height:16px}
+.pbig{font-size:20px;font-weight:800;height:42px;display:flex;align-items:center;justify-content:flex-end}
+.prow2>div:nth-child(4) .pbig{justify-content:flex-start;font-weight:800}
+.psum{display:flex;align-items:center;justify-content:space-between;padding:13px 0;border-top:1px solid var(--line)}.psum:first-child{border-top:0}
+.ptotal{display:flex;align-items:center;justify-content:space-between;background:var(--accent);color:#fff;border-radius:10px;padding:12px 14px;margin-top:8px}.ptotal b{font-size:20px}
+.pfoot{padding:14px 18px;display:flex;align-items:center;gap:12px;margin-top:16px;position:sticky;bottom:0}
+.pdd{position:absolute;left:0;right:0;top:72px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px rgba(20,30,60,.16);z-index:8;max-height:260px;overflow:auto;padding:4px}
+.pdd .pr{display:flex;align-items:center;padding:9px 10px;border-radius:8px;cursor:pointer;font-weight:600}.pdd .pr:hover{background:var(--accent-soft)}.pdd .pr span{flex:1}.pdd .pr small{color:var(--muted);font-weight:500}
+.pdd .pen{border:0;background:none;color:var(--muted);font-size:16px;padding:2px 6px;border-radius:6px;cursor:pointer}.pdd .pen:hover{color:var(--accent)}
+.pdd .addnew{width:calc(100% - 8px);margin:6px 4px 4px;height:40px;justify-content:center}
+.card.pfoot{display:flex!important;flex-direction:row!important;flex-wrap:wrap}
+
+/* alerts bell (prototype header) */
+.bellb{position:relative}
+.belldot{position:absolute;top:6px;right:7px;width:8px;height:8px;border-radius:50%;background:var(--bad);border:2px solid #fff}
+.alertlist{list-style:none;margin:0 0 12px;padding:0;max-height:50vh;overflow:auto}
+.alertlist li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.alertlist b.bad{color:var(--bad)}

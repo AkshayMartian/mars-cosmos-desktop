@@ -1,208 +1,307 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatRupees, toPaise } from '@shared/money'
-import { DUPLICATE_PURCHASE, type PurchaseRow, type SupplierDto, type VariantSearchRow } from '@shared/catalogue'
-import { BillFileField, fmtDay, num, useMsg, useScanFocus, type BillFile } from '../ui'
+import { DUPLICATE_PURCHASE, type CategoryDto, type ProductListRow, type PurchaseRow, type SupplierDto } from '@shared/catalogue'
+import { fmtDay, num, useMsg } from '../ui'
 import { SupplierModal } from './SupplierModal'
-import { SupplierDetails } from '../components/SupplierDetails'
 import { Icon } from '../components/Icon'
 
-interface Line { v: VariantSearchRow; qty: string; cost: string; bunch?: string }
+/** One row of the purchase bill: an item of a category and the pieces received per size, with its purchase and sales price. */
+interface Line {
+  catId: string
+  /** the item: a product id, 'new' (made when the bill is saved), or '' (none chosen yet) */
+  pid: string
+  colour: string
+  name: string       // new item: its name
+  sizesText: string  // new item: "S, M, L"
+  qty: Record<string, string>
+  cost: string       // ₹
+  sell: string       // ₹
+}
+const blankLine = (catId = ''): Line => ({ catId, pid: '', colour: '', name: '', sizesText: 'S, M, L, XL', qty: {}, cost: '', sell: '' })
 const today = (): string => {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
+const sizesOf = (text: string): string[] => [...new Set(text.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean))]
+const rupees = (p: number): string => String(p / 100)
 
-export function StockIn({ intent, onNewProduct, canAddProduct, onStickers, back }: { intent?: string; onNewProduct: () => void; canAddProduct: boolean; onStickers: (purchaseId: string) => void; back?: { label: string; go: () => void } }) {
-  const [suppliers, setSuppliers] = useState<SupplierDto[]>([])
-  const [supplierId, setSupplierId] = useState('')
-  const [billNo, setBillNo] = useState('')
-  const [billDate, setBillDate] = useState(today())
-  const [billFile, setBillFile] = useState<BillFile | null>(null)
-  const [q, setQ] = useState('')
-  const [results, setResults] = useState<VariantSearchRow[]>([])
-  const [lines, setLines] = useState<Line[]>([])
-  const [recent, setRecent] = useState<PurchaseRow[]>([])
-  // the list of purchase bills first (as in the prototype); "Add Purchase Bill" opens the form. Coming from another screen to add stock opens the form.
+/** Purchase Bill: the list of bills first; "Add Purchase Bill" opens the form (items by category, pieces per size, payment). */
+export function StockIn({ intent, onStickers, back }: { intent?: string; onStickers: (purchaseId: string) => void; back?: { label: string; go: () => void } }) {
   const [form, setForm] = useState(!!back || intent === 'form')
+  const [recent, setRecent] = useState<PurchaseRow[]>([])
   const [search, setSearch] = useState('')
-  const [dlg, setDlg] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const scan = useRef<HTMLInputElement>(null)
-  useScanFocus(scan)
   const { run, setMsg, node } = useMsg()
-
-  const loadSuppliers = () => run(() => window.api.stock.suppliers()).then((s) => { if (s) { setSuppliers(s); setSupplierId((cur) => cur || s[0]?.id || '') } })
   const loadRecent = () => run(() => window.api.stock.recent(200)).then((r) => r && setRecent(r))
-  useEffect(() => { void loadSuppliers(); void loadRecent() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { void loadRecent() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    if (!q.trim()) return setResults([])
-    let stale = false
-    void window.api.stock.search(q).then((r) => { if (!stale) setResults(r) }, () => undefined)
-    return () => { stale = true }
-  }, [q])
-
-  function add(v: VariantSearchRow) {
-    setLines((ls) => {
-      const i = ls.findIndex((l) => l.v.id === v.id)
-      if (i >= 0) return ls.map((l, j) => (j === i ? { ...l, qty: String(num(l.qty) + 1) } : l))
-      return [...ls, { v, qty: '1', cost: String(v.cost / 100) }]
-    })
-    setQ(''); setResults([])
-    scan.current?.focus()
-  }
-
-  /** Enter looks the text up again itself, so a fast scanner never adds an out-of-date result. */
-  async function scanEnter() {
-    const found = await run(() => window.api.stock.search(q))
-    if (!found) return
-    // one match (a scan) is added at once; several stay listed to be picked
-    if (found.length === 1) add(found[0]!)
-    else if (found.length > 1) setResults(found)
-    else if (q.trim()) { setMsg({ ok: false, text: `No item found for "${q.trim()}". New product? Use "+ New product".` }); setQ("") }
-  }
-
-  const pieces = lines.reduce((a, l) => a + num(l.qty), 0)
-  const value = lines.reduce((a, l) => a + num(l.qty) * toPaise(l.cost), 0)
-
-  async function save() {
-    setBusy(true)
-    const input = { supplierId: supplierId || null, billNo, billDate, billFile: billFile?.file ?? null, lines: lines.map((l) => ({ variantId: l.v.id, qty: num(l.qty), cost: toPaise(l.cost), ...(num(l.bunch ?? '') >= 2 ? { bunchSize: Math.floor(num(l.bunch ?? '')) } : {}) })) }
-    // the same supplier bill number again: ask before saving it twice
-    const r = await run(async () => {
-      try { return await window.api.stock.in(input) } catch (e) {
-        if (e instanceof Error && e.message.startsWith(DUPLICATE_PURCHASE) && window.confirm(`${e.message} Save it again anyway?`)) return window.api.stock.in({ ...input, allowDuplicate: true })
-        throw e
-      }
-    })
-    setBusy(false)
-    if (!r) return
-    setLines([]); setBillNo(''); setBillFile(null)
-    await loadRecent()
-    setMsg({ ok: true, text: `Saved: ${r.qty} pieces added to stock.` })
-    if (!back) setForm(false)
-  }
-
-  const supplier = suppliers.find((s) => s.id === supplierId)
-
-  if (!form) {
-    const needle = search.trim().toLowerCase()
-    const rows = recent.filter((p) => !needle || `${p.supplier ?? ''} ${p.billNo ?? ''}`.toLowerCase().includes(needle))
+  if (form) {
     return (
-      <div className="rpage">
-        {node}
-        <div className="row rbar">
-          <div className="pfield"><Icon name="srch" /><input aria-label="Search bill or party" placeholder="Search bill or party…" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
-          <span className="grow" />
-          <button className="btn p" onClick={() => setForm(true)}>+ Add Purchase Bill</button>
-        </div>
-        <div className="card rtable">
-          <table>
-            <thead><tr><th>Date</th><th>Bill No.</th><th>Party Name</th><th className="r">Total</th><th /></tr></thead>
-            <tbody>
-              {rows.length ? rows.map((p) => (
-                <tr key={p.id}>
-                  <td>{fmtDay(p.at)}</td>
-                  <td><b>{p.billNo ?? '—'}</b><div className="muted" style={{ fontSize: 12 }}>{p.qty} pcs</div></td>
-                  <td>{p.supplier ?? 'No supplier'}</td>
-                  <td className="r"><b>{formatRupees(p.total)}</b></td>
-                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                    {p.hasBill && <button className="btn sm" onClick={() => void run(() => window.api.stock.openBill(p.id))}>View bill</button>}{' '}
-                    <button className="btn sm" onClick={() => onStickers(p.id)}>Stickers</button>
-                  </td>
-                </tr>
-              )) : <tr><td colSpan={5} className="empty">No purchase bills found</td></tr>}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <PurchaseForm
+        onCancel={() => { if (back) back.go(); else setForm(false) }}
+        onSaved={(text, purchaseId) => {
+          void loadRecent()
+          if (purchaseId) return onStickers(purchaseId)
+          setMsg({ ok: true, text })
+          if (back) back.go(); else setForm(false)
+        }}
+      />
     )
   }
 
+  const needle = search.trim().toLowerCase()
+  const rows = recent.filter((p) => !needle || `${p.supplier ?? ''} ${p.billNo ?? ''}`.toLowerCase().includes(needle))
   return (
-    <>
-      <div className="head">
-        <h1>Purchase</h1>
-        {!back && <button className="btn sm" onClick={() => setForm(false)}>&larr; Back to purchase bills</button>}
-        {canAddProduct ? <button className="btn" onClick={onNewProduct}>+ New product</button> : <span />}
-        {back && <button className="btn sm" data-back onClick={back.go}>&larr; Back to {back.label}</button>}
+    <div className="rpage">
+      {node}
+      <div className="row rbar">
+        <div className="pfield"><Icon name="srch" /><input aria-label="Search bill or party" placeholder="Search bill or party…" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+        <span className="grow" />
+        <button className="btn p" onClick={() => setForm(true)}><Icon name="plus" />Add Purchase Bill</button>
+      </div>
+      <div className="card rtable">
+        <table>
+          <thead><tr><th>Date</th><th>Bill No.</th><th>Party Name</th><th>Status</th><th className="r">Total</th><th className="r">Due Amount</th></tr></thead>
+          <tbody>
+            {rows.length ? rows.map((p) => (
+              <tr key={p.id} className="hv">
+                <td>{fmtDay(p.at)}</td>
+                <td><b>{p.billNo ?? '—'}</b><div className="muted" style={{ fontSize: 12 }}>{p.qty} pcs</div></td>
+                <td>{p.supplier ?? 'Cash purchase'}</td>
+                <td><span className={`chip ${p.status === 'paid' ? 'good' : p.status === 'draft' ? '' : 'warn'}`}>{p.status === 'paid' ? 'Paid' : p.status === 'draft' ? 'Draft' : 'Open'}</span></td>
+                <td className="r"><b>{formatRupees(p.total)}</b></td>
+                <td className="r">{formatRupees(p.due)}</td>
+              </tr>
+            )) : <tr><td colSpan={6} className="empty">No purchase bills found</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (text: string, stickersFor?: string) => void }) {
+  const [suppliers, setSuppliers] = useState<SupplierDto[]>([])
+  const [cats, setCats] = useState<CategoryDto[]>([])
+  const [products, setProducts] = useState<ProductListRow[]>([])
+  const [party, setParty] = useState<SupplierDto | null>(null)
+  const [partyText, setPartyText] = useState('')
+  const [partyOpen, setPartyOpen] = useState(false)
+  const [supDlg, setSupDlg] = useState<{ editing?: SupplierDto } | null>(null)
+  const [billNo, setBillNo] = useState('')
+  const [dueDate, setDueDate] = useState('')
+  const [lines, setLines] = useState<Line[]>([])
+  const [paid, setPaid] = useState('')
+  const [expense, setExpense] = useState('')
+  const [notes, setNotes] = useState('')
+  const [busy, setBusy] = useState(false)
+  const partyBox = useRef<HTMLDivElement>(null)
+  const { run, setMsg, node } = useMsg()
+
+  const loadSuppliers = () => run(() => window.api.stock.suppliers()).then((s) => s && setSuppliers(s))
+  useEffect(() => {
+    void loadSuppliers()
+    void run(() => window.api.catalogue.categories()).then((c) => { if (c) { setCats(c); setLines((ls) => (ls.length ? ls : [blankLine(c[0]?.id)])) } })
+    void run(() => window.api.catalogue.products('', '', false)).then((p) => p && setProducts(p))
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const f = (e: MouseEvent) => { if (!partyBox.current?.contains(e.target as Node)) setPartyOpen(false) }
+    window.addEventListener('mousedown', f)
+    return () => window.removeEventListener('mousedown', f)
+  }, [])
+
+  const prodOf = (l: Line) => products.find((p) => p.id === l.pid) ?? null
+  const sizesFor = (l: Line): string[] => (l.pid === 'new' ? sizesOf(l.sizesText) : prodOf(l)?.sizes ?? [])
+  const lineQty = (l: Line): number => sizesFor(l).reduce((a, s) => a + num(l.qty[s] ?? ''), 0)
+  const totals = useMemo(() => {
+    const pcs = lines.reduce((a, l) => a + lineQty(l), 0)
+    const sub = lines.reduce((a, l) => a + lineQty(l) * toPaise(l.cost), 0)
+    return { pcs, sub, total: sub + toPaise(expense) }
+  }, [lines, expense, products]) // eslint-disable-line react-hooks/exhaustive-deps
+  const balance = Math.max(0, totals.total - toPaise(paid))
+
+  const setLine = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)))
+  const chooseItem = (i: number, pid: string) => {
+    const p = products.find((x) => x.id === pid)
+    setLine(i, pid === 'new'
+      ? { pid, colour: '', name: '', qty: {}, cost: '', sell: '' }
+      : { pid, colour: p?.colours[0] ?? '', qty: {}, cost: p?.cost != null ? rupees(p.cost) : '', sell: p ? rupees(p.mrp) : '' })
+  }
+  const partyMatches = suppliers.filter((s) => !partyText.trim() || s.name.toLowerCase().includes(partyText.toLowerCase()) || (s.mobile ?? '').includes(partyText))
+  const note = (l: Line): { cost: string; sell: React.ReactNode } => {
+    const p = prodOf(l)
+    const cost = p?.cost != null && toPaise(l.cost) > 0 && toPaise(l.cost) !== p.cost ? `Last cost ${formatRupees(p.cost)}` : ''
+    const below = toPaise(l.sell) > 0 && toPaise(l.cost) > 0 && toPaise(l.sell) <= toPaise(l.cost)
+    const sell = below ? <span style={{ color: 'var(--bad)' }}>Below cost!</span> : p && toPaise(l.sell) > 0 && toPaise(l.sell) !== p.mrp ? `Was ${formatRupees(p.mrp)}` : ''
+    return { cost, sell }
+  }
+
+  async function save(kind: 'save' | 'draft' | 'print') {
+    const used = lines.filter((l) => lineQty(l) > 0)
+    if (!totals.pcs) return setMsg({ ok: false, text: 'Enter pieces for at least one item.' })
+    for (const l of used) {
+      if (!l.pid) return setMsg({ ok: false, text: 'Choose the item for every row.' })
+      if (l.pid === 'new' && !l.name.trim()) return setMsg({ ok: false, text: 'Enter the name of the new item.' })
+      if (l.pid === 'new' && !(toPaise(l.sell) > 0)) return setMsg({ ok: false, text: 'Enter the sales price for the new item.' })
+    }
+    const base = { supplierId: party?.id ?? null, billNo, dueDate, paid: toPaise(paid), expense: toPaise(expense), notes }
+    setBusy(true)
+    try {
+      if (kind === 'draft') {
+        const r = await run(() => window.api.stock.draft({ ...base, pcs: totals.pcs, items: used.length, subtotal: totals.sub }))
+        if (r) onSaved('Saved as draft.')
+        return
+      }
+      // the stock lines: an existing item's size and colour, or a new item made now
+      const out: { variantId: string; qty: number; cost: number }[] = []
+      const priced: { variantId: string; sell: number; cost: number }[] = []
+      for (const l of used) {
+        let pid = l.pid
+        if (pid === 'new') {
+          const cat = cats.find((c) => c.id === l.catId)
+          const made = await run(() => window.api.catalogue.create({ name: l.name.trim(), brand: '', categoryId: l.catId, mrp: toPaise(l.sell), salePrice: toPaise(l.sell), cost: toPaise(l.cost), sizes: sizesOf(l.sizesText), colours: [l.colour.trim() || 'Plain'], opening: {} }))
+          if (!made) throw new Error(`Could not add ${l.name.trim()}${cat ? ` to ${cat.name}` : ''}.`)
+          pid = made.id
+        }
+        const detail = await window.api.catalogue.product(pid)
+        const colour = l.pid === 'new' ? (l.colour.trim() || 'Plain') : l.colour
+        for (const s of sizesFor(l)) {
+          const n = num(l.qty[s] ?? '')
+          if (n <= 0) continue
+          const v = detail.variants.find((x) => x.size === s && (x.colour === colour || !colour))
+          if (!v) throw new Error(`${detail.name}: size ${s} does not exist${colour ? ` in ${colour}` : ''}. Add it to the item first.`)
+          out.push({ variantId: v.id, qty: n, cost: toPaise(l.cost) })
+          if (toPaise(l.sell) > 0 && toPaise(l.sell) !== v.mrp) priced.push({ variantId: v.id, sell: toPaise(l.sell), cost: toPaise(l.cost) })
+        }
+      }
+      const input = { ...base, billDate: today(), lines: out }
+      // the same supplier bill number again: ask before saving it twice
+      const r = await run(async () => {
+        try { return await window.api.stock.in(input) } catch (e) {
+          if (e instanceof Error && e.message.startsWith(DUPLICATE_PURCHASE) && window.confirm(`${e.message} Save it again anyway?`)) return window.api.stock.in({ ...input, allowDuplicate: true })
+          throw e
+        }
+      })
+      if (!r) return
+      for (const p of priced) await window.api.catalogue.prices(p.variantId, p.sell, p.sell, p.cost).catch(() => undefined)
+      onSaved(`${r.qty} pcs added to stock. Purchase saved.`, kind === 'print' ? r.purchaseId : undefined)
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof Error ? e.message : 'Could not save.' })
+    } finally { setBusy(false) }
+  }
+
+  return (
+    <div className="rpage" style={{ maxWidth: 1020 }}>
+      <div className="row rbar">
+        <button className="btn sm" onClick={onCancel}>‹ Back</button>
+        <h2 style={{ fontSize: 19, margin: 0 }}>Create Purchase Bill</h2>
       </div>
       {node}
-      {dlg && <SupplierModal onClose={() => setDlg(false)} onSaved={async (s) => { setDlg(false); await loadSuppliers(); setSupplierId(s.id); setMsg({ ok: true, text: 'Supplier added.' }) }} />}
-      <div className="cols">
-        <div className="panel">
-          <div className="row">
-            <div className="f">
-              <label htmlFor="pi-s">Supplier</label>
-              <select id="pi-s" value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
-                <option value="">— none —</option>
-                {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-            </div>
-            <button className="btn" onClick={() => setDlg(true)}>+ Supplier</button>
-            <div className="f"><label htmlFor="pi-b">Supplier bill no</label><input id="pi-b" value={billNo} onChange={(e) => setBillNo(e.target.value)} /></div>
-            <div className="f"><label htmlFor="pi-d">Bill date</label><input id="pi-d" type="date" value={billDate} onChange={(e) => setBillDate(e.target.value)} /></div>
-            <BillFileField value={billFile} onChange={setBillFile} onError={(text) => setMsg({ ok: false, text })} />
-          </div>
-          {supplier && <SupplierDetails s={supplier} />}
-          <div className="f">
-            <label htmlFor="piq">Scan or search item</label>
-            <input id="piq" placeholder="Scan a sticker, or type name, category, colour…" ref={scan} onFocus={(e) => e.target.select()} className="big" autoComplete="off" autoFocus value={q} onChange={(e) => setQ(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void scanEnter() } }} />
-          </div>
-          {results.length > 0 && (
-            <div className="results">
-              {results.map((v) => (
-                <button key={v.id} onClick={() => add(v)}><span>{v.label}</span><span className="sub num">{v.barcode} · stock {v.stock}</span></button>
-              ))}
-            </div>
-          )}
-          {lines.length ? (
-            <div className="tw">
-              <table>
-                <thead><tr><th>Item</th><th className="r">In stock</th><th>Qty</th><th>Bunch of</th><th>Cost ₹</th><th /></tr></thead>
-                <tbody>
-                  {lines.map((l, i) => (
-                    <tr key={l.v.id}>
-                      <td>{l.v.label}<div className="sub mono">{l.v.barcode}</div></td>
-                      <td className="r num">{l.v.stock}</td>
-                      <td><input type="number" min="1" aria-label="Quantity" value={l.qty} onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, qty: e.target.value } : x)))} /></td>
-                      <td>
-                        <input type="number" min="2" max="500" placeholder="single" aria-label="Pieces per bunch" value={l.bunch ?? ''} onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, bunch: e.target.value } : x)))} />
-                        {num(l.bunch ?? '') >= 2 && <div className="sub">{Math.floor(num(l.qty) / Math.floor(num(l.bunch ?? '')))} bunch(es) + {num(l.qty) % Math.floor(num(l.bunch ?? ''))} single</div>}
-                      </td>
-                      <td><input type="number" min="0" aria-label="Cost" value={l.cost} onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, cost: e.target.value } : x)))} /></td>
-                      <td><button className="btn sm" aria-label="Remove" onClick={() => setLines(lines.filter((_, j) => j !== i))}>✕</button></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : <div className="empty">Scan or search items to add them.</div>}
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div className="panel">
-            <div className="tot">
-              <span>Lines</span><span className="num">{lines.length}</span>
-              <span>Pieces</span><span className="num">{pieces}</span>
-              <span className="g">Cost value</span><span className="g">{formatRupees(value)}</span>
-            </div>
-            <button className="btn p lg block" disabled={!pieces || busy} onClick={() => void save()}>Save stock in</button>
-          </div>
-          <div className="panel">
-            <h2>Recent purchases</h2>
-            {recent.length ? recent.map((p) => (
-              <div key={p.id} className="row" style={{ justifyContent: 'space-between' }}>
-                <span>{p.supplier ?? 'No supplier'} · {p.billNo ?? '—'}<br /><span className="sub">{fmtDay(p.at)} · {p.qty} pcs</span></span>
-                <span className="row" style={{ flexWrap: 'nowrap' }}>
-                  {p.hasBill && <button className="btn sm" onClick={() => void run(() => window.api.stock.openBill(p.id))}>View bill</button>}
-                  <button className="btn sm" onClick={() => onStickers(p.id)}>Stickers</button>
-                </span>
+      {supDlg && <SupplierModal {...(supDlg.editing ? { editing: supDlg.editing } : {})} onClose={() => setSupDlg(null)}
+        onSaved={async (s) => { setSupDlg(null); await loadSuppliers(); setParty(s); setPartyText(s.name); setPartyOpen(false) }} />}
+
+      <div className="card pbox">
+        <div className="pgrid4">
+          <div style={{ position: 'relative' }} ref={partyBox}>
+            <label className="pl first">Party Name <span className="opt">(optional)</span></label>
+            <input className="pin" autoComplete="off" placeholder="Choose party or leave empty" value={partyText}
+              onFocus={() => setPartyOpen(true)} onChange={(e) => { setPartyText(e.target.value); setParty(null); setPartyOpen(true) }} />
+            {partyOpen && (
+              <div className="pdd">
+                {partyMatches.map((s) => (
+                  <div key={s.id} className="pr" onClick={() => { setParty(s); setPartyText(s.name); setPartyOpen(false) }}>
+                    <span>{s.name}{s.mobile ? <small> [{s.mobile}]</small> : null}</span>
+                    <button className="pen" title="Edit party" aria-label={`Edit ${s.name}`} onClick={(e) => { e.stopPropagation(); setSupDlg({ editing: s }) }}>✎</button>
+                  </div>
+                ))}
+                <button className="btn p addnew" onClick={() => setSupDlg({})}><Icon name="plus" />Add New</button>
               </div>
-            )) : <div className="hint">None yet.</div>}
+            )}
           </div>
+          <div><label className="pl first">Bill No. <span className="opt">(optional)</span></label><input className="pin" placeholder="Supplier bill number" value={billNo} onChange={(e) => setBillNo(e.target.value)} /></div>
+          <div><label className="pl first">Date</label><input className="pin" value={new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })} disabled /></div>
+          <div><label className="pl first">Due Date</label><input className="pin" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} /></div>
         </div>
       </div>
-    </>
+
+      {lines.map((l, i) => {
+        const items = products.filter((p) => p.categoryId === l.catId)
+        const p = prodOf(l)
+        const sz = sizesFor(l)
+        const n = lineQty(l)
+        const profit = toPaise(l.sell) - toPaise(l.cost)
+        const nt = note(l)
+        return (
+          <div className="card pbox" key={i}>
+            <div className="prow1">
+              <div><label className="pl first">Category</label>
+                <select className="pin" aria-label="Category" value={l.catId} onChange={(e) => setLine(i, { ...blankLine(e.target.value) })}>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+              <div><label className="pl first">Item</label>
+                <select className="pin" aria-label="Item" value={l.pid} onChange={(e) => chooseItem(i, e.target.value)}>
+                  <option value="">Choose item…</option>
+                  {items.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                  <option value="new">+ New item…</option>
+                </select></div>
+              {lines.length > 1 ? <button className="btn sm" style={{ height: 42 }} onClick={() => setLines(lines.filter((_, j) => j !== i))}>Remove</button> : <span />}
+            </div>
+            {l.pid === 'new' && (
+              <div className="pgrid3">
+                <div><label className="pl first">New item name</label><input className="pin" placeholder="e.g. Striped Polo" value={l.name} onChange={(e) => setLine(i, { name: e.target.value })} /></div>
+                <div><label className="pl first">Sizes</label><input className="pin" placeholder="S, M, L, XL" value={l.sizesText} onChange={(e) => setLine(i, { sizesText: e.target.value, qty: {} })} /></div>
+                <div><label className="pl first">Colour <span className="opt">(optional)</span></label><input className="pin" placeholder="e.g. Blue" value={l.colour} onChange={(e) => setLine(i, { colour: e.target.value })} /></div>
+              </div>
+            )}
+            {p && p.colours.filter(Boolean).length > 1 && (
+              <div style={{ maxWidth: 240, marginBottom: 12 }}><label className="pl first">Colour</label>
+                <select className="pin" aria-label="Colour" value={l.colour} onChange={(e) => setLine(i, { colour: e.target.value })}>{p.colours.map((c) => <option key={c} value={c}>{c}</option>)}</select></div>
+            )}
+            {l.pid && (
+              <div className="prow2">
+                <div><label className="pl first">Pieces received per size</label>
+                  <div className="qgrid" style={{ gridTemplateColumns: `repeat(${Math.max(sz.length, 1)},1fr)` }}>
+                    {sz.map((s) => <div key={s}>{s}<input className="pin" type="number" min="0" aria-label={`Pieces of size ${s}`} placeholder="0" value={l.qty[s] ?? ''} onChange={(e) => setLine(i, { qty: { ...l.qty, [s]: e.target.value } })} /></div>)}
+                  </div></div>
+                <div><label className="pl first">Purchase price ₹ <span className="opt">(optional)</span></label>
+                  <input className="pin" type="number" min="0" placeholder="Cost" value={l.cost} onChange={(e) => setLine(i, { cost: e.target.value })} />
+                  <div className="muted pnote">{nt.cost}</div></div>
+                <div><label className="pl first">Sales Price ₹</label>
+                  <input className="pin" type="number" min="0" placeholder="MRP" value={l.sell} onChange={(e) => setLine(i, { sell: e.target.value })} />
+                  <div className="muted pnote">{nt.sell}</div></div>
+                <div><label className="pl first">Profit / pc</label>
+                  <div className="pbig" style={{ fontSize: 14 }}>{toPaise(l.cost) > 0 && toPaise(l.sell) > 0 ? `${formatRupees(profit)} · ${Math.round((profit / toPaise(l.sell)) * 100)}%` : '—'}</div></div>
+                <div style={{ textAlign: 'right' }}><label className="pl first">Total</label>
+                  <div className="pbig">{formatRupees(n * toPaise(l.cost))}</div><span className="muted">{n} pcs</span></div>
+              </div>
+            )}
+          </div>
+        )
+      })}
+      <div className="row rbar"><button className="btn" onClick={() => setLines([...lines, blankLine(cats[0]?.id)])}><Icon name="plus" />Add Row</button></div>
+
+      <div className="pgrid2">
+        <div className="card pbox">
+          <h3 style={{ margin: '0 0 10px', fontSize: 16 }}>Payment Details</h3>
+          <div style={{ display: 'flex', gap: 24, alignItems: 'flex-end' }}>
+            <div style={{ flex: 1 }}><label className="pl first">Total Paid ₹</label><input className="pin" type="number" min="0" placeholder="0" value={paid} onChange={(e) => setPaid(e.target.value)} /></div>
+            <div><span className="muted">Balance Amount</span><div className="pbig" style={{ color: 'var(--bad)' }}>{formatRupees(balance)}</div></div>
+          </div>
+          <label className="pl">Notes</label>
+          <textarea className="pin" rows={2} placeholder="Notes here…" style={{ height: 'auto', padding: '10px 12px', resize: 'vertical' }} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </div>
+        <div className="card pbox">
+          <div className="psum"><span>Subtotal</span><b>{formatRupees(totals.sub)}</b></div>
+          <div className="psum"><span>Expense Charge</span><input className="pin" type="number" min="0" placeholder="0" style={{ width: 110, textAlign: 'right' }} value={expense} onChange={(e) => setExpense(e.target.value)} /></div>
+          <div className="ptotal"><span>Total</span><b>{formatRupees(totals.total)}</b></div>
+          <div className="muted" style={{ marginTop: 8, fontSize: 12.5 }}>Total pieces: <b>{totals.pcs}</b></div>
+        </div>
+      </div>
+
+      <div className="card pfoot">
+        <span className="grow" />
+        <button className="btn" disabled={busy} onClick={onCancel}>Cancel</button>
+        <button className="btn" disabled={busy} onClick={() => void save('draft')}>Save Draft</button>
+        <button className="btn p" disabled={busy} onClick={() => void save('save')}>Save</button>
+        <button className="btn p" disabled={busy} onClick={() => void save('print')}>Save & Print</button>
+      </div>
+    </div>
   )
 }

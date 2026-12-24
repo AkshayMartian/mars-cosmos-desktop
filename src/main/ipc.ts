@@ -227,6 +227,7 @@ export function registerIpc(): void {
   })
   h('stock:in', stock.stockIn)
   h('stock:recent', stock.recentPurchases)
+  h('stock:draft', stock.savePurchaseDraft)
   h('stock:productPurchases', stock.productPurchases)
   h('stock:out', stock.stockOut)
   h('stock:adjust', stock.adjustStock)

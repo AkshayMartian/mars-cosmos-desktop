@@ -4,6 +4,7 @@ import { menuParent } from '@shared/types'
 import { Icon, MENU_ICON } from '../components/Icon'
 import { initials } from '../components/Parts'
 import { Modal } from '../ui'
+import { AlertsBell } from '../components/AlertsBell'
 import { BAR_SLOT } from '../components/TopTabs'
 
 export interface NavItem { id: MenuId; label: string; key?: string; group: number }
@@ -14,10 +15,7 @@ export function Shell(props: {
   active: MenuId | null
   title: string
   onNav: (id: MenuId) => void
-  /** the calculator button in the top bar (F8 does the same) */
-  onCalc: () => void
-  onSearch: (q: string) => void
-  canSearch: boolean
+  onItems?: () => void
   user: { name: string; roleName: string }
   shop: string
   clock: string
@@ -40,7 +38,6 @@ export function Shell(props: {
   const [drawer, setDrawer] = useState(false)
   const [menu, setMenu] = useState(false)
   const [askOff, setAskOff] = useState(false)
-  const [q, setQ] = useState('')
   const prof = useRef<HTMLDivElement>(null)
 
   // the menu drawer: Esc closes it; the guided tour opens it while it points at a menu item
@@ -100,17 +97,9 @@ export function Shell(props: {
               <button className="btn p" data-tour="menu-billing" title="New bill (F1)" onClick={props.onNewBill}><Icon name="plus" />New bill</button>
             </div>
           )}
-          {props.canSearch && (
-            // always open; the magnifying glass (or Enter) shows the matching products in the Products list
-            <form className="search topsearch" role="search" onSubmit={(e) => { e.preventDefault(); props.onSearch(q.trim()); setQ('') }}>
-              <input placeholder="Search products…" aria-label="Search products" value={q} onChange={(e) => setQ(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Escape') setQ('') }} />
-              <button type="submit" title="Search products" aria-label="Show matching products"><Icon name="srch" /></button>
-            </form>
-          )}
           <div className="ibtns">
             {ids.includes('dayend') && <button className="ib" title="Day end" aria-label="Day end" onClick={() => props.onNav('dayend')}><Icon name="moon" /></button>}
-            <button className="ib" data-tour="calc" title="Calculator (F8)" aria-label="Calculator" onClick={props.onCalc}><Icon name="calc" /></button>
+            <AlertsBell onItems={props.onItems} />
           </div>
           <div className="prof" ref={prof} data-tour="lock" role="button" tabIndex={0} aria-haspopup="menu" aria-expanded={menu}
             onClick={() => setMenu((v) => !v)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMenu((v) => !v) } }}>

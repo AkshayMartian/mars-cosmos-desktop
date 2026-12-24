@@ -68,7 +68,7 @@ export function lastPurchaseItems(purchaseId?: string): StickerItem[] {
   const db = getDb()
   const last = (purchaseId
     ? db.prepare('SELECT id FROM purchases WHERE id=?').get(purchaseId)
-    : db.prepare('SELECT id FROM purchases ORDER BY at DESC, rowid DESC LIMIT 1').get()) as { id: string } | undefined
+    : db.prepare("SELECT id FROM purchases WHERE status='saved' ORDER BY at DESC, rowid DESC LIMIT 1").get()) as { id: string } | undefined
   if (!last) return []
   const rows = db.prepare(`${BASE},pl.qty AS qty FROM purchase_lines pl JOIN variants v ON v.id=pl.variant_id JOIN products p ON p.id=v.product_id WHERE pl.purchase_id=? ORDER BY p.name,v.rowid`).all(last.id) as Row[]
   const shop = shopName()

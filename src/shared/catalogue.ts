@@ -163,6 +163,25 @@ export interface StockInInput {
   billFile?: string | null
   /** the same supplier bill number was already entered: save anyway (the owner confirmed) */
   allowDuplicate?: boolean
+  /** due date (YYYY-MM-DD), what was paid so far, the expense charge (freight etc.) added to the total, and notes: all optional */
+  dueDate?: string
+  paid?: Paise
+  expense?: Paise
+  notes?: string
+}
+
+/** A purchase bill saved as a draft: nothing is added to stock; it is only listed. */
+export interface PurchaseDraftInput {
+  supplierId: string | null
+  billNo: string
+  dueDate?: string
+  paid?: Paise
+  expense?: Paise
+  notes?: string
+  /** pieces and items entered, and the total of the lines (without the expense) */
+  pcs: number
+  items: number
+  subtotal: Paise
 }
 
 /** Start of the refusal when a supplier bill number was entered before; the screen asks "save anyway?" */
@@ -191,6 +210,10 @@ export interface PurchaseRow {
   at: string
   qty: number
   total: Paise
+  /** still to pay the supplier */
+  due: Paise
+  /** a draft added no stock */
+  status: 'paid' | 'open' | 'draft'
 }
 
 /** The photo of one colour of a product (all sizes of that colour share it). */

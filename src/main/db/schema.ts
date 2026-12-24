@@ -348,5 +348,18 @@ ALTER TABLE variants ADD COLUMN active INTEGER NOT NULL DEFAULT 1;
     sql: /* sql */ `
 ALTER TABLE staff ADD COLUMN phone TEXT NOT NULL DEFAULT '';
 `
+  },
+  {
+    // a purchase bill also records what was paid, an expense charge, the due date, notes, and can be saved as a draft (no stock moved)
+    version: 20,
+    sql: /* sql */ `
+ALTER TABLE purchases ADD COLUMN due_date TEXT;
+ALTER TABLE purchases ADD COLUMN paid INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE purchases ADD COLUMN expense INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE purchases ADD COLUMN notes TEXT;
+ALTER TABLE purchases ADD COLUMN status TEXT NOT NULL DEFAULT 'saved' CHECK (status IN ('saved','draft'));
+ALTER TABLE purchases ADD COLUMN pcs INTEGER;   -- drafts only: the pieces entered (a draft has no lines)
+UPDATE purchases SET paid=total;                -- bills entered before this were paid
+`
   }
 ]

@@ -106,7 +106,8 @@ IPC result `{ ok:true, data }` / `{ ok:false, error:"message" }`.
 | cashier | `You are not allowed to do this.` |
 
 - **Tables written:** `purchases`, `purchase_lines`, `variants` (`cost`), `stock_moves` (type `purchase`), `audit_log` (`stock_in`). **Side effects:** none (no printing yet).
-- **Steps:** validate every line → one transaction: purchase header (total = Σ qty × cost) → for each line: purchase line, update cost, stock move → audit. A bad line anywhere = **nothing saved**.
+- **Optional input:** `dueDate`, `paid` (paise, at most the total), `expense` (paise: freight etc., added to the total), `notes`. Total = Σ qty × cost + expense; the bill is *Paid* when total − paid is 0, else *Open*.
+- **Steps:** validate every line → one transaction: purchase header (total = Σ qty × cost + expense) → for each line: purchase line, update cost, stock move → audit. A bad line anywhere = **nothing saved**.
 - **Example:** supplier Shree Textiles, bill ST/2190, 6 × ₹800 + 6 × ₹800 → 12 pieces, total ₹9,600 (`960000` paise); stock +6 on each item; each item's cost becomes `80000`.
 
 ### `window.api.stock.productPurchases(productId)` · `stock:productPurchases`
@@ -114,8 +115,13 @@ IPC result `{ ok:true, data }` / `{ ok:false, error:"message" }`.
 - **Response:** `[{ "at":"2026-11-12T11:30:00.000Z","supplier":"Shree Textiles","billNo":"ST/2190","colour":"Blue","size":"M","qty":6,"cost":80000 }]` (newest first, at most 50; supplier/billNo can be `null`).
 - **Query:** `purchase_lines` joined to `purchases`, `variants`, `suppliers` for the product's variants.
 
-### `window.api.stock.recent()` · `stock:recent`
-- **Roles:** no check · **Response:** `[{ "id":"7a30…","supplier":"Shree Textiles","billNo":"ST/2190","at":"2026-11-12T11:30:00.000Z","qty":12,"total":960000 }]` (last 5, newest first; supplier/billNo can be `null`).
+### `window.api.stock.draft(input)` · `stock:draft`
+- **Called from:** Purchase Bill → Save Draft · **Roles:** owner, manager, store.
+- **Request:** `{ supplierId, billNo, dueDate?, paid?, expense?, notes?, pcs, items, subtotal }` (money in paise). **Response:** `{ "purchaseId":"…" }`.
+- Saves a purchase row with `status='draft'`: it is listed (status *Draft*) but adds **no** stock and has no lines. Needs pieces above zero.
+
+### `window.api.stock.recent(limit?)` · `stock:recent`
+- **Roles:** no check · **Response:** `[{ "id":"7a30…","supplier":"Shree Textiles","billNo":"ST/2190","at":"2026-11-12T11:30:00.000Z","qty":12,"total":960000,"due":0,"status":"paid" }]` (newest first, `limit` default 5; supplier/billNo can be `null`; `status` is `paid`, `open` (still to pay) or `draft`).
 - **Query:** `SELECT p.id,s.name AS supplier,p.bill_no AS billNo,p.at,p.total,(SELECT COALESCE(SUM(qty),0) FROM purchase_lines WHERE purchase_id=p.id) AS qty FROM purchases p LEFT JOIN suppliers s ON s.id=p.supplier_id ORDER BY p.at DESC, p.rowid DESC LIMIT ?`
 
 ## 5. Database

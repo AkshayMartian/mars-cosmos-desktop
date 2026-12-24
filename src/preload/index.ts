@@ -17,7 +17,7 @@ import type {
 } from '@shared/billing'
 import type {
   CategoryDto, ImportPreview, ImportResult, MoveRow, NewCategoryInput, NewProductInput, PieceScan, ProductPhotoDto, ProductDetail, ProductListRow, ProductPurchaseRow, PurchaseRow,
-  StockInInput, StockRow, SupplierBill, SupplierDto, SupplierInput, VariantSearchRow
+  PurchaseDraftInput, StockInInput, StockRow, SupplierBill, SupplierDto, SupplierInput, VariantSearchRow
 } from '@shared/catalogue'
 
 /** Unwraps the main process's {ok,data|error}; failures become thrown Errors with a readable message. */
@@ -208,6 +208,7 @@ const api = {
     billImage: (purchaseId: string) => call<string | null>('stock:billImage', purchaseId),
     addBillFile: (purchaseId: string, file: string) => call<void>('stock:addBillFile', purchaseId, file),
     in: (input: StockInInput) => call<{ purchaseId: string; qty: number }>('stock:in', input),
+    draft: (input: PurchaseDraftInput) => call<{ purchaseId: string }>('stock:draft', input),
     recent: (limit?: number) => call<PurchaseRow[]>('stock:recent', limit),
     productPurchases: (productId: string) => call<ProductPurchaseRow[]>('stock:productPurchases', productId),
     out: (input: StockOutInput) => call<{ id: string; qty: number }>('stock:out', input),
