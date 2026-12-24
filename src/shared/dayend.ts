@@ -12,6 +12,11 @@ export interface DayEndSummary {
   cashOut: Paise
   /** number of completed sale bills today */
   salesCount: number
+  /** value of those bills, the pieces sold, and what came in by UPI and by card */
+  sales: Paise
+  pieces: number
+  upiIn: Paise
+  cardIn: Paise
   expenses: { id: string; note: string; amount: Paise; at: string; staff: string | null }[]
   expensesTotal: Paise
   /** opening + cash in - cash out - expenses */

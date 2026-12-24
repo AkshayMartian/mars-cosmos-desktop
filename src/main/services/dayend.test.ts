@@ -45,6 +45,8 @@ describe('the day-end figures', () => {
     addExpense(5_000, 'Tea')
     const s = daySummary()
     expect(s).toMatchObject({ opening: 200_000, cashIn: 199_900, cashOut: 0, salesCount: 3, expensesTotal: 5_000 })
+    expect(s).toMatchObject({ pieces: 3, upiIn: 149_900, cardIn: 99_900 })
+    expect(s.sales).toBeGreaterThan(0)
     expect(s.expected).toBe(200_000 + 199_900 - 5_000)
     expect(s.session).toMatchObject({ counter: 'C1', openedBy: 'Cashier' })
     expect(s.expenses).toMatchObject([{ note: 'Tea', amount: 5_000, staff: 'Cashier' }])

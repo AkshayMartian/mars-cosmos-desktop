@@ -5,9 +5,8 @@ import { fmtDay, Modal, useMsg } from '../ui'
 import { OpeningModal } from './Billing'
 
 const signed = (p: number): string => `${p >= 0 ? '+' : ''}${formatRupees(p)}`
-const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`
 
-export function DayEnd() {
+export function DayEnd({ go }: { go?: (view: 'billing') => void }) {
   const [s, setS] = useState<DayEndSummary | null>(null)
   const [counted, setCounted] = useState('')
   const [amount, setAmount] = useState('')
@@ -61,12 +60,6 @@ export function DayEnd() {
 
   return (
     <>
-      <div className="head">
-        <div>
-          <h1>Day end</h1>
-          <div className="sub">{fmtDay(s.session.openedAt)} · Counter {s.session.counter} · opened by {s.session.openedBy}</div>
-        </div>
-      </div>
       {node}
       {confirm && (
         <Modal title="Close the day?" onClose={() => setConfirm(false)}>
@@ -79,36 +72,45 @@ export function DayEnd() {
           <div className="mfoot"><button className="btn" onClick={() => setConfirm(false)}>Keep the day open</button><button className="btn p" autoFocus onClick={() => void close()}>Close day</button></div>
         </Modal>
       )}
-      <div className="cols">
-        <div className="panel">
+      <div className="card eod">
+        <div className="sub eod-sub">{fmtDay(s.session.openedAt)} · Counter {s.session.counter} · opened by {s.session.openedBy}</div>
+        <div className="eod-stats">
+          <div><span>Bills</span><b>{s.salesCount}</b></div>
+          <div><span>Sales</span><b>{formatRupees(s.sales)}</b></div>
+          <div><span>Pieces</span><b>{s.pieces}</b></div>
+        </div>
+        <table className="eod-modes"><tbody>
+          <tr><td>Cash</td><td className="num"><b>{formatRupees(s.cashIn - s.cashOut)}</b></td></tr>
+          <tr><td>UPI</td><td className="num"><b>{formatRupees(s.upiIn)}</b></td></tr>
+          <tr><td>Card</td><td className="num"><b>{formatRupees(s.cardIn)}</b></td></tr>
+        </tbody></table>
+        <div className="eod-drawer">
           <div className="tot">
             <span>Opening cash</span><span className="num">{formatRupees(s.opening)}</span>
-            <span>Cash received ({plural(s.salesCount, 'bill')})</span><span className="num">{formatRupees(s.cashIn)}</span>
-            <span>Cash refunds</span><span className="num">−{formatRupees(s.cashOut)}</span>
             <span>Expenses</span><span className="num">−{formatRupees(s.expensesTotal)}</span>
             <span className="g">Expected in drawer</span><span className="g">{formatRupees(s.expected)}</span>
           </div>
-          <h2>Expenses</h2>
-          {s.expenses.length
-            ? s.expenses.map((e) => <div key={e.id} className="row" style={{ justifyContent: 'space-between' }}><span>{e.note}</span><span className="num">{formatRupees(e.amount)}</span></div>)
-            : <div className="hint">None today.</div>}
-          <div className="row">
-            <div className="f"><label htmlFor="ex-a">Amount ₹</label><input id="ex-a" type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void addExpense()} /></div>
-            <div className="f"><label htmlFor="ex-n">For</label><input id="ex-n" placeholder="Tea, courier…" value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void addExpense()} /></div>
-            <button className="btn" onClick={() => void addExpense()}>Add expense</button>
-          </div>
-        </div>
-        <div className="panel">
+          <details className="eod-exp">
+            <summary>Expenses today ({s.expenses.length}) · add one</summary>
+            {s.expenses.map((e) => <div key={e.id} className="row" style={{ justifyContent: 'space-between' }}><span>{e.note}</span><span className="num">{formatRupees(e.amount)}</span></div>)}
+            <div className="row">
+              <div className="f"><label htmlFor="ex-a">Amount ₹</label><input id="ex-a" type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void addExpense()} /></div>
+              <div className="f"><label htmlFor="ex-n">For</label><input id="ex-n" placeholder="Tea, courier…" value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void addExpense()} /></div>
+              <button className="btn" onClick={() => void addExpense()}>Add expense</button>
+            </div>
+          </details>
           <div className="f">
             <label htmlFor="cc">Counted cash ₹</label>
-            <input id="cc" className="big" type="number" min="0" autoFocus value={counted} onChange={(e) => setCounted(e.target.value)} />
+            <input id="cc" className="pin" type="number" min="0" value={counted} onChange={(e) => setCounted(e.target.value)} />
           </div>
-          {hasCount && (
-            <div className="tot"><span>Difference</span><b className="num" style={{ color: diff < 0 ? 'var(--bad)' : 'var(--good)' }}>{signed(diff)}</b></div>
-          )}
-          <button className="btn p lg block" disabled={!hasCount || busy} onClick={() => setConfirm(true)}>Close day</button>
-          <div className="hint">Closing also runs the backup. A closed day cannot be changed.</div>
+          {hasCount && <div className="tot"><span>Difference</span><b className="num" style={{ color: diff < 0 ? 'var(--bad)' : 'var(--good)' }}>{signed(diff)}</b></div>}
         </div>
+        <div className="eod-foot">
+          {go && <button className="btn" onClick={() => go('billing')}>Continue billing</button>}
+          <span className="grow" />
+          <button className="btn p" disabled={!hasCount || busy} onClick={() => setConfirm(true)}>Finish day &amp; backup</button>
+        </div>
+        <div className="hint">Closing also runs the backup. A closed day cannot be changed.</div>
       </div>
     </>
   )

@@ -19,17 +19,20 @@ function totals(sessionId: string, opening: number) {
     )
     .get(sessionId) as { cin: number; cout: number }
   const count = db.prepare("SELECT COUNT(*) AS n FROM bills WHERE session_id=? AND type='sale' AND status='completed'").get(sessionId) as { n: number }
+  const sale = db.prepare("SELECT COALESCE(SUM(grand),0) AS sales FROM bills WHERE session_id=? AND type='sale' AND status='completed'").get(sessionId) as { sales: number }
+  const pcs = db.prepare("SELECT COALESCE(SUM(l.qty),0) AS n FROM bill_lines l JOIN bills b ON b.id=l.bill_id WHERE b.session_id=? AND b.type='sale' AND b.status='completed'").get(sessionId) as { n: number }
+  const other = (mode: string): number => (db.prepare("SELECT COALESCE(SUM(p.amount),0) AS a FROM payments p JOIN bills b ON b.id=p.bill_id WHERE COALESCE(p.session_id,b.session_id)=? AND b.status='completed' AND p.mode=?").get(sessionId, mode) as { a: number }).a
   const expenses = db
     .prepare('SELECT e.id,e.note,e.amount,e.at,s.name AS staff FROM expenses e LEFT JOIN staff s ON s.id=e.staff_id WHERE e.session_id=? ORDER BY e.at, e.rowid')
     .all(sessionId) as DayEndSummary['expenses']
   const expensesTotal = expenses.reduce((a, e) => a + e.amount, 0)
-  return { cashIn: cash.cin, cashOut: cash.cout, salesCount: count.n, expenses, expensesTotal, expected: opening + cash.cin - cash.cout - expensesTotal }
+  return { cashIn: cash.cin, cashOut: cash.cout, salesCount: count.n, sales: sale.sales, pieces: pcs.n, upiIn: other('upi'), cardIn: other('card'), expenses, expensesTotal, expected: opening + cash.cin - cash.cout - expensesTotal }
 }
 
 export function daySummary(): DayEndSummary {
   requireRole(...WHO)
   const s = openSessionRow()
-  if (!s) return { session: null, opening: 0, cashIn: 0, cashOut: 0, salesCount: 0, expenses: [], expensesTotal: 0, expected: 0 }
+  if (!s) return { session: null, opening: 0, cashIn: 0, cashOut: 0, salesCount: 0, sales: 0, pieces: 0, upiIn: 0, cardIn: 0, expenses: [], expensesTotal: 0, expected: 0 }
   const row = getDb()
     .prepare('SELECT d.id,d.date,d.counter,d.opened_at AS openedAt,COALESCE(u.name,\'\') AS openedBy FROM day_sessions d LEFT JOIN staff u ON u.id=d.opened_by WHERE d.id=?')
     .get(s.id) as NonNullable<DayEndSummary['session']>

@@ -51,14 +51,15 @@ IPC result `{ ok:true, data }` / `{ ok:false, error:"message" }`. Roles for all:
 - **Response (day open):**
 ```json
 { "session":{ "id":"6e1d…","date":"2026-11-12","counter":"C1","openedAt":"2026-11-12T08:55:01.120Z","openedBy":"Owner" },
-  "opening":200000,"cashIn":149900,"cashOut":0,"salesCount":1,
+  "opening":200000,"cashIn":149900,"cashOut":0,"salesCount":1,"sales":149900,"pieces":1,"upiIn":0,"cardIn":0,
   "expenses":[{ "id":"41b7…","note":"Tea","amount":5000,"at":"2026-11-12T11:02:44.000Z","staff":"Cashier" }],
   "expensesTotal":5000,"expected":344900 }
 ```
-- **Response (no open day):** `{ "session":null,"opening":0,"cashIn":0,"cashOut":0,"salesCount":0,"expenses":[],"expensesTotal":0,"expected":0 }`
+- **Response (no open day):** `{ "session":null,"opening":0,"cashIn":0,"cashOut":0,"salesCount":0,"sales":0,"pieces":0,"upiIn":0,"cardIn":0,"expenses":[],"expensesTotal":0,"expected":0 }`
 - **Errors:** role errors only.
 - **Tables read:** `day_sessions, staff, payments, bills, expenses`.
 - **Query (cash):** `SELECT COALESCE(SUM(CASE WHEN p.amount>0 THEN p.amount END),0) AS cin, COALESCE(-SUM(CASE WHEN p.amount<0 THEN p.amount END),0) AS cout FROM payments p JOIN bills b ON b.id=p.bill_id WHERE b.session_id=? AND b.status='completed' AND p.mode='cash'`; sales count: `SELECT COUNT(*) FROM bills WHERE session_id=? AND type='sale' AND status='completed'`.
+- **Also:** `sales` = sum of `bills.grand` of today's completed sales, `pieces` = sum of `bill_lines.qty` of those bills, `upiIn` / `cardIn` = net `payments.amount` by mode `upi` / `card`. They only feed the figures on the Day end screen; the expected cash does not use them.
 - **Example:** opening ₹2,000, one cash sale ₹1,499, expense ₹50 → expected `200000 + 149900 − 0 − 5000 = 344900` (₹3,449).
 
 ### `window.api.day.addExpense(amount, note)` · `day:addExpense`

@@ -46,7 +46,7 @@ const SCREENS: Partial<Record<MenuId, (p: ScreenProps) => ReactElement>> = {
   stickers: (p) => <Stickers intent={p.intent} />,
   stockin: (p) => <StockIn intent={p.intent} {...(p.back ? { back: p.back } : {})} onStickers={(id) => p.labels({ purchase: id })} />,
   customers: (p) => <Customers user={p.user} go={p.go} />,
-  dayend: () => <DayEnd />
+  dayend: (p) => <DayEnd go={p.go} />
 }
 
 /** The screen when the plan includes the feature, else the "not in your plan" card. */
