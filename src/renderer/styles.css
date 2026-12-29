@@ -1066,3 +1066,5 @@ body{font-family:var(--font);font-size:14px}
 
 .prow1:has(>.btn){grid-template-columns:200px 1fr auto}
 .prow1:has(>.btn+.btn){grid-template-columns:200px 1fr auto auto}
+
+.an-row{grid-template-columns:1fr 1.1fr 110px!important}

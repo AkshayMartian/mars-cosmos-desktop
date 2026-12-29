@@ -77,6 +77,7 @@ export function AltBasics({ ctx, value, onChange, idp = 'ab' }: { ctx: AltContex
             {!ctx.tailors.some((t) => t.active) && <option value="">No tailor yet</option>}
             {ctx.tailors.filter((t) => t.active).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select></div>
+        <div className="f an-due"><label htmlFor={idp + '-d'}>Ready by</label><input id={idp + '-d'} type="datetime-local" min={toLocalInput(new Date())} value={value.due} onChange={(e) => onChange({ ...value, due: e.target.value })} /></div>
         <div className="f an-charge"><label htmlFor={idp + '-c'}>Charge ₹</label><input id={idp + '-c'} type="number" min="0" value={value.charge} onChange={(e) => onChange({ ...value, charge: e.target.value })} /></div>
       </div>
     </>
