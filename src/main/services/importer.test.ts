@@ -74,7 +74,7 @@ describe('excel import', () => {
     ])
     const p = await previewFile(file)
     expect(p.rows.map((r) => r.error)).toEqual([
-      null, null, 'Size missing', 'Same size and colour appears twice',
+      null, null, 'Size missing', 'Same size appears twice',
       'Unknown category "Nope"', 'Product already exists', 'Pieces must be a whole number'
     ])
     expect(p.goodRows).toBe(2)

@@ -91,7 +91,7 @@ export async function previewFile(path: string): Promise<ImportPreview> {
     else if (cells['Cost'] && !(cost >= 0)) error = 'Purchase price is not a number'
     else if (!Number.isInteger(qty) || qty < 0) error = 'Pieces must be a whole number'
     else if (cells['Internal name']!.length > 60) error = 'Internal name can be at most 60 characters'
-    else if (seen.has(dupKey)) error = 'Same size and colour appears twice'
+    else if (seen.has(dupKey)) error = 'Same size appears twice'
     else {
       if (!existing.has(key)) existing.set(key, productNameTaken(name))
       if (existing.get(key)) error = 'Product already exists'
