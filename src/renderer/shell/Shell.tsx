@@ -4,7 +4,6 @@ import { menuParent } from '@shared/types'
 import { Icon, MENU_ICON } from '../components/Icon'
 import { initials } from '../components/Parts'
 import { Modal } from '../ui'
-import { AlertsBell } from '../components/AlertsBell'
 import { BAR_SLOT } from '../components/TopTabs'
 
 export interface NavItem { id: MenuId; label: string; key?: string; group: number }
@@ -15,7 +14,6 @@ export function Shell(props: {
   active: MenuId | null
   title: string
   onNav: (id: MenuId) => void
-  onItems?: () => void
   /** the calculator button in the top bar (F8 does the same) */
   onCalc?: () => void
   user: { name: string; roleName: string }
@@ -102,7 +100,6 @@ export function Shell(props: {
           <div className="ibtns">
             {props.onCalc && <button className="ib" title="Calculator (F8)" aria-label="Calculator" onClick={props.onCalc}><Icon name="calc" /></button>}
             {ids.includes('dayend') && <button className="ib" title="Day end" aria-label="Day end" onClick={() => props.onNav('dayend')}><Icon name="moon" /></button>}
-            <AlertsBell onItems={props.onItems} />
           </div>
           <div className="prof" ref={prof} data-tour="lock" role="button" tabIndex={0} aria-haspopup="menu" aria-expanded={menu}
             onClick={() => setMenu((v) => !v)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMenu((v) => !v) } }}>
