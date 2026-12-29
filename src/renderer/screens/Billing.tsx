@@ -438,7 +438,6 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
               {miss && !customer && <span>No customer with this number. Tap + to add.</span>}
               {customer && <>
                 {ctx?.coins.on && <span>{customer.coins} coins</span>}
-                {customer.due > 0 && <span className="chip bad">Unpaid {formatRupees(customer.due)}</span>}
                 {sizesText(customer.sizes) && <span aria-label="Usual sizes">{sizesText(customer.sizes)}</span>}
                 {customer.gstin && <span>GSTIN {customer.gstin} (business bill)</span>}
                 {notes.length > 0 && <span>Credit notes: <b>{formatRupees(notes.reduce((a, n) => a + n.balance, 0))}</b></span>}
