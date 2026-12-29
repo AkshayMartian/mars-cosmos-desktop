@@ -59,6 +59,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
   const [q, setQ] = useState('')
   const [results, setResults] = useState<SellableVariant[]>([])
   const [mobile, setMobile] = useState(saved?.mobile ?? '')
+  const [mobRes, setMobRes] = useState<CustomerListRow[]>([])
   const [customer, setCustomer] = useState<CustomerDto | null>(saved?.customer ?? null)
   const [miss, setMiss] = useState(false)
   const [nameQ, setNameQ] = useState('')
@@ -104,6 +105,14 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
     const h = window.setTimeout(() => { void window.api.customers.list(t).then((r) => { if (!stale) setNameRes(r.slice(0, 6)) }, () => undefined) }, 180)
     return () => { stale = true; window.clearTimeout(h) }
   }, [nameQ])
+
+  // typing part of a mobile number (3 to 9 digits) lists the customers whose number matches
+  useEffect(() => {
+    if (customer || mobile.length < 3 || mobile.length >= 10) { setMobRes([]); return }
+    let stale = false
+    const h = window.setTimeout(() => { void window.api.customers.list(mobile).then((r) => { if (!stale) setMobRes(r.slice(0, 6)) }, () => undefined) }, 180)
+    return () => { stale = true; window.clearTimeout(h) }
+  }, [mobile, customer])
 
   const loadCtx = useCallback(() => run(() => window.api.billing.context()).then((c) => c && setCtx(c)), [run])
   const loadHeld = useCallback(() => window.api.billing.held().then((h) => setHeldCount(h.length), () => undefined), [])
@@ -403,8 +412,15 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
 
         <div className="card cart" data-cart>
           <div className="crow2">
-            <input className="cin" inputMode="numeric" maxLength={10} placeholder="Mobile number" aria-label="Customer mobile number" autoComplete="off" value={customer ? customer.mobile : mobile}
-              onChange={(e) => { if (customer) dropCustomer(); const d = e.target.value.replace(/\D/g, '').slice(0, 10); setMobile(d); setMiss(false); if (d.length === 10) void findCustomer(d) }} />
+            <div className="cnw">
+              <input className="cin" inputMode="numeric" maxLength={10} placeholder="Mobile number" aria-label="Customer mobile number" autoComplete="off" value={customer ? customer.mobile : mobile}
+                onChange={(e) => { if (customer) dropCustomer(); const d = e.target.value.replace(/\D/g, '').slice(0, 10); setMobile(d); setMiss(false); if (d.length === 10) void findCustomer(d) }} />
+              {!customer && mobRes.length > 0 && (
+                <div className="cdd" role="listbox">
+                  {mobRes.map((x) => <button key={x.id} type="button" role="option" onClick={() => { setMobRes([]); setMobile(x.mobile); void findCustomer(x.mobile) }}>{x.name}<small>{x.mobile}</small></button>)}
+                </div>
+              )}
+            </div>
             <div className="cnw">
               <input className="cin" placeholder="Customer name" aria-label="Customer name" autoComplete="off" value={customer ? customer.name : nameQ}
                 onChange={(e) => { if (customer) dropCustomer(); setNameQ(e.target.value) }} />
