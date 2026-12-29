@@ -7,6 +7,7 @@ import { Garment } from '../components/Garment'
 import { Icon } from '../components/Icon'
 import { useMsg } from '../ui'
 import { EditProduct, NewProduct } from './ProductForm'
+import { ImportModal } from './ImportModal'
 
 type Mode = { k: 'list' } | { k: 'new' } | { k: 'edit'; id: string }
 
@@ -39,9 +40,12 @@ function ProductList({ search = '', canEdit, notice, onOpen, onStickers, onPurch
   const [rows, setRows] = useState<ProductListRow[]>([])
   const [q, setQ] = useState(search)
   const [show, setShow] = useState<Show>('all')
+  const [importing, setImporting] = useState(false)
+  const [imported, setImported] = useState<string | null>(null)
+  const [tick, setTick] = useState(0)
   const { run, node } = useMsg()
 
-  useEffect(() => { let stale = false; void run(() => window.api.catalogue.products(q, '', false)).then((r) => { if (r && !stale) setRows(r) }); return () => { stale = true } }, [q, run])
+  useEffect(() => { let stale = false; void run(() => window.api.catalogue.products(q, '', false)).then((r) => { if (r && !stale) setRows(r) }); return () => { stale = true } }, [q, run, tick])
 
   const isLow = (v: ProductListRow['variants'][number]) => v.stock > 0 && v.stock <= v.minStock
   const shownRows = rows.filter((p) => show === 'low' ? p.variants.some(isLow) : show === 'out' ? p.variants.some((v) => v.stock <= 0) : true)
@@ -54,7 +58,7 @@ function ProductList({ search = '', canEdit, notice, onOpen, onStickers, onPurch
 
   return (
     <div className="rpage">
-      {notice && <div className="banner good" role="status">{notice}</div>}
+      {(imported ?? notice) && <div className="banner good" role="status">{imported ?? notice}</div>}
       {node}
       <div className="rstats">
         <div className="card rstat"><small>Items</small><b>{rows.length}</b></div>
@@ -68,6 +72,7 @@ function ProductList({ search = '', canEdit, notice, onOpen, onStickers, onPurch
           {([['all', 'All'], ['low', 'Low stock'], ['out', 'Out of stock']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={show === k} className={show === k ? 'on' : ''} onClick={() => setShow(k)}>{l}</button>)}
         </div>
         <span className="grow" />
+        {canEdit && <button className="btn" onClick={() => setImporting(true)}><Icon name="box" />Import from Excel</button>}
         {canEdit && <button className="btn p" onClick={onPurchase}><Icon name="plus" />Add Purchase Bill</button>}
       </div>
       <div className="card rtable">
@@ -80,6 +85,7 @@ function ProductList({ search = '', canEdit, notice, onOpen, onStickers, onPurch
         </table>
         {more}
       </div>
+      {importing && <ImportModal onClose={() => setImporting(false)} onDone={(t) => { setImporting(false); setImported(t); setTick((n) => n + 1) }} onStickers={(ids) => { setImporting(false); onStickers(ids) }} />}
     </div>
   )
 }
