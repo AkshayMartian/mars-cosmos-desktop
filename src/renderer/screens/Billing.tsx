@@ -473,7 +473,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
               const l = totals.lines[cart.length + k]!
               return (
                 <div className="line" key={'alt' + c.v.id}>
-                  <div className="grow"><div className="row" style={{ flexWrap: 'nowrap' }}><b className="grow">Alteration charge</b><b className="num">{formatRupees(l.total)}</b></div><small>for {c.v.label} · GST {l.rate}%</small></div>
+                  <div className="grow"><div className="row" style={{ flexWrap: 'nowrap' }}><b className="grow">Alteration charge</b><b className="num">{formatRupees(c.price)}</b></div><small>for {c.v.label} · GST {l.rate}%</small></div>
                 </div>
               )
             })}
