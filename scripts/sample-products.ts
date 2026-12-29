@@ -38,7 +38,7 @@ export function sampleRows(categoryNames: string[]): Row[] {
     const category = byLower.get(p.category.toLowerCase())
     if (!category) return
     let n = 0
-    for (const colour of p.colours)
+    for (const colour of p.colours.slice(0, 1)) // the sheet has no colour column: one colour per item
       for (const size of p.sizes) {
         rows.push([p.name, '', p.brand, category, size, colour, p.mrp, p.sale ?? '', p.cost, ((pi * 3 + n * 5) % 7) + 2])
         n++

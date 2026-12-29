@@ -102,7 +102,7 @@ describe('excel import', () => {
     createCategory({ name: 'Skirt', hsn: '6204', gst: 'auto' }) // the shop's own extra category
     const names = listCategories().map((c) => c.name)
     const rows = sampleRows(names)
-    expect(rows.length).toBeGreaterThan(50)
+    expect(rows.length).toBeGreaterThan(25)
     const f = join(dir, 'sample.xlsx')
     writeFileSync(f, await buildTemplate(names.map((n) => ({ name: n, hsn: '', gst: '' })), rows))
 
@@ -112,7 +112,7 @@ describe('excel import', () => {
     expect(r.products).toBe(11)
     expect(r.items).toBe(rows.length)
     expect(r.pieces).toBe(rows.reduce((a, x) => a + Number(x[9]), 0))
-    expect(listProducts('Oxford')[0]).toMatchObject({ sizes: ['38', '40', '42', '44'], colours: ['White', 'Sky'] })
+    expect(listProducts('Oxford')[0]).toMatchObject({ sizes: ['38', '40', '42', '44'], colours: ['White'] })
     expect(stockLevels('Watch').map((s) => s.qty).every((q) => q > 0)).toBe(true) // every item got opening stock
   })
   it('leaves out sample products whose category the shop does not have', () => {
@@ -140,11 +140,11 @@ describe('excel import', () => {
     await wb.xlsx.readFile(f)
     expect(wb.worksheets.map((w) => w.name)).toEqual(['Products', 'How to fill', 'Categories', 'Examples']) // importer reads the first sheet
     const products = wb.getWorksheet('Products')!
-    expect(products.getRow(1).values).toEqual([undefined, 'Category', 'Item', 'Size', 'Colour', 'Pieces', 'Purchase price', 'Sales price']) // the purchase-bill fields
+    expect(products.getRow(1).values).toEqual([undefined, 'Category', 'Item', 'Size', 'Pieces', 'Purchase price', 'Sales price']) // the purchase-bill fields
     expect(products.rowCount).toBeGreaterThan(1000) // validation rows exist, but they hold no data
     expect(products.getCell('B2').value).toBeNull()
     expect(products.getCell('A2').dataValidation).toMatchObject({ type: 'list' }) // Category dropdown
-    expect(products.getCell('E2').dataValidation).toMatchObject({ type: 'whole' })
+    expect(products.getCell('D2').dataValidation).toMatchObject({ type: 'whole' })
     const cats = (wb.getWorksheet('Categories')!.getColumn(1).values as unknown[]).slice(2)
     expect(cats).toContain('Socks') // the shop's own categories, not a fixed list
     expect(cats).toContain('Shirts')
@@ -153,7 +153,7 @@ describe('excel import', () => {
     // Copy the example rows into Products: every one must import cleanly.
     const examples = wb.getWorksheet('Examples')!
     const filled = [...Array(4)].map((_, i) => (examples.getRow(i + 2).values as (string | number)[]).slice(1))
-    const g = await xlsx('from-examples.xlsx', ['Category', 'Item', 'Size', 'Colour', 'Pieces', 'Purchase price', 'Sales price'], filled)
+    const g = await xlsx('from-examples.xlsx', ['Category', 'Item', 'Size', 'Pieces', 'Purchase price', 'Sales price'], filled)
     const pv = await previewFile(g)
     expect(pv.rows.map((r) => r.error)).toEqual([null, null, null, null])
     const done = commitImport(pv.token)
