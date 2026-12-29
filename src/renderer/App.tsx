@@ -197,6 +197,7 @@ export function App() {
           active={wizard ? 'settings' : view}
           title={wizard ? 'Set up your shop' : items.find((m) => m.id === view)?.label ?? ''}
           onNav={(id) => { if (wizard) leaveWizard(); go(id) }}
+          onCalc={() => setCalc((v) => !v)}
           onItems={items.some((m) => m.id === 'products') ? () => go('products') : undefined}
           user={{ name: user.name, roleName: user.roleName ?? roleName[user.role] }}
           shop={info?.shopName ?? ''}

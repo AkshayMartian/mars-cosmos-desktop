@@ -16,6 +16,8 @@ export function Shell(props: {
   title: string
   onNav: (id: MenuId) => void
   onItems?: () => void
+  /** the calculator button in the top bar (F8 does the same) */
+  onCalc?: () => void
   user: { name: string; roleName: string }
   shop: string
   clock: string
@@ -98,6 +100,7 @@ export function Shell(props: {
             </div>
           )}
           <div className="ibtns">
+            {props.onCalc && <button className="ib" title="Calculator (F8)" aria-label="Calculator" onClick={props.onCalc}><Icon name="calc" /></button>}
             {ids.includes('dayend') && <button className="ib" title="Day end" aria-label="Day end" onClick={() => props.onNav('dayend')}><Icon name="moon" /></button>}
             <AlertsBell onItems={props.onItems} />
           </div>
