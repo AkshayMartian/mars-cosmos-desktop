@@ -31,6 +31,7 @@ const PATHS = {
   boxOut: <><path d="M3 9l9-4 9 4v9l-9 4-9-4z" /><path d="M12 9V1M9 4l3-3 3 3" /></>,
   truck: <><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7" /><circle cx="7" cy="18" r="2" /><circle cx="17" cy="18" r="2" /></>,
   moon: <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />,
+  clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
   calc: <><rect x="5" y="3" width="14" height="18" rx="2.5" /><path d="M8.5 7.5h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01" /></>,
   help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.6V14M12 17.5h.01" /></>,
   shirt: <path d="M8 3l4 2 4-2 5 4-3 4-2-1v11H8V10l-2 1-3-4z" />
@@ -48,5 +49,5 @@ export function Icon({ name, size }: { name: IconName; size?: number }) {
 
 /** The icon of each menu item. */
 export const MENU_ICON: Record<MenuId, IconName> = {
-  billing: 'bill', alterations: 'cut', products: 'tag', stickers: 'print', stockin: 'boxIn', customers: 'users', reports: 'chart', dayend: 'moon', settings: 'gear'
+  billing: 'bill', alterations: 'cut', products: 'tag', stickers: 'print', stockin: 'boxIn', customers: 'users', reports: 'chart', dayend: 'clock', settings: 'gear'
 }

@@ -99,7 +99,7 @@ export function Shell(props: {
           )}
           <div className="ibtns">
             {props.onCalc && <button className="ib" title="Calculator (F8)" aria-label="Calculator" onClick={props.onCalc}><Icon name="calc" /></button>}
-            {ids.includes('dayend') && <button className="ib" title="Day end" aria-label="Day end" onClick={() => props.onNav('dayend')}><Icon name="moon" /></button>}
+            {ids.includes('dayend') && <button className="ib" title="Day end" aria-label="Day end" onClick={() => props.onNav('dayend')}><Icon name="clock" /></button>}
           </div>
           <div className="prof" ref={prof} data-tour="lock" role="button" tabIndex={0} aria-haspopup="menu" aria-expanded={menu}
             onClick={() => setMenu((v) => !v)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMenu((v) => !v) } }}>
