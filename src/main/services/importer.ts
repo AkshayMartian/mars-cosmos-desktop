@@ -5,12 +5,17 @@ import { getDb } from '../db'
 import { toPaise } from '@shared/money'
 import type { ImportPreview, ImportResult, ImportRowDto } from '@shared/catalogue'
 import { insertProduct, productNameTaken, type VariantSpec } from './catalogue'
-import { buildTemplate, COLUMNS } from './importTemplate'
+import { buildTemplate } from './importTemplate'
 import { requireRole } from './session'
 
 /** Excel/CSV import of products with opening stock. No electron imports here so it can be tested. */
 
-const REQUIRED = ['Product', 'Category', 'Size', 'Colour', 'MRP'] as const
+/** The fields the importer works with, and the column names the file may use for each (first match wins). The template uses the purchase-bill names; older files keep working. */
+const FIELDS: Record<string, string[]> = {
+  Product: ['item', 'product'], 'Internal name': ['internal name'], Brand: ['brand'], Category: ['category'], Size: ['size'], Colour: ['colour'],
+  MRP: ['sales price', 'mrp'], 'Sale price': ['sale price'], Cost: ['purchase price', 'cost'], Qty: ['pieces', 'qty']
+}
+const REQUIRED: [string, string][] = [['Product', 'Item'], ['Category', 'Category'], ['Size', 'Size'], ['MRP', 'Sales price']]
 
 const gstText = (mode: string, rate: number): string => (mode === 'auto' ? 'Clothing auto (5% / 18%)' : mode === 'fixed' ? `${rate}% fixed` : 'Exempt')
 
@@ -34,16 +39,18 @@ async function readRows(path: string): Promise<{ row: number; cells: Record<stri
 
   const header = new Map<string, number>() // lower-case column name -> column number
   ws.getRow(1).eachCell((c, n) => header.set(c.text.trim().toLowerCase(), n))
-  for (const r of REQUIRED) if (!header.has(r.toLowerCase())) throw new Error(`The file has no "${r}" column. Use the template.`)
+  const col = (f: string): number | undefined => FIELDS[f]!.map((n) => header.get(n)).find((n) => n !== undefined)
+  for (const [f, label] of REQUIRED) if (!col(f)) throw new Error(`The file has no "${label}" column. Use the template.`)
 
   const out: { row: number; cells: Record<string, string> }[] = []
   ws.eachRow((r, rowNumber) => {
     if (rowNumber === 1) return
     const cells: Record<string, string> = {}
-    for (const col of COLUMNS) {
-      const n = header.get(col.toLowerCase())
-      cells[col] = n ? r.getCell(n).text.trim() : ''
+    for (const f of Object.keys(FIELDS)) {
+      const n = col(f)
+      cells[f] = n ? r.getCell(n).text.trim() : ''
     }
+    if (cells['Product'] && !cells['Colour']) cells['Colour'] = 'Plain'
     if (Object.values(cells).some(Boolean)) out.push({ row: rowNumber, cells })
   })
   return out
@@ -76,14 +83,13 @@ export async function previewFile(path: string): Promise<ImportPreview> {
     let error: string | null = null
     if (!name) error = 'Product name missing'
     else if (!cells['Size']) error = 'Size missing'
-    else if (!cells['Colour']) error = 'Colour missing'
     else if (!cells['Category']) error = 'Category missing'
     else if (!catId) error = `Unknown category "${cells['Category']}"`
-    else if (!(mrp > 0)) error = 'MRP must be a number above 0'
+    else if (!(mrp > 0)) error = 'Sales price must be a number above 0'
     else if (cells['Sale price'] && !(sale >= 0)) error = 'Sale price is not a number'
-    else if (cells['Sale price'] && sale > mrp) error = 'Sale price is more than the MRP'
-    else if (cells['Cost'] && !(cost >= 0)) error = 'Cost is not a number'
-    else if (!Number.isInteger(qty) || qty < 0) error = 'Qty must be a whole number'
+    else if (cells['Sale price'] && sale > mrp) error = 'Sale price is more than the sales price'
+    else if (cells['Cost'] && !(cost >= 0)) error = 'Purchase price is not a number'
+    else if (!Number.isInteger(qty) || qty < 0) error = 'Pieces must be a whole number'
     else if (cells['Internal name']!.length > 60) error = 'Internal name can be at most 60 characters'
     else if (seen.has(dupKey)) error = 'Same size and colour appears twice'
     else {
