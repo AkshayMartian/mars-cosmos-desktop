@@ -240,9 +240,10 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
               <div><label className="pl first">Item</label>
                 <select className="pin" aria-label="Item" value={l.pid} onChange={(e) => chooseItem(i, e.target.value)}>
                   <option value="">Choose item…</option>
-                  {items.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                   <option value="new">+ New item…</option>
+                  {items.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                 </select></div>
+              {l.pid !== 'new' && <button className="btn sm" style={{ height: 42 }} onClick={() => chooseItem(i, 'new')}><Icon name="plus" />New item</button>}
               {lines.length > 1 ? <button className="btn sm" style={{ height: 42 }} onClick={() => setLines(lines.filter((_, j) => j !== i))}>Remove</button> : null}
             </div>
             {l.pid === 'new' && (

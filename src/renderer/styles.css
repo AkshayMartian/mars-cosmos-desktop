@@ -1063,3 +1063,6 @@ body{font-family:var(--font);font-size:14px}
 .cgrid .clist{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;gap:0}
 .cadd{height:42px!important;width:42px;min-width:42px}
 .cfoot-form{display:flex;justify-content:flex-end;margin-top:14px}
+
+.prow1:has(>.btn){grid-template-columns:200px 1fr auto}
+.prow1:has(>.btn+.btn){grid-template-columns:200px 1fr auto auto}
