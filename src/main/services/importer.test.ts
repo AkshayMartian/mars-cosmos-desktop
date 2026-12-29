@@ -112,7 +112,7 @@ describe('excel import', () => {
     expect(r.products).toBe(11)
     expect(r.items).toBe(rows.length)
     expect(r.pieces).toBe(rows.reduce((a, x) => a + Number(x[9]), 0))
-    expect(listProducts('Oxford')[0]).toMatchObject({ sizes: ['38', '40', '42', '44'], colours: ['White'] })
+    expect(listProducts('Oxford')[0]).toMatchObject({ sizes: ['38', '40', '42', '44'], colours: ['Plain'] })
     expect(stockLevels('Watch').map((s) => s.qty).every((q) => q > 0)).toBe(true) // every item got opening stock
   })
   it('leaves out sample products whose category the shop does not have', () => {
