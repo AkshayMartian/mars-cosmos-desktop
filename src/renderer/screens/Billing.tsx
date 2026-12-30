@@ -65,6 +65,9 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
   const [nameQ, setNameQ] = useState('')
   const [nameRes, setNameRes] = useState<CustomerListRow[]>([])
   const [billDisc, setBillDisc] = useState(saved?.billDisc ?? '')
+  /** Bill discount typed as a flat ₹ amount or as a % of the bill (after item discounts). */
+  const [discMode, setDiscMode] = useState<'flat' | 'pct'>('flat')
+  const [discPct, setDiscPct] = useState('')
   const [coinsUse, setCoinsUse] = useState(saved?.coinsUse ?? '')
   const [skipOpen, setSkipOpen] = useState(false) // "Not now" on the Start the day prompt
   const [salesBy, setSalesBy] = useState(saved?.salesBy ?? '')
@@ -88,10 +91,6 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
       setCart((c) => c.filter((l) => byId.has(l.v.id)).map((l) => ({ ...l, v: byId.get(l.v.id)! })))
     }, () => undefined)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  // keep the bill in progress for when this screen opens again (another menu, then back to Billing)
-  useEffect(() => {
-    draft = cart.length || customer || mobile || billDisc ? { userId: user.id, cart, mobile, customer, billDisc, coinsUse, salesBy, alts } : null
-  }, [user.id, cart, mobile, customer, billDisc, coinsUse, salesBy, alts])
   const approval = useRef<{ staffId: string; pin: string } | undefined>(undefined)
   const scanRef = useRef<HTMLInputElement>(null)
   useScanFocus(scanRef)
@@ -159,16 +158,24 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
     ...cart.map((l) => ({ variantId: l.v.id, qty: l.qty, price: l.v.price, disc: toPaise(l.disc), gst: l.v.gst })),
     ...charges.map((c) => ({ variantId: '__alt' + c.v.id, qty: 1, price: c.price, gst: { mode: 'fixed' as const, rate: altCtx?.cfg.rate ?? 18 } }))
   ], [cart, charges, altCtx])
-  const base = useMemo(() => calc(scheme, calcLines, toPaise(billDisc)), [scheme, calcLines, billDisc])
+  // the bill discount in paise: as typed (flat), or the % of what the bill is worth after item discounts
+  const net0 = useMemo(() => { const b = calc(scheme, calcLines, 0); return b.subtotal - b.lineDisc }, [scheme, calcLines])
+  const discPaise = discMode === 'pct' ? Math.round((net0 * Math.min(100, Number(discPct) || 0)) / 100) : toPaise(billDisc)
+  const base = useMemo(() => calc(scheme, calcLines, discPaise), [scheme, calcLines, discPaise])
   // Coins: no more than the balance and the shop's max % of the bill; the box follows the cart if the bill shrinks.
   const coinCfg = ctx?.coins
   const maxCoins = coinCfg && customer ? maxCoinsFor(base.grand, customer.coins, coinCfg) : 0
   const coinsN = Math.min(Math.max(0, Math.floor(Number(coinsUse) || 0)), maxCoins)
   const totals = useMemo(
-    () => (coinsN > 0 && coinCfg ? calc(scheme, calcLines, toPaise(billDisc), coinsN * coinPaise(coinCfg)) : base),
-    [scheme, calcLines, billDisc, coinsN, coinCfg, base]
+    () => (coinsN > 0 && coinCfg ? calc(scheme, calcLines, discPaise, coinsN * coinPaise(coinCfg)) : base),
+    [scheme, calcLines, discPaise, coinsN, coinCfg, base]
   )
 
+  // keep the bill in progress for when this screen opens again (another menu, then back to Billing)
+  const billDiscEff = discPaise ? String(discPaise / 100) : ''
+  useEffect(() => {
+    draft = cart.length || customer || mobile || billDiscEff ? { userId: user.id, cart, mobile, customer, billDisc: billDiscEff, coinsUse, salesBy, alts } : null
+  }, [user.id, cart, mobile, customer, billDiscEff, coinsUse, salesBy, alts])
   /* ----- cart ----- */
   /** Nothing without stock goes on a bill, and never more than the stock. */
   async function add(v: SellableVariant, keepSearch = false) {
@@ -221,7 +228,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
   }
 
   function clearBill() {
-    setCart([]); setScanMode('normal'); setAlts({}); setQ(''); setResults([]); setMobile(''); setCustomer(null); setMiss(false); setBillDisc(''); setCoinsUse(''); setSalesBy(ctx?.meId ?? '')
+    setCart([]); setScanMode('normal'); setAlts({}); setQ(''); setResults([]); setMobile(''); setCustomer(null); setMiss(false); setBillDisc(''); setDiscMode('flat'); setDiscPct(''); setCoinsUse(''); setSalesBy(ctx?.meId ?? '')
     approval.current = undefined
     setMsg(null)
     scanRef.current?.focus()
@@ -301,7 +308,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
     try {
       const bill = await window.api.billing.create({
         lines: cart.map((l) => lineInput(l, toPaise(l.disc))),
-        customerId: customer?.id ?? null, billDisc: toPaise(billDisc), coinsUsed: coinsN, salesBy, payments, creditNotes, unpaid, approval: approval.current,
+        customerId: customer?.id ?? null, billDisc: discPaise, coinsUsed: coinsN, salesBy, payments, creditNotes, unpaid, approval: approval.current,
         alterations: Object.entries(alts).map(([vid, a]) => billAlteration(vid, a.form, a.mode))
       })
       setMsg(null); announceSale()
@@ -317,7 +324,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
   /* ----- hold / resume ----- */
   async function hold() {
     if (!cart.length) return setMsg({ ok: false, text: 'Nothing to hold.' })
-    const ok = await attempt(() => window.api.billing.hold({ lines: cart.map((l) => lineInput(l, toPaise(l.disc))), customerId: customer?.id ?? null, customerMobile: customer?.mobile ?? null, billDisc: toPaise(billDisc), salesBy: salesBy || null }))
+    const ok = await attempt(() => window.api.billing.hold({ lines: cart.map((l) => lineInput(l, toPaise(l.disc))), customerId: customer?.id ?? null, customerMobile: customer?.mobile ?? null, billDisc: discPaise, salesBy: salesBy || null }))
     const hadAlts = Object.keys(alts).length > 0
     if (ok) { clearBill(); void loadHeld(); setMsg({ ok: true, text: hadAlts ? 'Bill held. The alteration requests are not kept: add them again after resuming.' : 'Bill held. Find it under "Held".' }) }
   }
@@ -343,7 +350,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
       back.push({ key: newKey(), v, qty, disc: l.disc ? String(l.disc / 100) : '' })
     }
     setCart(back)
-    if (payload.billDisc) setBillDisc(String(payload.billDisc / 100))
+    if (payload.billDisc) { setDiscMode('flat'); setBillDisc(String(payload.billDisc / 100)) }
     if (payload.salesBy) setSalesBy(payload.salesBy)
     if (payload.customerMobile) { setMobile(payload.customerMobile); void findCustomer(payload.customerMobile) }
     if (notes.length) setMsg({ ok: false, text: `Bill resumed, but ${notes.join('; ')}.` })
@@ -533,7 +540,19 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
       )}
       {dlg?.t === 'disc' && (
         <Modal title="Discount & coins" onClose={() => setDlg(null)}>
-          <div className="f"><label htmlFor="billDisc">Bill discount ₹</label><input id="billDisc" type="text" inputMode="decimal" autoComplete="off" autoFocus placeholder="0" value={billDisc} onChange={(e) => setBillDisc(cleanAmountInput(e.target.value, (base.subtotal - base.lineDisc) / 100))} /></div>
+          <div className="f">
+            <label htmlFor="billDisc">Discount type</label>
+            <div className="row" style={{ gap: 8 }} role="group" aria-label="Discount type">
+              <button type="button" className={'btn sm' + (discMode === 'flat' ? ' p' : '')} aria-pressed={discMode === 'flat'} onClick={() => setDiscMode('flat')}>Flat ₹</button>
+              <button type="button" className={'btn sm' + (discMode === 'pct' ? ' p' : '')} aria-pressed={discMode === 'pct'} onClick={() => setDiscMode('pct')}>Percentage %</button>
+            </div>
+          </div>
+          <div className="f"><label htmlFor="billDisc">{discMode === 'pct' ? 'Bill discount %' : 'Bill discount ₹'}</label>
+            {discMode === 'pct'
+              ? <input id="billDisc" type="text" inputMode="decimal" autoComplete="off" autoFocus placeholder="0" value={discPct} onChange={(e) => setDiscPct(cleanAmountInput(e.target.value, 100))} />
+              : <input id="billDisc" type="text" inputMode="decimal" autoComplete="off" autoFocus placeholder="0" value={billDisc} onChange={(e) => setBillDisc(cleanAmountInput(e.target.value, net0 / 100))} />}
+            {discMode === 'pct' && discPaise > 0 && <div className="hint">= {formatRupees(discPaise)} off</div>}
+          </div>
           {ctx?.coins.on && customer && customer.coins > 0 ? (
             <div className="f"><label htmlFor="coinsUse">Use coins (balance {customer.coins}, this bill up to {maxCoins})</label>
               <div className="row" style={{ alignItems: 'center' }}>
