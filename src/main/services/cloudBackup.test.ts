@@ -1,8 +1,13 @@
 import { generateKeyPairSync } from 'node:crypto'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getDb, openDb } from '../db'
 import { backupInfo } from './admin'
-import { cloudBackupNow, cloudEnabled, cloudLatest, collectTables } from './cloudBackup'
+import { setPhotoDir, saveTemp } from '../photoStore'
+import { createProduct, listCategories } from './catalogue'
+import { backupPhotos, cloudBackupNow, cloudEnabled, cloudLatest, collectTables } from './cloudBackup'
 import { machineId, setMachineIdForTests, setPublicKeyForTests } from './licence'
 import { signLicence } from './licenceSign'
 import { setCurrent } from './session'
@@ -53,5 +58,59 @@ describe('online / offline mode (chosen at onboarding, carried in the licence)',
   it('a PC that is not activated has no cloud backup', () => {
     owner()
     expect(cloudEnabled()).toBe(false)
+  })
+})
+
+describe('cloud backup of product photos (DigitalOcean Spaces)', () => {
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x01, 0xff, 0xd9])
+  const setup = (): string => {
+    setPhotoDir(mkdtempSync(join(tmpdir(), 'mars-cb-')))
+    setCurrent((getDb().prepare("SELECT id FROM staff WHERE role='owner'").get() as { id: string }).id)
+    const cat = listCategories()[0]!.id
+    const { id } = createProduct({ name: 'Polo', brand: '', categoryId: cat, mrp: 100_000, salePrice: 100_000, cost: 50_000, sizes: ['M'], colours: ['Blue'], opening: {}, photos: { Blue: saveTemp(jpeg) } })
+    return id
+  }
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('sends only the photos the server asks for, to the signed link, and reports them stored', async () => {
+    const id = setup()
+    const puts: { url: string; type: string; bytes: number }[] = []
+    vi.stubGlobal('fetch', async (url: string, init: { headers: Record<string, string>; body: Uint8Array }) => { puts.push({ url, type: init.headers['content-type']!, bytes: init.body.length }); return { ok: true } })
+    const steps: { step: string; body: Record<string, unknown> }[] = []
+    const call = (async (step: string, body: Record<string, unknown>) => {
+      steps.push({ step, body })
+      if (step === 'photos/plan') return { uploads: [{ file: `${id}-blue.jpg`, url: 'https://spaces.example/put-1' }], skipped: 0 }
+      return { stored: 1, failed: [] }
+    }) as Parameters<typeof backupPhotos>[0]
+    const r = await backupPhotos(call)
+    expect(r).toEqual({ total: 1, uploaded: 1, failed: 0 })
+    expect(puts).toEqual([{ url: 'https://spaces.example/put-1', type: 'image/jpeg', bytes: jpeg.length }])
+    expect(steps.map((s) => s.step)).toEqual(['photos/plan', 'photos/done'])
+    expect(steps[1]!.body).toMatchObject({ uploaded: [{ file: `${id}-blue.jpg`, size: jpeg.length }], keep: [`${id}-blue.jpg`] })
+  })
+
+  it('counts a photo the cloud already has as uploaded, without sending it again', async () => {
+    setup()
+    const fetched = vi.fn()
+    vi.stubGlobal('fetch', fetched)
+    const call = (async (step: string) => (step === 'photos/plan' ? { uploads: [], skipped: 1 } : { stored: 0, failed: [] })) as Parameters<typeof backupPhotos>[0]
+    expect(await backupPhotos(call)).toEqual({ total: 1, uploaded: 1, failed: 0 })
+    expect(fetched).not.toHaveBeenCalled()
+  })
+
+  it('reports a failed upload (retried next backup) and never throws', async () => {
+    const id = setup()
+    vi.stubGlobal('fetch', async () => ({ ok: false, status: 403 }))
+    const call = (async (step: string) => (step === 'photos/plan' ? { uploads: [{ file: `${id}-blue.jpg`, url: 'https://spaces.example/x' }], skipped: 0 } : { stored: 0, failed: [] })) as Parameters<typeof backupPhotos>[0]
+    const r = await backupPhotos(call)
+    expect(r).toMatchObject({ total: 1, uploaded: 0, failed: 1 })
+    expect(r.note).toMatch(/could not be uploaded/)
+    const down = (async () => { throw new Error('offline') }) as Parameters<typeof backupPhotos>[0]
+    expect(await backupPhotos(down)).toMatchObject({ failed: 1, note: expect.stringContaining('offline') })
+  })
+
+  it('has nothing to do when no product has a photo', async () => {
+    setPhotoDir(mkdtempSync(join(tmpdir(), 'mars-cb-')))
+    expect(await backupPhotos((async () => { throw new Error('should not be called') }) as Parameters<typeof backupPhotos>[0])).toEqual({ total: 0, uploaded: 0, failed: 0 })
   })
 })
