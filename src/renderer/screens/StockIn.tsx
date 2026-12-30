@@ -21,10 +21,13 @@ interface Line {
   qty: Record<string, string>
   cost: string       // ₹
   sell: string       // ₹
+  gstOn: boolean     // new item: GST applies (off = 0%)
+  gst: string        // new item: GST % (empty = follow the category)
   photo: { file: string; dataUrl: string; name: string } | null // new item: its picture (kept under the item's colour)
 }
+const gstOf = (l: Line): number | null => (!l.gstOn ? 0 : l.gst.trim() === '' ? null : Math.round(Number(l.gst)))
 const newColour = (l: Line): string => l.colour.trim() || 'Plain'
-const blankLine = (catId = ''): Line => ({ catId, pid: '', colour: '', name: '', internal: '', sizesText: 'S, M, L, XL', qty: {}, cost: '', sell: '', photo: null })
+const blankLine = (catId = ''): Line => ({ catId, pid: '', colour: '', name: '', internal: '', sizesText: 'S, M, L, XL', qty: {}, cost: '', sell: '', gstOn: true, gst: '', photo: null })
 const today = (): string => {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -95,8 +98,6 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
   const [party, setParty] = useState<SupplierDto | null>(null)
   const [partyText, setPartyText] = useState('')
   const [partyOpen, setPartyOpen] = useState(false)
-  const [gstin, setGstin] = useState('') // the party's GSTIN: filled in from the party, saved to it with the bill
-  useEffect(() => { setGstin(party?.gstin ?? '') }, [party])
   const [supDlg, setSupDlg] = useState<{ editing?: SupplierDto } | null>(null)
   const [billNo, setBillNo] = useState('')
   const [dueDate, setDueDate] = useState('')
@@ -134,7 +135,7 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
   const chooseItem = (i: number, pid: string) => {
     const p = products.find((x) => x.id === pid)
     setLine(i, pid === 'new'
-      ? { pid, colour: '', name: '', internal: '', qty: {}, cost: '', sell: '', photo: null }
+      ? { pid, colour: '', name: '', internal: '', qty: {}, cost: '', sell: '', gstOn: true, gst: '', photo: null }
       : { pid, colour: p?.colours[0] ?? '', qty: {}, cost: p?.cost != null ? rupees(p.cost) : '', sell: p ? rupees(p.mrp) : '' })
   }
   const partyMatches = suppliers.filter((s) => !partyText.trim() || s.name.toLowerCase().includes(partyText.toLowerCase()) || (s.mobile ?? '').includes(partyText))
@@ -157,14 +158,8 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
       if (l.pid === 'new' && !(toPaise(l.sell) > 0)) return setMsg({ ok: false, text: 'Enter the sales price for the new item.' })
     }
     const base = { supplierId: party?.id ?? null, billNo, dueDate, paid: toPaise(paid), expense: toPaise(expense), notes }
-    const g = gstin.trim().toUpperCase()
-    if (g && !/^[0-9A-Z]{15}$/.test(g)) return setMsg({ ok: false, text: 'GSTIN must be 15 letters and numbers.' })
     setBusy(true)
     try {
-      if (party && g !== (party.gstin ?? '')) {
-        await window.api.stock.updateSupplier(party.id, { name: party.name, ...(party.mobile ? { mobile: party.mobile } : {}), ...(g ? { gstin: g } : {}), ...(party.address ? { address: party.address } : {}) })
-        void loadSuppliers()
-      }
       if (kind === 'draft') {
         const r = await run(() => window.api.stock.draft({ ...base, pcs: totals.pcs, items: used.length, subtotal: totals.sub }))
         if (r) onSaved('Saved as draft.')
@@ -177,7 +172,7 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
         let pid = l.pid
         if (pid === 'new') {
           const cat = cats.find((c) => c.id === l.catId)
-          const made = await run(() => window.api.catalogue.create({ name: l.name.trim(), brand: '', ...(l.internal.trim() ? { internalName: l.internal.trim() } : {}), categoryId: l.catId, mrp: toPaise(l.sell), salePrice: toPaise(l.sell), cost: toPaise(l.cost), sizes: sizesOf(l.sizesText), colours: [newColour(l)], opening: {}, ...(l.photo ? { photos: { [newColour(l)]: l.photo.file } } : {}) }))
+          const made = await run(() => window.api.catalogue.create({ name: l.name.trim(), brand: '', ...(l.internal.trim() ? { internalName: l.internal.trim() } : {}), categoryId: l.catId, mrp: toPaise(l.sell), salePrice: toPaise(l.sell), cost: toPaise(l.cost), sizes: sizesOf(l.sizesText), colours: [newColour(l)], opening: {}, ...(gstOf(l) !== null ? { gstRate: gstOf(l) } : {}), ...(l.photo ? { photos: { [newColour(l)]: l.photo.file } } : {}) }))
           if (!made) throw new Error(`Could not add ${l.name.trim()}${cat ? ` to ${cat.name}` : ''}.`)
           pid = made.id
         }
@@ -239,7 +234,6 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
           <div><label className="pl first">Bill No. <span className="opt">(optional)</span></label><input className="pin" placeholder="Supplier bill number" value={billNo} onChange={(e) => setBillNo(e.target.value)} /></div>
           <div><label className="pl first">Date</label><input className="pin" value={new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })} disabled /></div>
           <div><label className="pl first">Due Date</label><input className="pin" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} /></div>
-          <div><label className="pl first">GSTIN <span className="opt">(party)</span></label><input className="pin" maxLength={15} autoComplete="off" placeholder={party ? 'Party GSTIN' : 'Choose a party first'} disabled={!party} value={gstin} onChange={(e) => setGstin(e.target.value.toUpperCase())} /></div>
         </div>
       </div>
 
@@ -266,14 +260,21 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
             </div>
             {l.pid === 'new' && (
               <div className="pgrid3" style={{ gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', rowGap: 16 }}>
-                <div style={{ gridColumn: 'span 2' }}><label className="pl first">Item name</label><input className="pin" placeholder="e.g. Striped Polo" value={l.name} onChange={(e) => setLine(i, { name: e.target.value })} /></div>
-                <div style={{ gridColumn: 'span 2' }}><label className="pl first">Internal name <span className="opt">(optional)</span></label><input className="pin" maxLength={60} placeholder="Your own name or code" value={l.internal} onChange={(e) => setLine(i, { internal: e.target.value })} /></div>
-                <div style={{ gridColumn: 'span 2' }}><label className="pl first">Item photo <span className="opt">(optional)</span></label>
+                <div style={{ gridColumn: 'span 3' }}><label className="pl first">Item name</label><input className="pin" placeholder="e.g. Striped Polo" value={l.name} onChange={(e) => setLine(i, { name: e.target.value })} /></div>
+                <div style={{ gridColumn: 'span 3' }}><label className="pl first">Internal name <span className="opt">(optional)</span></label><input className="pin" maxLength={60} placeholder="Your own name or code" value={l.internal} onChange={(e) => setLine(i, { internal: e.target.value })} /></div>
+                <div style={{ gridColumn: 'span 3' }}><label className="pl first">Item photo <span className="opt">(optional)</span></label>
                   <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'center' }}>
                     <div className="thumb" style={{ width: 42, height: 42, flex: 'none' }}>{l.photo ? <img src={l.photo.dataUrl} alt="Item photo" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 8 }} /> : <Garment kind={cats.find((c) => c.id === l.catId)?.icon} size={30} />}</div>
                     <button type="button" className="btn sm" style={{ height: 42 }} onClick={() => void run(() => pickPhoto()).then((p) => p && setLine(i, { photo: p }))}>{l.photo ? 'Change' : 'Add photo'}</button>
                     {l.photo && <button type="button" className="btn sm" style={{ height: 42 }} aria-label="Remove photo" onClick={() => setLine(i, { photo: null })}>✕</button>}
                   </div></div>
+                <div style={{ gridColumn: 'span 3' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <label className="pl first" htmlFor={`gst-${i}`}>GST %</label>
+                    <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontWeight: 500, fontSize: 13 }}><input type="checkbox" checked={l.gstOn} onChange={(e) => setLine(i, { gstOn: e.target.checked })} style={{ width: 'auto' }} /> GST applies</label>
+                  </div>
+                  <input id={`gst-${i}`} className="pin" type="number" min="0" max="28" step="1" disabled={!l.gstOn} value={l.gstOn ? l.gst : '0'} placeholder="Auto (by category)" onChange={(e) => setLine(i, { gst: e.target.value })} />
+                </div>
                 <div style={{ gridColumn: 'span 3' }}><label className="pl first">Colour <span className="opt">(optional)</span></label><div className="row" style={{ flexWrap: 'nowrap', alignItems: 'center' }}>
                     <span className="dot" aria-hidden style={{ width: 22, height: 22, flex: 'none', borderRadius: '50%', border: '1px solid var(--line, #ddd)', background: l.colour.trim() ? colourOf(l.colour.trim()) : 'transparent' }} />
                     <input className="pin" style={{ minWidth: 0, flex: 1 }} maxLength={40} placeholder="e.g. Blue" value={l.colour} onChange={(e) => setLine(i, { colour: e.target.value })} />
