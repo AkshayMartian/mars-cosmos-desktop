@@ -4,6 +4,7 @@ import { DUPLICATE_PURCHASE, type CategoryDto, type ProductListRow, type Purchas
 import { fmtDay, num, pickPhoto, useMsg } from '../ui'
 import { Garment } from '../components/Garment'
 import { SupplierModal } from './SupplierModal'
+import { QuickAddCategory } from './CategoriesModal'
 import { Icon } from '../components/Icon'
 
 /** One row of the purchase bill: an item of a category and the pieces received per size, with its purchase and sales price. */
@@ -85,6 +86,7 @@ export function StockIn({ intent, onStickers, back }: { intent?: string; onStick
 function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (text: string, stickersFor?: string) => void }) {
   const [suppliers, setSuppliers] = useState<SupplierDto[]>([])
   const [cats, setCats] = useState<CategoryDto[]>([])
+  const [addCatFor, setAddCatFor] = useState<number | null>(null) // the row that asked for a new category
   const [products, setProducts] = useState<ProductListRow[]>([])
   const [party, setParty] = useState<SupplierDto | null>(null)
   const [partyText, setPartyText] = useState('')
@@ -239,7 +241,7 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
           <div className="card pbox" key={i}>
             <div className="prow1">
               <div><label className="pl first">Category</label>
-                <select className="pin" aria-label="Category" value={l.catId} onChange={(e) => setLine(i, { ...blankLine(e.target.value) })}>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+                <select className="pin" aria-label="Category" value={l.catId} onChange={(e) => (e.target.value === '__new' ? setAddCatFor(i) : setLine(i, { ...blankLine(e.target.value) }))}>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}<option value="__new">+ Add category…</option></select></div>
               <div><label className="pl first">Item</label>
                 <select className="pin" aria-label="Item" value={l.pid} onChange={(e) => chooseItem(i, e.target.value)}>
                   <option value="">Choose item…</option>
@@ -287,6 +289,7 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
           </div>
         )
       })}
+      {addCatFor !== null && <QuickAddCategory onClose={() => setAddCatFor(null)} onAdded={(c) => { setCats((x) => [...x, c]); const k = addCatFor; setLines((ls) => ls.map((l, j) => (j === k ? blankLine(c.id) : l))); setAddCatFor(null) }} />}
       <div className="row rbar"><button className="btn" onClick={() => setLines([...lines, blankLine(cats[0]?.id)])}><Icon name="plus" />Add Row</button></div>
 
       <div className="pgrid2">
