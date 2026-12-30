@@ -277,12 +277,14 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
               <div style={{ maxWidth: 240, marginBottom: 12 }}><label className="pl first">Colour</label>
                 <select className="pin" aria-label="Colour" value={l.colour} onChange={(e) => setLine(i, { colour: e.target.value })}>{p.colours.map((c) => <option key={c} value={c}>{c}</option>)}</select></div>
             )}
-            {l.pid && (
-              <div className="prow2">
+            {l.pid && (<>
+              <div className="prow2" style={{ gridTemplateColumns: 'minmax(0, 1fr)', paddingBottom: 6 }}>
                 <div><label className="pl first">Pieces received per size</label>
                   <div className="qgrid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', rowGap: 10, maxWidth: 'min(100%, 640px)' }}>
                     {sz.map((s) => <div key={s}>{s}<input className="pin" type="number" min="0" aria-label={`Pieces of size ${s}`} placeholder="0" value={l.qty[s] ?? ''} onChange={(e) => setLine(i, { qty: { ...l.qty, [s]: e.target.value } })} /></div>)}
                   </div></div>
+              </div>
+              <div className="prow3">
                 <div><label className="pl first">Purchase price ₹ <span className="opt">(optional)</span></label>
                   <input className="pin" type="number" min="0" placeholder="Cost" value={l.cost} onChange={(e) => setLine(i, { cost: e.target.value })} />
                   <div className="muted pnote">{nt.cost}</div></div>
@@ -290,10 +292,11 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
                   <input className="pin" type="number" min="0" placeholder="MRP" value={l.sell} onChange={(e) => setLine(i, { sell: e.target.value })} />
                   <div className="muted pnote">{nt.sell}</div></div>
                 <div><label className="pl first">Profit / pc</label>
-                  <div className="pbig" style={{ fontSize: 14 }}>{toPaise(l.cost) > 0 && toPaise(l.sell) > 0 ? `${formatRupees(profit)} · ${Math.round((profit / toPaise(l.sell)) * 100)}%` : '—'}</div></div>
+                  <div className="pbig" style={{ fontSize: 14, justifyContent: 'flex-start', fontWeight: 800 }}>{toPaise(l.cost) > 0 && toPaise(l.sell) > 0 ? `${formatRupees(profit)} · ${Math.round((profit / toPaise(l.sell)) * 100)}%` : '—'}</div></div>
                 <div style={{ textAlign: 'right' }}><label className="pl first">Total</label>
                   <div className="pbig">{formatRupees(n * toPaise(l.cost))}</div><span className="muted">{n} pcs</span></div>
               </div>
+              </>
             )}
           </div>
         )
