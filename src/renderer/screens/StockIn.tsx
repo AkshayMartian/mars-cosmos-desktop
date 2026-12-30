@@ -256,7 +256,7 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
               {lines.length > 1 ? <button className="btn sm" style={{ height: 42 }} onClick={() => setLines(lines.filter((_, j) => j !== i))}>Remove</button> : null}
             </div>
             {l.pid === 'new' && (
-              <div className="pgrid3" style={{ gridTemplateColumns: 'repeat(6, 1fr)', rowGap: 16 }}>
+              <div className="pgrid3" style={{ gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', rowGap: 16 }}>
                 <div style={{ gridColumn: 'span 2' }}><label className="pl first">Item name</label><input className="pin" placeholder="e.g. Striped Polo" value={l.name} onChange={(e) => setLine(i, { name: e.target.value })} /></div>
                 <div style={{ gridColumn: 'span 2' }}><label className="pl first">Internal name <span className="opt">(optional)</span></label><input className="pin" maxLength={60} placeholder="Your own name or code" value={l.internal} onChange={(e) => setLine(i, { internal: e.target.value })} /></div>
                 <div style={{ gridColumn: 'span 2' }}><label className="pl first">Sizes</label><input className="pin" placeholder="S, M, L, XL" value={l.sizesText} onChange={(e) => setLine(i, { sizesText: e.target.value, qty: {} })} /></div>
@@ -280,7 +280,7 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
             {l.pid && (
               <div className="prow2">
                 <div><label className="pl first">Pieces received per size</label>
-                  <div className="qgrid" style={{ gridTemplateColumns: `repeat(${Math.max(sz.length, 1)},minmax(0,110px))` }}>
+                  <div className="qgrid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', rowGap: 10, maxWidth: 'min(100%, 640px)' }}>
                     {sz.map((s) => <div key={s}>{s}<input className="pin" type="number" min="0" aria-label={`Pieces of size ${s}`} placeholder="0" value={l.qty[s] ?? ''} onChange={(e) => setLine(i, { qty: { ...l.qty, [s]: e.target.value } })} /></div>)}
                   </div></div>
                 <div><label className="pl first">Purchase price ₹ <span className="opt">(optional)</span></label>
