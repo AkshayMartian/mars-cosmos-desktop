@@ -1073,3 +1073,8 @@ body{font-family:var(--font);font-size:14px}
 .prow1:has(>.btn){grid-template-columns:260px 1fr auto!important}
 .prow1:has(>.btn+.btn){grid-template-columns:260px 1fr auto auto!important}
 .catrow{display:flex;gap:8px}.catrow select{flex:1;min-width:0}.catrow .sqb{flex:none;width:42px;height:42px}
+
+.lbl-grid{grid-template-columns:minmax(0,1fr) 330px}
+.lbl-grid .lblprev{padding:14px 10px;overflow:visible}
+.lbl-grid .lblprev .lbl{zoom:1.4}
+.lbl-grid .rtable{max-height:45vh}
