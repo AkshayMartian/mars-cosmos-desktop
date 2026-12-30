@@ -29,13 +29,14 @@ export function QuickAddCategory({ onClose, onAdded }: { onClose: () => void; on
       {node}
       <div className="f"><label htmlFor="qc-n">Name</label><input id="qc-n" autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void add()} /></div>
       <div className="row">
-        <div className="f"><label htmlFor="qc-h">HSN</label><input id="qc-h" value={shownHsn} onChange={(e) => setHsn(e.target.value)} /></div>
+        <div className="f"><label htmlFor="qc-h">HSN</label><input id="qc-h" value={shownHsn} placeholder="Fills in from the name" onChange={(e) => setHsn(e.target.value)} /></div>
         <div className="f"><label htmlFor="qc-g">GST</label>
           <select id="qc-g" value={gst} onChange={(e) => setGst(e.target.value)}>
             <option value="auto">Clothing auto</option><option value="5">5% fixed</option><option value="12">12% fixed</option><option value="18">18% fixed</option>
           </select>
         </div>
       </div>
+      {name.trim() && <div className="hint">{hsnFor(name) ? (hsn && hsn !== hsnFor(name) ? `Suggested HSN for "${name.trim()}": ${hsnFor(name)}` : `HSN ${hsnFor(name)} suggested from the name. You can change it.`) : 'No HSN suggestion for this name. Type the code.'}</div>}
       <div className="f">
         <label>Picture <span className="muted">· shown when an item has no photo</span></label>
         <div className="tt" role="group" aria-label="Picture">
