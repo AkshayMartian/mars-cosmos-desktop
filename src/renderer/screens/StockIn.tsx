@@ -259,18 +259,18 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
               <div className="pgrid3" style={{ gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', rowGap: 16 }}>
                 <div style={{ gridColumn: 'span 2' }}><label className="pl first">Item name</label><input className="pin" placeholder="e.g. Striped Polo" value={l.name} onChange={(e) => setLine(i, { name: e.target.value })} /></div>
                 <div style={{ gridColumn: 'span 2' }}><label className="pl first">Internal name <span className="opt">(optional)</span></label><input className="pin" maxLength={60} placeholder="Your own name or code" value={l.internal} onChange={(e) => setLine(i, { internal: e.target.value })} /></div>
-                <div style={{ gridColumn: 'span 2' }}><label className="pl first">Sizes</label><input className="pin" placeholder="S, M, L, XL" value={l.sizesText} onChange={(e) => setLine(i, { sizesText: e.target.value, qty: {} })} /></div>
-                <div style={{ gridColumn: 'span 3' }}><label className="pl first">Colour <span className="opt">(optional)</span></label><div className="row" style={{ flexWrap: 'nowrap', alignItems: 'center' }}>
-                    <span className="dot" aria-hidden style={{ width: 22, height: 22, flex: 'none', borderRadius: '50%', border: '1px solid var(--line, #ddd)', background: l.colour.trim() ? colourOf(l.colour.trim()) : 'transparent' }} />
-                    <input className="pin" style={{ minWidth: 0, flex: 1 }} maxLength={40} placeholder="e.g. Blue" value={l.colour} onChange={(e) => setLine(i, { colour: e.target.value })} />
-                    <button type="button" className="btn sm" style={{ height: 42 }} onClick={() => setPaletteFor(i)}>🎨 Palette</button>
-                  </div></div>
-                <div style={{ gridColumn: 'span 3' }}><label className="pl first">Item photo <span className="opt">(optional)</span></label>
+                <div style={{ gridColumn: 'span 2' }}><label className="pl first">Item photo <span className="opt">(optional)</span></label>
                   <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'center' }}>
                     <div className="thumb" style={{ width: 42, height: 42, flex: 'none' }}>{l.photo ? <img src={l.photo.dataUrl} alt="Item photo" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 8 }} /> : <Garment kind={cats.find((c) => c.id === l.catId)?.icon} size={30} />}</div>
                     <button type="button" className="btn sm" style={{ height: 42 }} onClick={() => void run(() => pickPhoto()).then((p) => p && setLine(i, { photo: p }))}>{l.photo ? 'Change' : 'Add photo'}</button>
                     {l.photo && <button type="button" className="btn sm" style={{ height: 42 }} aria-label="Remove photo" onClick={() => setLine(i, { photo: null })}>✕</button>}
                   </div></div>
+                <div style={{ gridColumn: 'span 3' }}><label className="pl first">Colour <span className="opt">(optional)</span></label><div className="row" style={{ flexWrap: 'nowrap', alignItems: 'center' }}>
+                    <span className="dot" aria-hidden style={{ width: 22, height: 22, flex: 'none', borderRadius: '50%', border: '1px solid var(--line, #ddd)', background: l.colour.trim() ? colourOf(l.colour.trim()) : 'transparent' }} />
+                    <input className="pin" style={{ minWidth: 0, flex: 1 }} maxLength={40} placeholder="e.g. Blue" value={l.colour} onChange={(e) => setLine(i, { colour: e.target.value })} />
+                    <button type="button" className="btn sm" style={{ height: 42 }} onClick={() => setPaletteFor(i)}>🎨 Palette</button>
+                  </div></div>
+                <div style={{ gridColumn: 'span 3' }}><label className="pl first">Sizes</label><input className="pin" placeholder="S, M, L, XL" value={l.sizesText} onChange={(e) => setLine(i, { sizesText: e.target.value, qty: {} })} /></div>
               </div>
             )}
             {p && p.colours.filter(Boolean).length > 1 && (
