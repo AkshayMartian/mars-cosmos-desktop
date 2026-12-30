@@ -100,7 +100,6 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
   const [partyOpen, setPartyOpen] = useState(false)
   const [supDlg, setSupDlg] = useState<{ editing?: SupplierDto } | null>(null)
   const [billNo, setBillNo] = useState('')
-  const [dueDate, setDueDate] = useState('')
   const [lines, setLines] = useState<Line[]>([])
   const [paid, setPaid] = useState('')
   const [expense, setExpense] = useState('')
@@ -157,7 +156,7 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
       if (l.pid === 'new' && !l.name.trim()) return setMsg({ ok: false, text: 'Enter the item name.' })
       if (l.pid === 'new' && !(toPaise(l.sell) > 0)) return setMsg({ ok: false, text: 'Enter the sales price for the new item.' })
     }
-    const base = { supplierId: party?.id ?? null, billNo, dueDate, paid: toPaise(paid), expense: toPaise(expense), notes }
+    const base = { supplierId: party?.id ?? null, billNo, paid: toPaise(paid), expense: toPaise(expense), notes }
     setBusy(true)
     try {
       if (kind === 'draft') {
@@ -214,7 +213,7 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
         onSaved={async (s) => { setSupDlg(null); await loadSuppliers(); setParty(s); setPartyText(s.name); setPartyOpen(false) }} />}
 
       <div className="card pbox">
-        <div className="pgrid4">
+        <div className="pgrid3">
           <div style={{ position: 'relative' }} ref={partyBox}>
             <label className="pl first">Party Name <span className="opt">(optional)</span></label>
             <input className="pin" autoComplete="off" placeholder="Choose party or leave empty" value={partyText}
@@ -232,8 +231,7 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
             )}
           </div>
           <div><label className="pl first">Bill No. <span className="opt">(optional)</span></label><input className="pin" placeholder="Supplier bill number" value={billNo} onChange={(e) => setBillNo(e.target.value)} /></div>
-          <div><label className="pl first">Date</label><input className="pin" value={new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })} disabled /></div>
-          <div><label className="pl first">Due Date</label><input className="pin" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} /></div>
+          <div><label className="pl first">Purchase Date</label><input className="pin" value={new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })} disabled /></div>
         </div>
       </div>
 
