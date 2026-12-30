@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatRupees, toPaise } from '@shared/money'
 import { DUPLICATE_PURCHASE, type CategoryDto, type ProductListRow, type PurchaseRow, type SupplierDto } from '@shared/catalogue'
-import { fmtDay, num, useMsg } from '../ui'
+import { fmtDay, num, pickPhoto, useMsg } from '../ui'
+import { Garment } from '../components/Garment'
 import { SupplierModal } from './SupplierModal'
 import { Icon } from '../components/Icon'
 
@@ -16,8 +17,9 @@ interface Line {
   qty: Record<string, string>
   cost: string       // ₹
   sell: string       // ₹
+  photo: { file: string; dataUrl: string; name: string } | null // new item: its picture (kept under the colour "Plain")
 }
-const blankLine = (catId = ''): Line => ({ catId, pid: '', colour: '', name: '', sizesText: 'S, M, L, XL', qty: {}, cost: '', sell: '' })
+const blankLine = (catId = ''): Line => ({ catId, pid: '', colour: '', name: '', sizesText: 'S, M, L, XL', qty: {}, cost: '', sell: '', photo: null })
 const today = (): string => {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -123,7 +125,7 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
   const chooseItem = (i: number, pid: string) => {
     const p = products.find((x) => x.id === pid)
     setLine(i, pid === 'new'
-      ? { pid, colour: '', name: '', qty: {}, cost: '', sell: '' }
+      ? { pid, colour: '', name: '', qty: {}, cost: '', sell: '', photo: null }
       : { pid, colour: p?.colours[0] ?? '', qty: {}, cost: p?.cost != null ? rupees(p.cost) : '', sell: p ? rupees(p.mrp) : '' })
   }
   const partyMatches = suppliers.filter((s) => !partyText.trim() || s.name.toLowerCase().includes(partyText.toLowerCase()) || (s.mobile ?? '').includes(partyText))
@@ -160,12 +162,12 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
         let pid = l.pid
         if (pid === 'new') {
           const cat = cats.find((c) => c.id === l.catId)
-          const made = await run(() => window.api.catalogue.create({ name: l.name.trim(), brand: '', categoryId: l.catId, mrp: toPaise(l.sell), salePrice: toPaise(l.sell), cost: toPaise(l.cost), sizes: sizesOf(l.sizesText), colours: [l.colour.trim() || 'Plain'], opening: {} }))
+          const made = await run(() => window.api.catalogue.create({ name: l.name.trim(), brand: '', categoryId: l.catId, mrp: toPaise(l.sell), salePrice: toPaise(l.sell), cost: toPaise(l.cost), sizes: sizesOf(l.sizesText), colours: ['Plain'], opening: {}, ...(l.photo ? { photos: { Plain: l.photo.file } } : {}) }))
           if (!made) throw new Error(`Could not add ${l.name.trim()}${cat ? ` to ${cat.name}` : ''}.`)
           pid = made.id
         }
         const detail = await window.api.catalogue.product(pid)
-        const colour = l.pid === 'new' ? (l.colour.trim() || 'Plain') : l.colour
+        const colour = l.pid === 'new' ? 'Plain' : l.colour
         for (const s of sizesFor(l)) {
           const n = num(l.qty[s] ?? '')
           if (n <= 0) continue
@@ -250,7 +252,12 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
               <div className="pgrid3">
                 <div><label className="pl first">New item name</label><input className="pin" placeholder="e.g. Striped Polo" value={l.name} onChange={(e) => setLine(i, { name: e.target.value })} /></div>
                 <div><label className="pl first">Sizes</label><input className="pin" placeholder="S, M, L, XL" value={l.sizesText} onChange={(e) => setLine(i, { sizesText: e.target.value, qty: {} })} /></div>
-                <div><label className="pl first">Colour <span className="opt">(optional)</span></label><input className="pin" placeholder="e.g. Blue" value={l.colour} onChange={(e) => setLine(i, { colour: e.target.value })} /></div>
+                <div><label className="pl first">Item photo <span className="opt">(optional)</span></label>
+                  <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'center' }}>
+                    <div className="thumb" style={{ width: 42, height: 42, flex: 'none' }}>{l.photo ? <img src={l.photo.dataUrl} alt="Item photo" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 8 }} /> : <Garment kind={cats.find((c) => c.id === l.catId)?.icon} size={30} />}</div>
+                    <button type="button" className="btn sm" style={{ height: 42 }} onClick={() => void run(() => pickPhoto()).then((p) => p && setLine(i, { photo: p }))}>{l.photo ? 'Change' : 'Add photo'}</button>
+                    {l.photo && <button type="button" className="btn sm" style={{ height: 42 }} aria-label="Remove photo" onClick={() => setLine(i, { photo: null })}>✕</button>}
+                  </div></div>
               </div>
             )}
             {p && p.colours.filter(Boolean).length > 1 && (
