@@ -31,6 +31,16 @@ export function gstRows(b: BillDto): { added: [string, number][]; included: [str
 export function receiptText(b: BillDto, shop: ShopInfo, scheme: GstScheme, copy = false): string {
   const W = receiptWidth(shop)
   const center = (s: string): string => ' '.repeat(Math.max(0, Math.floor((W - s.length) / 2))) + s
+  // a long sentence is broken at spaces so no line is wider than the roll, each line centred
+  const wrapC = (t: string): string[] => {
+    const rows: string[] = []
+    let cur = ''
+    for (const w of t.split(/\s+/).filter(Boolean)) {
+      if (cur && (cur + ' ' + w).length > W) { rows.push(cur); cur = w } else cur = cur ? cur + ' ' + w : w
+    }
+    if (cur) rows.push(cur)
+    return rows.map(center)
+  }
   const lr = (l: string, r: string): string => l + ' '.repeat(Math.max(1, W - l.length - r.length)) + r
   const line = '-'.repeat(W)
   // the first print of a sale (the customer's copy) has the fuller design; a reprint keeps the plain one with DUPLICATE on top
@@ -40,7 +50,7 @@ export function receiptText(b: BillDto, shop: ShopInfo, scheme: GstScheme, copy 
   if (copy) out.push(center('** DUPLICATE **'))
   if (first) out.push(heavy)
   out.push(center(shop.name.toUpperCase()))
-  if (shop.address) out.push(center(shop.address))
+  if (shop.address) out.push(...wrapC(shop.address))
   if (shop.phone) out.push(center('Ph ' + shop.phone))
   if (scheme === 'regular' && shop.gstin) out.push(center('GSTIN ' + shop.gstin))
   out.push(center(b.type === 'return' ? 'RETURN / CREDIT NOTE' : scheme === 'regular' ? 'TAX INVOICE' : scheme === 'composition' ? 'BILL OF SUPPLY' : 'BILL'), first ? heavy : line)
@@ -97,9 +107,9 @@ export function receiptText(b: BillDto, shop: ShopInfo, scheme: GstScheme, copy 
     for (const a of b.alterations) out.push(`${a.no}  ${a.work.join(', ')}`, `  Ready: ${new Date(a.dueAt).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`)
     out.push(line)
   }
-  if (shop.policy) out.push(shop.policy, '')
-  if (shop.footer) out.push(center(shop.footer))
-  if (shop.review && b.type !== 'return') out.push('', center('Review us:'), shop.review)
+  if (shop.policy) out.push(...wrapC(shop.policy), '')
+  if (shop.footer) out.push(...wrapC(shop.footer))
+  if (shop.review && b.type !== 'return') out.push('', center('Review us:'), ...wrapC(shop.review))
   return out.join('\n')
 }
 
