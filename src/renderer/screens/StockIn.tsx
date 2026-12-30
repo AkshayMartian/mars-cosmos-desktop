@@ -280,7 +280,7 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
             {l.pid && (<>
               <div className="prow2" style={{ gridTemplateColumns: 'minmax(0, 1fr)', paddingBottom: 6 }}>
                 <div><label className="pl first">Pieces received per size</label>
-                  <div className="qgrid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', rowGap: 10, maxWidth: 'min(100%, 640px)' }}>
+                  <div className="qgrid" style={{ gridTemplateColumns: 'repeat(auto-fill, 98px)', rowGap: 10 }}>
                     {sz.map((s) => <div key={s}>{s}<input className="pin" type="number" min="0" aria-label={`Pieces of size ${s}`} placeholder="0" value={l.qty[s] ?? ''} onChange={(e) => setLine(i, { qty: { ...l.qty, [s]: e.target.value } })} /></div>)}
                   </div></div>
               </div>
