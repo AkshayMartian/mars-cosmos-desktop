@@ -19,8 +19,9 @@ interface Line {
   qty: Record<string, string>
   cost: string       // ₹
   sell: string       // ₹
-  photo: { file: string; dataUrl: string; name: string } | null // new item: its picture (kept under the colour "Plain")
+  photo: { file: string; dataUrl: string; name: string } | null // new item: its picture (kept under the item's colour)
 }
+const newColour = (l: Line): string => l.colour.trim() || 'Plain'
 const blankLine = (catId = ''): Line => ({ catId, pid: '', colour: '', name: '', internal: '', sizesText: 'S, M, L, XL', qty: {}, cost: '', sell: '', photo: null })
 const today = (): string => {
   const d = new Date()
@@ -165,12 +166,12 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
         let pid = l.pid
         if (pid === 'new') {
           const cat = cats.find((c) => c.id === l.catId)
-          const made = await run(() => window.api.catalogue.create({ name: l.name.trim(), brand: '', ...(l.internal.trim() ? { internalName: l.internal.trim() } : {}), categoryId: l.catId, mrp: toPaise(l.sell), salePrice: toPaise(l.sell), cost: toPaise(l.cost), sizes: sizesOf(l.sizesText), colours: ['Plain'], opening: {}, ...(l.photo ? { photos: { Plain: l.photo.file } } : {}) }))
+          const made = await run(() => window.api.catalogue.create({ name: l.name.trim(), brand: '', ...(l.internal.trim() ? { internalName: l.internal.trim() } : {}), categoryId: l.catId, mrp: toPaise(l.sell), salePrice: toPaise(l.sell), cost: toPaise(l.cost), sizes: sizesOf(l.sizesText), colours: [newColour(l)], opening: {}, ...(l.photo ? { photos: { [newColour(l)]: l.photo.file } } : {}) }))
           if (!made) throw new Error(`Could not add ${l.name.trim()}${cat ? ` to ${cat.name}` : ''}.`)
           pid = made.id
         }
         const detail = await window.api.catalogue.product(pid)
-        const colour = l.pid === 'new' ? 'Plain' : l.colour
+        const colour = l.pid === 'new' ? newColour(l) : l.colour
         for (const s of sizesFor(l)) {
           const n = num(l.qty[s] ?? '')
           if (n <= 0) continue
@@ -252,10 +253,11 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
               {lines.length > 1 ? <button className="btn sm" style={{ height: 42 }} onClick={() => setLines(lines.filter((_, j) => j !== i))}>Remove</button> : null}
             </div>
             {l.pid === 'new' && (
-              <div className="pgrid3" style={{ gridTemplateColumns: '1.4fr 1fr 1fr 1fr' }}>
+              <div className="pgrid3" style={{ gridTemplateColumns: '1.4fr 1fr 1fr 1fr 1fr' }}>
                 <div><label className="pl first">Item name</label><input className="pin" placeholder="e.g. Striped Polo" value={l.name} onChange={(e) => setLine(i, { name: e.target.value })} /></div>
                 <div><label className="pl first">Internal name <span className="opt">(optional)</span></label><input className="pin" maxLength={60} placeholder="Your own name or code" value={l.internal} onChange={(e) => setLine(i, { internal: e.target.value })} /></div>
                 <div><label className="pl first">Sizes</label><input className="pin" placeholder="S, M, L, XL" value={l.sizesText} onChange={(e) => setLine(i, { sizesText: e.target.value, qty: {} })} /></div>
+                <div><label className="pl first">Colour <span className="opt">(optional)</span></label><input className="pin" maxLength={30} placeholder="e.g. Blue" value={l.colour} onChange={(e) => setLine(i, { colour: e.target.value })} /></div>
                 <div><label className="pl first">Item photo <span className="opt">(optional)</span></label>
                   <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'center' }}>
                     <div className="thumb" style={{ width: 42, height: 42, flex: 'none' }}>{l.photo ? <img src={l.photo.dataUrl} alt="Item photo" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 8 }} /> : <Garment kind={cats.find((c) => c.id === l.catId)?.icon} size={30} />}</div>
