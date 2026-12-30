@@ -14,11 +14,13 @@ export function QuickAddCategory({ onClose, onAdded }: { onClose: () => void; on
   const [hsn, setHsn] = useState('')
   const shownHsn = hsn || hsnFor(name)
   const [gst, setGst] = useState('auto')
+  const [icon, setIcon] = useState('')
+  const shownIcon = icon || garmentFor(name)
   const { run, node } = useMsg()
 
   async function add() {
     if (!name.trim()) return
-    const c = await run(() => window.api.catalogue.addCategory({ name, hsn: shownHsn, gst: gst === 'auto' ? 'auto' : (Number(gst) as 5 | 12 | 18), icon: garmentFor(name) }), 'Category added')
+    const c = await run(() => window.api.catalogue.addCategory({ name, hsn: shownHsn, gst: gst === 'auto' ? 'auto' : (Number(gst) as 5 | 12 | 18), icon: shownIcon }), 'Category added')
     if (c) onAdded(c)
   }
 
@@ -32,6 +34,16 @@ export function QuickAddCategory({ onClose, onAdded }: { onClose: () => void; on
           <select id="qc-g" value={gst} onChange={(e) => setGst(e.target.value)}>
             <option value="auto">Clothing auto</option><option value="5">5% fixed</option><option value="12">12% fixed</option><option value="18">18% fixed</option>
           </select>
+        </div>
+      </div>
+      <div className="f">
+        <label>Picture <span className="muted">· shown when an item has no photo</span></label>
+        <div className="tt" role="group" aria-label="Picture">
+          {GARMENTS.map((g) => (
+            <button key={g.key} type="button" aria-pressed={shownIcon === g.key} onClick={() => setIcon(g.key)}>
+              <span><Garment kind={g.key} size={34} /></span>{g.label}
+            </button>
+          ))}
         </div>
       </div>
       <div className="mfoot"><button className="btn" onClick={onClose}>Cancel</button><button className="btn p" disabled={!name.trim()} onClick={() => void add()}>Add</button></div>
