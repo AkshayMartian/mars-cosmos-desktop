@@ -65,10 +65,11 @@ function textJob(text: string, chars: number): Job {
 
 /* ---------- stickers ---------- */
 
-export async function printStickers(lines: { variantId: string; qty: number; serials?: string[]; bunch?: string }[]): Promise<StickerPrintResult> {
+/** `sizeId`: the label size chosen in the print popup for this job; without it the size saved in Settings is used. */
+export async function printStickers(lines: { variantId: string; qty: number; serials?: string[]; bunch?: string }[], sizeId?: string): Promise<StickerPrintResult> {
   const items = prepareJob(lines)
   const cfg = stickerContext()
-  const size = labelSize(cfg.sizeId)
+  const size = labelSize(sizeId || cfg.sizeId)
   await sendToPrinter({ html: printDocument(items, size), printer: cfg.printer, wMm: size.wMm, hMm: size.hMm })
   const total = items.reduce((n, i) => n + i.qty, 0)
   logPrint(total, items.length)

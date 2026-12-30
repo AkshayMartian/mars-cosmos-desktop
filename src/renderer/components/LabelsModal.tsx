@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LABEL_CSS, MAX_PER_ITEM, labelHtml, labelSize, type StickerContext, type StickerItem } from '@shared/stickers'
+import { LABEL_CSS, LABEL_SIZES, MAX_PER_ITEM, labelHtml, labelSize, type StickerContext, type StickerItem } from '@shared/stickers'
 import { Modal, num, useMsg } from '../ui'
 
 export type LabelSource = { variants: string[] } | { purchase: string }
@@ -12,6 +12,7 @@ export function LabelsModal({ source, onClose }: { source: LabelSource; onClose:
   const [qty, setQty] = useState<Record<string, string>>({})
   const [sel, setSel] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [sizeId, setSizeId] = useState('') // '' = the size saved in Settings
   const { run, setMsg, node } = useMsg()
 
   useEffect(() => {
@@ -29,7 +30,7 @@ export function LabelsModal({ source, onClose }: { source: LabelSource; onClose:
   const list = items ?? []
   const total = list.reduce((n, i) => n + Math.min(count(i), maxOf(i)), 0)
   const shown = list[sel] ?? list[0]
-  const size = labelSize(ctx?.sizeId ?? '50x25')
+  const size = labelSize(sizeId || ctx?.sizeId || '50x25')
 
   async function print() {
     const lines = list.filter((i) => count(i) > 0)
@@ -39,7 +40,7 @@ export function LabelsModal({ source, onClose }: { source: LabelSource; onClose:
     const r = await run(() => window.api.stickers.print(lines.map((i) => ({
       variantId: i.variantId, qty: count(i),
       ...(i.serials ? { serials: i.serials.slice(0, count(i)) } : {}), ...(i.bunch ? { bunch: i.bunch.code } : {})
-    }))))
+    })), size.id))
     setBusy(false)
     if (r) { setMsg({ ok: true, text: `Sent ${r.printed} label${r.printed === 1 ? '' : 's'} to the printer.` }); setTimeout(onClose, 900) }
   }
@@ -65,7 +66,9 @@ export function LabelsModal({ source, onClose }: { source: LabelSource; onClose:
             </table>
           </div>
           <div>
-            <div className="muted" style={{ marginBottom: 6 }}>Label preview · {size.wMm} × {size.hMm} mm</div>
+            <div className="f" style={{ marginTop: 0 }}><label htmlFor="lb-s">Label size</label>
+              <select id="lb-s" value={size.id} onChange={(e) => setSizeId(e.target.value)}>{LABEL_SIZES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></div>
+            <div className="muted" style={{ marginBottom: 6 }}>Label preview</div>
             {shown && <div className="lblprev" aria-label="Label preview" dangerouslySetInnerHTML={{ __html: labelHtml(shown, size, shown.serials?.[0]) }} />}
             <div className="muted" style={{ marginTop: 8, fontSize: 12 }}>Printer: {ctx ? (ctx.printer || 'asks when printing') : '…'}</div>
           </div>

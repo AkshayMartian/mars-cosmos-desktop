@@ -161,7 +161,7 @@ const api = {
     piece: (code: string) => call<StickerItem>('stickers:piece', code),
     printers: () => call<string[]>('stickers:printers'),
     savePrefs: (p: { size: string; printer: string }) => call<StickerContext>('stickers:savePrefs', p),
-    print: (lines: { variantId: string; qty: number; serials?: string[]; bunch?: string }[]) => call<StickerPrintResult>('stickers:print', lines)
+    print: (lines: { variantId: string; qty: number; serials?: string[]; bunch?: string }[], sizeId?: string) => call<StickerPrintResult>('stickers:print', lines, sizeId)
   },
   bills: {
     list: (period: BillPeriod, q = '', status: BillStatusFilter = 'all') => call<BillListRow[]>('bills:list', period, q, status),
