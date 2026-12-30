@@ -13,13 +13,14 @@ interface Line {
   pid: string
   colour: string
   name: string       // new item: its name
+  internal: string   // new item: your own name or code for it (optional)
   sizesText: string  // new item: "S, M, L"
   qty: Record<string, string>
   cost: string       // ₹
   sell: string       // ₹
   photo: { file: string; dataUrl: string; name: string } | null // new item: its picture (kept under the colour "Plain")
 }
-const blankLine = (catId = ''): Line => ({ catId, pid: '', colour: '', name: '', sizesText: 'S, M, L, XL', qty: {}, cost: '', sell: '', photo: null })
+const blankLine = (catId = ''): Line => ({ catId, pid: '', colour: '', name: '', internal: '', sizesText: 'S, M, L, XL', qty: {}, cost: '', sell: '', photo: null })
 const today = (): string => {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -125,7 +126,7 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
   const chooseItem = (i: number, pid: string) => {
     const p = products.find((x) => x.id === pid)
     setLine(i, pid === 'new'
-      ? { pid, colour: '', name: '', qty: {}, cost: '', sell: '', photo: null }
+      ? { pid, colour: '', name: '', internal: '', qty: {}, cost: '', sell: '', photo: null }
       : { pid, colour: p?.colours[0] ?? '', qty: {}, cost: p?.cost != null ? rupees(p.cost) : '', sell: p ? rupees(p.mrp) : '' })
   }
   const partyMatches = suppliers.filter((s) => !partyText.trim() || s.name.toLowerCase().includes(partyText.toLowerCase()) || (s.mobile ?? '').includes(partyText))
@@ -144,7 +145,7 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
     if (big && !window.confirm(`${lineQty(big)} pieces on one row. Is that right?`)) return
     for (const l of used) {
       if (!l.pid) return setMsg({ ok: false, text: 'Choose the item for every row.' })
-      if (l.pid === 'new' && !l.name.trim()) return setMsg({ ok: false, text: 'Enter the name of the new item.' })
+      if (l.pid === 'new' && !l.name.trim()) return setMsg({ ok: false, text: 'Enter the item name.' })
       if (l.pid === 'new' && !(toPaise(l.sell) > 0)) return setMsg({ ok: false, text: 'Enter the sales price for the new item.' })
     }
     const base = { supplierId: party?.id ?? null, billNo, dueDate, paid: toPaise(paid), expense: toPaise(expense), notes }
@@ -162,7 +163,7 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
         let pid = l.pid
         if (pid === 'new') {
           const cat = cats.find((c) => c.id === l.catId)
-          const made = await run(() => window.api.catalogue.create({ name: l.name.trim(), brand: '', categoryId: l.catId, mrp: toPaise(l.sell), salePrice: toPaise(l.sell), cost: toPaise(l.cost), sizes: sizesOf(l.sizesText), colours: ['Plain'], opening: {}, ...(l.photo ? { photos: { Plain: l.photo.file } } : {}) }))
+          const made = await run(() => window.api.catalogue.create({ name: l.name.trim(), brand: '', ...(l.internal.trim() ? { internalName: l.internal.trim() } : {}), categoryId: l.catId, mrp: toPaise(l.sell), salePrice: toPaise(l.sell), cost: toPaise(l.cost), sizes: sizesOf(l.sizesText), colours: ['Plain'], opening: {}, ...(l.photo ? { photos: { Plain: l.photo.file } } : {}) }))
           if (!made) throw new Error(`Could not add ${l.name.trim()}${cat ? ` to ${cat.name}` : ''}.`)
           pid = made.id
         }
@@ -249,8 +250,9 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
               {lines.length > 1 ? <button className="btn sm" style={{ height: 42 }} onClick={() => setLines(lines.filter((_, j) => j !== i))}>Remove</button> : null}
             </div>
             {l.pid === 'new' && (
-              <div className="pgrid3">
-                <div><label className="pl first">New item name</label><input className="pin" placeholder="e.g. Striped Polo" value={l.name} onChange={(e) => setLine(i, { name: e.target.value })} /></div>
+              <div className="pgrid3" style={{ gridTemplateColumns: '1.4fr 1fr 1fr 1fr' }}>
+                <div><label className="pl first">Item name</label><input className="pin" placeholder="e.g. Striped Polo" value={l.name} onChange={(e) => setLine(i, { name: e.target.value })} /></div>
+                <div><label className="pl first">Internal name <span className="opt">(optional)</span></label><input className="pin" maxLength={60} placeholder="Your own name or code" value={l.internal} onChange={(e) => setLine(i, { internal: e.target.value })} /></div>
                 <div><label className="pl first">Sizes</label><input className="pin" placeholder="S, M, L, XL" value={l.sizesText} onChange={(e) => setLine(i, { sizesText: e.target.value, qty: {} })} /></div>
                 <div><label className="pl first">Item photo <span className="opt">(optional)</span></label>
                   <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'center' }}>
