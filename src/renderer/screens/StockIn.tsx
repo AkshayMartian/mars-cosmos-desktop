@@ -95,6 +95,8 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
   const [party, setParty] = useState<SupplierDto | null>(null)
   const [partyText, setPartyText] = useState('')
   const [partyOpen, setPartyOpen] = useState(false)
+  const [gstin, setGstin] = useState('') // the party's GSTIN: filled in from the party, saved to it with the bill
+  useEffect(() => { setGstin(party?.gstin ?? '') }, [party])
   const [supDlg, setSupDlg] = useState<{ editing?: SupplierDto } | null>(null)
   const [billNo, setBillNo] = useState('')
   const [dueDate, setDueDate] = useState('')
@@ -155,8 +157,14 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
       if (l.pid === 'new' && !(toPaise(l.sell) > 0)) return setMsg({ ok: false, text: 'Enter the sales price for the new item.' })
     }
     const base = { supplierId: party?.id ?? null, billNo, dueDate, paid: toPaise(paid), expense: toPaise(expense), notes }
+    const g = gstin.trim().toUpperCase()
+    if (g && !/^[0-9A-Z]{15}$/.test(g)) return setMsg({ ok: false, text: 'GSTIN must be 15 letters and numbers.' })
     setBusy(true)
     try {
+      if (party && g !== (party.gstin ?? '')) {
+        await window.api.stock.updateSupplier(party.id, { name: party.name, ...(party.mobile ? { mobile: party.mobile } : {}), ...(g ? { gstin: g } : {}), ...(party.address ? { address: party.address } : {}) })
+        void loadSuppliers()
+      }
       if (kind === 'draft') {
         const r = await run(() => window.api.stock.draft({ ...base, pcs: totals.pcs, items: used.length, subtotal: totals.sub }))
         if (r) onSaved('Saved as draft.')
@@ -231,6 +239,7 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
           <div><label className="pl first">Bill No. <span className="opt">(optional)</span></label><input className="pin" placeholder="Supplier bill number" value={billNo} onChange={(e) => setBillNo(e.target.value)} /></div>
           <div><label className="pl first">Date</label><input className="pin" value={new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })} disabled /></div>
           <div><label className="pl first">Due Date</label><input className="pin" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} /></div>
+          <div><label className="pl first">GSTIN <span className="opt">(party)</span></label><input className="pin" maxLength={15} autoComplete="off" placeholder={party ? 'Party GSTIN' : 'Choose a party first'} disabled={!party} value={gstin} onChange={(e) => setGstin(e.target.value.toUpperCase())} /></div>
         </div>
       </div>
 
