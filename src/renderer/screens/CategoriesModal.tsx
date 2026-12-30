@@ -34,7 +34,6 @@ export function QuickAddCategory({ onClose, onAdded }: { onClose: () => void; on
           </select>
         </div>
       </div>
-      <div className="hint">Ask your CA to confirm the HSN code and GST rate before you start selling.</div>
       <div className="mfoot"><button className="btn" onClick={onClose}>Cancel</button><button className="btn p" disabled={!name.trim()} onClick={() => void add()}>Add</button></div>
     </Modal>
   )
