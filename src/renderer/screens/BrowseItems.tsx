@@ -98,10 +98,6 @@ function ProductTile({ p, i, onPick }: { p: ProductListRow; i: number; onPick: (
       <div className="nm">{p.name}</div>
       <div className="pr" title={`${p.stock} in stock`}>
         <span className="num">{formatRupees(p.mrp)}</span>
-        {/* one dot per colour: a click shows that colour's photo and sizes */}
-        <span className="sw" role="group" aria-label="Colour">
-          {p.colours.filter((c) => has(c)).map((c) => <button key={c} type="button" title={c} aria-label={c} aria-pressed={c === colour} style={{ background: colourOf(c) }} onClick={(e) => { e.stopPropagation(); setColour(c) }} />)}
-        </span>
       </div>
       {open && (
         <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}><Modal title={p.name} onClose={() => setOpen(false)}>
