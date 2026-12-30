@@ -1068,3 +1068,8 @@ body{font-family:var(--font);font-size:14px}
 .prow1:has(>.btn+.btn){grid-template-columns:200px 1fr auto auto}
 
 .an-row{grid-template-columns:1fr 1.1fr 110px!important}
+
+.prow1{grid-template-columns:260px 1fr!important}
+.prow1:has(>.btn){grid-template-columns:260px 1fr auto!important}
+.prow1:has(>.btn+.btn){grid-template-columns:260px 1fr auto auto!important}
+.catrow{display:flex;gap:8px}.catrow select{flex:1;min-width:0}.catrow .sqb{flex:none;width:42px;height:42px}

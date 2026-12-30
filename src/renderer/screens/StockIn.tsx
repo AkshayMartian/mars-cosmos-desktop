@@ -241,7 +241,7 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
           <div className="card pbox" key={i}>
             <div className="prow1">
               <div><label className="pl first">Category</label>
-                <select className="pin" aria-label="Category" value={l.catId} onChange={(e) => (e.target.value === '__new' ? setAddCatFor(i) : setLine(i, { ...blankLine(e.target.value) }))}>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}<option value="__new">+ Add category…</option></select></div>
+                <div className="catrow"><select className="pin" aria-label="Category" value={l.catId} onChange={(e) => (e.target.value === '__new' ? setAddCatFor(i) : setLine(i, { ...blankLine(e.target.value) }))}>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}<option value="__new">+ Add category…</option></select><button type="button" className="sqb" title="Add a category" aria-label="Add category" onClick={() => setAddCatFor(i)}><Icon name="plus" /></button></div></div>
               <div><label className="pl first">Item</label>
                 <select className="pin" aria-label="Item" value={l.pid} onChange={(e) => chooseItem(i, e.target.value)}>
                   <option value="">Choose item…</option>
