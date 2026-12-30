@@ -1078,3 +1078,7 @@ body{font-family:var(--font);font-size:14px}
 .lbl-grid .lblprev{padding:14px 10px;overflow:visible}
 .lbl-grid .lblprev .lbl{zoom:1.4}
 .lbl-grid .rtable{max-height:45vh}
+/* Billing cart: no per-line bin; one "Clear all" in the header */
+.chead,.ln{grid-template-columns:minmax(0,1fr) 110px 90px}
+.chead .clr{margin-left:10px;border:0;background:none;color:var(--bad);font-weight:700;font-size:12.5px;cursor:pointer;padding:0}
+.chead .clr:hover{text-decoration:underline}

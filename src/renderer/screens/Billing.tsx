@@ -453,7 +453,7 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
               </select>
             </div>
           )}
-          <div className="chead"><span>Items</span><span>Qty</span><span>Amount</span><span /></div>
+          <div className="chead"><span>Items{cart.length > 0 && <button type="button" className="clr" onClick={() => { setCart([]); setAlts({}) }}>Clear all</button>}</span><span>Qty</span><span>Amount</span></div>
 
           <div className="lines">
             {cart.length ? totals.lines.slice(0, cart.length).map((l, i) => {
@@ -480,7 +480,6 @@ export function Billing({ user, intent }: { user: StaffPublic; intent?: string }
                     : <span className="qty cqty"><button aria-label="Less" onClick={() => setQty(i, -1)}>−</button><span className="num">{line.qty}</span><button aria-label="More" onClick={() => setQty(i, 1)}>+</button></span>}
                   {/* the item's own amount: the bill-wide discount is shown once in the totals, not taken off each item */}
                   <b className="num lamt">{formatRupees(line.v.price * line.qty - disc)}</b>
-                  <button type="button" className="ltr" aria-label="Remove this item" title="Remove this item" onClick={() => remove(i)}>🗑</button>
                 </div>
               )
             }) : <div className="empty">Tap an item or scan a barcode<br />to start the bill</div>}
