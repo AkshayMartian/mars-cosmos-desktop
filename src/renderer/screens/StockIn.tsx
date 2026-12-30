@@ -6,6 +6,8 @@ import { Garment } from '../components/Garment'
 import { SupplierModal } from './SupplierModal'
 import { QuickAddCategory } from './CategoriesModal'
 import { Icon } from '../components/Icon'
+import { ColourPalette } from '../components/ColourPalette'
+import { colourOf, setShades } from '../colourDot'
 
 /** One row of the purchase bill: an item of a category and the pieces received per size, with its purchase and sales price. */
 interface Line {
@@ -87,6 +89,7 @@ export function StockIn({ intent, onStickers, back }: { intent?: string; onStick
 function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (text: string, stickersFor?: string) => void }) {
   const [suppliers, setSuppliers] = useState<SupplierDto[]>([])
   const [cats, setCats] = useState<CategoryDto[]>([])
+  const [paletteFor, setPaletteFor] = useState<number | null>(null) // the row choosing a colour from the palette
   const [addCatFor, setAddCatFor] = useState<number | null>(null) // the row that asked for a new category
   const [products, setProducts] = useState<ProductListRow[]>([])
   const [party, setParty] = useState<SupplierDto | null>(null)
@@ -257,7 +260,11 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
                 <div><label className="pl first">Item name</label><input className="pin" placeholder="e.g. Striped Polo" value={l.name} onChange={(e) => setLine(i, { name: e.target.value })} /></div>
                 <div><label className="pl first">Internal name <span className="opt">(optional)</span></label><input className="pin" maxLength={60} placeholder="Your own name or code" value={l.internal} onChange={(e) => setLine(i, { internal: e.target.value })} /></div>
                 <div><label className="pl first">Sizes</label><input className="pin" placeholder="S, M, L, XL" value={l.sizesText} onChange={(e) => setLine(i, { sizesText: e.target.value, qty: {} })} /></div>
-                <div><label className="pl first">Colour <span className="opt">(optional)</span></label><input className="pin" maxLength={30} placeholder="e.g. Blue" value={l.colour} onChange={(e) => setLine(i, { colour: e.target.value })} /></div>
+                <div><label className="pl first">Colour <span className="opt">(optional)</span></label><div className="row" style={{ flexWrap: 'nowrap', alignItems: 'center' }}>
+                    <span className="dot" aria-hidden style={{ width: 22, height: 22, flex: 'none', borderRadius: '50%', border: '1px solid var(--line, #ddd)', background: l.colour.trim() ? colourOf(l.colour.trim()) : 'transparent' }} />
+                    <input className="pin" maxLength={40} placeholder="e.g. Blue" value={l.colour} onChange={(e) => setLine(i, { colour: e.target.value })} />
+                    <button type="button" className="btn sm" style={{ height: 42 }} onClick={() => setPaletteFor(i)}>🎨 Palette</button>
+                  </div></div>
                 <div><label className="pl first">Item photo <span className="opt">(optional)</span></label>
                   <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'center' }}>
                     <div className="thumb" style={{ width: 42, height: 42, flex: 'none' }}>{l.photo ? <img src={l.photo.dataUrl} alt="Item photo" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 8 }} /> : <Garment kind={cats.find((c) => c.id === l.catId)?.icon} size={30} />}</div>
@@ -291,6 +298,13 @@ function PurchaseForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: (t
           </div>
         )
       })}
+      {paletteFor !== null && <ColourPalette onClose={() => setPaletteFor(null)} onAdd={(name, hex) => void run(() => window.api.catalogue.saveColourShade(name, hex)).then((sh) => {
+        const k = paletteFor
+        setPaletteFor(null)
+        if (!sh) return
+        setShades(sh)
+        setLines((ls) => ls.map((l, j) => (j === k ? { ...l, colour: name } : l)))
+      })} />}
       {addCatFor !== null && <QuickAddCategory onClose={() => setAddCatFor(null)} onAdded={(c) => { setCats((x) => [...x, c]); const k = addCatFor; setLines((ls) => ls.map((l, j) => (j === k ? blankLine(c.id) : l))); setAddCatFor(null) }} />}
       <div className="row rbar"><button className="btn" onClick={() => setLines([...lines, blankLine(cats[0]?.id)])}><Icon name="plus" />Add Row</button></div>
 
